@@ -1,0 +1,33 @@
+/* Layout polish, styles only (2026-11-30): long lists are compact and scroll inside their own panel instead of
+   stretching the page. No markup or logic depends on this file; deleting it restores the previous look. */
+
+/* ---- 变更日志: one line per change, the list scrolls inside the panel ---- */
+.workspace.view-history .log-list{max-height:calc(100vh - 318px);min-height:240px;overflow:auto;border-top:1px solid #edf0f5}
+.workspace.view-history .log-row{padding:7px 16px;gap:12px;border-top:0;border-bottom:1px solid #f0f3f7}
+.workspace.view-history .log-icon{width:28px;height:28px;border-radius:7px}
+.workspace.view-history .log-icon svg{width:15px;height:15px}
+.workspace.view-history .log-body{display:flex;align-items:baseline;gap:16px}
+.workspace.view-history .log-body>strong{margin:0;flex:0 0 250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workspace.view-history .log-body>span{flex:1;max-width:none}
+.workspace.view-history .pager{padding:8px 16px}
+
+/* ---- 导入记录: one compact row per import, the list scrolls inside the panel ---- */
+.workspace.view-imports .table-panel{max-height:calc(100vh - 150px);overflow:auto}
+.workspace.view-imports .table-panel>.panel-heading{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #edf0f5}
+.workspace.view-imports .import-card{align-items:center;gap:14px;padding:9px 16px;border-top:0;border-bottom:1px solid #f0f3f7}
+.workspace.view-imports .file-icon{padding:7px;border-radius:8px;display:grid;place-items:center}
+.workspace.view-imports .file-icon svg{width:18px;height:18px}
+.workspace.view-imports .import-body{display:grid;grid-template-columns:minmax(260px,1.3fr) minmax(300px,1fr) minmax(300px,1fr);align-items:center;gap:4px 22px}
+.workspace.view-imports .import-body h3{font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workspace.view-imports .import-meta{margin:0;gap:14px;flex-wrap:nowrap;white-space:nowrap}
+.workspace.view-imports .import-counts{margin:0;gap:18px;white-space:nowrap;font-size:14px}
+
+/* ---- 库存调整预测: the monthly AU production table does not need 56 px rows ---- */
+.workspace.view-forecast .sim-production-table td,.workspace.view-forecast .sim-production-table th{padding-top:4px;padding-bottom:4px}
+.workspace.view-forecast .sim-production-table input{height:28px;padding:2px 8px;width:92px}
+
+@media (max-width:1100px){
+  .workspace.view-imports .import-body{grid-template-columns:1fr}
+  .workspace.view-history .log-body{flex-direction:column;gap:2px}
+  .workspace.view-history .log-body>strong{flex:none}
+}

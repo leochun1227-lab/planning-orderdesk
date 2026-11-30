@@ -76,7 +76,7 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 
 ## 订单来源：SAP Commerce（替代 CRM 邮件）
 
-排产表的订单数据可以不再来自 00:20 的 CRM 邮件，而是来自 commerceSalesList 每天约 05:30 写入 Firebase 的 SAP 订单（`/commerce/index`）。服务器每 10 分钟看一次它的同步编号，每次新同步只导入一次；导入用的还是同一个 `applyReport`，排产位、取消释放等规则完全不变（`lib/commerce-import.mjs`）。
+排产表的订单数据可以不再来自 00:20 的 CRM 邮件，而是来自 commerceSalesList 每天约 05:30 写入 Firebase 的 SAP 订单（`/commerce/index`）。服务器每 10 分钟看一次它的同步编号（每次只读约 1 KB，不复制数据），每次新同步只导入一次；导入用的还是同一个 `applyReport`，排产位、取消释放等规则完全不变（`lib/commerce-import.mjs`）。
 
 | CRM 报告的列 | 现在怎么来 |
 |---|---|

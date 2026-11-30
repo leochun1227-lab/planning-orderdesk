@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './globals.css';
 import Dashboard from '@/components/order-dashboard';
+import './polish.css';
 
 // Session expiry: any 401 from the API sends the user back to the sign-in page.
 const nativeFetch = window.fetch.bind(window);

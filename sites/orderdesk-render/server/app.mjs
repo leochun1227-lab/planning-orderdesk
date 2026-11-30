@@ -252,12 +252,17 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   async function runCommerceImport({ dryRun = false, trigger = 'manual' } = {}) {
     const meta = await commerceImport.meta();
     if (!meta?.runId || !meta.lastRun) throw new Error('SAP Commerce 还没有同步记录');
-    // A preview only reads (applyReport never mutates its input), so it works on the cached state without copying it.
-    const { state, etag } = dryRun ? await stateView() : await store.readState(); if (!state) throw new Error('请先导入初始订单');
+    // The 10-minute check must stay cheap: whether there is anything to do is decided on the cached state (no copy).
+    // A preview only reads (applyReport never mutates its input), so it also works on the cached state; only a real
+    // import takes its own writable copy.
+    const seen = await stateView(); if (!seen.state) throw new Error('请先导入初始订单');
     const reportDate = runDay(meta), today = dayInSydney();
-    if (!dryRun && state.meta?.commerceImport?.runId === meta.runId) return { skipped: 'already', runId: meta.runId, summary: state.meta.commerceImport.summary };
+    const already = s => s.meta?.commerceImport?.runId === meta.runId ? { skipped: 'already', runId: meta.runId, summary: s.meta.commerceImport.summary } : null;
+    if (!dryRun && already(seen.state)) return already(seen.state);
     if (!reportDate || reportDate > today) throw new Error('SAP Commerce 同步日期无效');
-    if (state.meta?.lastReportDate && reportDate < state.meta.lastReportDate) return { skipped: 'older', runId: meta.runId, reportDate, lastReportDate: state.meta.lastReportDate };
+    if (seen.state.meta?.lastReportDate && reportDate < seen.state.meta.lastReportDate) return { skipped: 'older', runId: meta.runId, reportDate, lastReportDate: seen.state.meta.lastReportDate };
+    const { state, etag } = dryRun ? seen : await store.readState();
+    if (!dryRun && already(state)) return already(state);
     // Open reallocations are never auto-cancelled; when that list cannot be read, no cancellation is applied at all.
     let hold = new Set(), holdAll = false;
     try { hold = new Set((await reallocationView(false)).rows.filter(r => r.bucket === 'checking' || r.bucket === 'awaiting').map(r => r.chassis)); } catch { holdAll = true; }

@@ -27,7 +27,8 @@ server.headersTimeout = 125_000;
 store.readState().then(({ state }) => console.log(state ? `Loaded ${Object.keys(state.orders || {}).length} orders` : 'Database is empty: import the initial orders first'), e => console.error('Initial Firebase read failed:', e.message));
 
 // SAP Commerce import (replaces the CRM e-mail): commerceSalesList refreshes Firebase once a day (about 05:30 Sydney);
-// every 10 minutes this checks its run id and applies a new run once. Costs one tiny read per check.
+// every 10 minutes this checks its run id and applies a new run once. A check reads two tiny values (the commerce
+// run id and Orderdesk's revision number, about 1 KB together) and copies nothing; "立即导入" imports at once.
 if (app.commerceEnabled) {
   const tick = () => app.runCommerceImport({ trigger: 'scheduled' }).then(r => { if (!r.skipped) console.log(`SAP Commerce import ${r.runId}: ${r.summary.newCount} new, ${r.summary.changedCount} changed, ${r.summary.cancelledCount} cancelled`); }, e => console.error('SAP Commerce import failed:', e.message));
   setTimeout(tick, 60000).unref(); setInterval(tick, 10 * 60000).unref();
