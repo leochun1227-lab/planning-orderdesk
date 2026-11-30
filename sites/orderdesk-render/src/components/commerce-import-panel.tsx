@@ -7,7 +7,7 @@ import { DatabaseZap } from 'lucide-react';
 type Summary = { newCount: number; changedCount: number; cancelledCount: number; reviewCount: number; rows: number };
 type Status = { enabled: boolean; newSince: string; pending: boolean; last: { runId: string; sapRunAt: string; reportDate: string; importedAt: string; summary: Summary; stats?: any } | null;
   sap: { runId: string; lastRun: string; vehicles: number; ready: boolean } | null; error?: string };
-type Preview = { runId: string; reportDate: string; summary: Summary; stats: any; changes: { chassis: string; dealer: string; type: string; changes: { field: string; before: any; after: any }[] }[]; skipped?: string };
+type Preview = { runId: string; reportDate: string; summary: Summary; stats: any; duplicate?: boolean; changes: { chassis: string; dealer: string; type: string; changes: { field: string; before: any; after: any }[] }[]; skipped?: string };
 
 const time = (v?: string) => v ? new Date(v).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
@@ -34,7 +34,7 @@ export default function CommerceImportPanel({ zh, onImported }: { zh: boolean; o
     finally { setBusy(false); }
   }
   const s = status;
-  return <section className="connection-card" style={{ gridColumn: '1 / -1' }}>
+  return <section className="connection-card">
     <div className="connection-icon"><DatabaseZap size={26}/></div>
     <h2>{L('SAP Commerce 导入（替代 CRM 邮件）', 'SAP Commerce import (replaces the CRM e-mail)')}</h2>
     <span className={`pill ${s?.enabled ? 'success' : 'warning'}`}>{!s ? L('正在读取状态…', 'Reading status…') : s.enabled ? L('每日自动导入已开启', 'Daily import on') : L('自动导入未开启', 'Automatic import off')}</span>
@@ -50,9 +50,12 @@ export default function CommerceImportPanel({ zh, onImported }: { zh: boolean; o
     {error && <p role="alert" style={{ color: '#c92a2a', fontSize: 13 }}>{error}</p>}
     {done && <p role="status" style={{ color: '#2b8a3e', fontSize: 13 }}>{done}</p>}
     {preview && <div style={{ marginTop: 10 }}>
-      <p style={{ fontSize: 13 }}><strong>{L('预览', 'Preview')} {preview.runId}</strong> · {preview.summary.rows} {L('条记录', 'records')} · {preview.summary.newCount} {L('新单', 'new')} · {preview.summary.changedCount} {L('变更', 'changed')} · {preview.summary.cancelledCount} {L('取消', 'cancelled')}
-        {preview.stats?.heldCancellations?.length > 0 && <> · {L('转配中暂不取消', 'held (reallocation open)')}: {preview.stats.heldCancellations.join(', ')}</>}</p>
-      {preview.changes.length > 0 && <div className="ra-scroll" style={{ height: 'auto', minHeight: 0, maxHeight: 320 }}><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('类型', 'Type')}</th><th>{L('变化', 'Changes')}</th></tr></thead>
+      {/* A run that is already imported has nothing left to apply: say so instead of repeating its old totals. */}
+      {preview.duplicate
+        ? <p style={{ fontSize: 13 }}><strong>{L('预览', 'Preview')} {preview.runId}</strong> · {L('这次同步已经导入过，没有待导入的变化。', 'This sync is already imported; nothing new to apply.')}</p>
+        : <p style={{ fontSize: 13 }}><strong>{L('预览', 'Preview')} {preview.runId}</strong> · {preview.summary.rows} {L('条记录', 'records')} · {preview.summary.newCount} {L('新单', 'new')} · {preview.summary.changedCount} {L('变更', 'changed')} · {preview.summary.cancelledCount} {L('取消', 'cancelled')}
+        {preview.stats?.heldCancellations?.length > 0 && <> · {L('转配中暂不取消', 'held (reallocation open)')}: {preview.stats.heldCancellations.join(', ')}</>}</p>}
+      {preview.changes.length > 0 && <div className="ra-scroll" style={{ height: 'auto', minHeight: 0, maxHeight: 260, border: '1px solid #e3e7ee', borderRadius: 8 }}><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('类型', 'Type')}</th><th>{L('变化', 'Changes')}</th></tr></thead>
         <tbody>{preview.changes.map((c, i) => <tr key={i}><td><strong>{c.chassis}</strong></td><td>{c.dealer}</td><td>{c.type}</td><td>{(c.changes || []).map(x => `${x.field}: ${x.before ?? '—'} → ${x.after ?? '—'}`).join('； ')}</td></tr>)}</tbody></table></div>}
     </div>}
   </section>;
