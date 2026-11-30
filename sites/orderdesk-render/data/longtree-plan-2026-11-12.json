@@ -1,11 +1,12 @@
 {
- "name": "Longtree 2026年11月 / 12月排产计划",
+ "name": "Longtree 2026年11月 / 12月 / 2027年1月排产计划",
  "files": [
   "2026年11月排产计划（20261104 版）",
-  "2026年12月排产计划（20261202 版）"
+  "2026年12月排产计划（20261202 版）",
+  "2027年1月排产计划（20261201 收到）"
  ],
- "note": "一次性快照：排产按这个顺序；11 月表在前，12 月表新增的车接在后面。同一台车出现在两个月的表里只算一次，日期取较新的 12 月表。国内计划下线 = 总装计划交付日期（没有就用总装计划下线日期）；只写了「总装1月计划」之类的记月份，没有就空。",
- "activeUntil": "2026-12-31",
+ "note": "一次性快照：排产按这个顺序；先 11 月表，再接每个新月份表里新增的车。同一台车出现在几个月的表里只算一次，日期取最新的表。国内计划下线 = 总装计划交付日期（没有就用总装计划下线日期）；只写了「总装2月计划」之类的记月份，没有就空。",
+ "activeUntil": "2027-01-31",
  "rows": [
   {
    "chassis": "SRC264436",
@@ -7941,9 +7942,10 @@
    "model": "SRM24.1",
    "type": "管理订单",
    "months": [
-    "2026-11#209"
+    "2026-11#209",
+    "2027-01#243"
    ],
-   "weldPlan": "2026-11-26",
+   "weldPlan": "2026-12-16",
    "assemblyPlan": "",
    "assemblyEndPlan": "",
    "assemblyEndMonth": "",
@@ -7958,9 +7960,10 @@
    "model": "SRM24.1",
    "type": "管理订单",
    "months": [
-    "2026-11#210"
+    "2026-11#210",
+    "2027-01#244"
    ],
-   "weldPlan": "2026-11-26",
+   "weldPlan": "2026-12-17",
    "assemblyPlan": "",
    "assemblyEndPlan": "",
    "assemblyEndMonth": "",
@@ -9471,13 +9474,14 @@
    "model": "SRC22S",
    "type": "管理订单",
    "months": [
-    "2026-12#1"
+    "2026-12#1",
+    "2027-01#1"
    ],
    "weldPlan": "2026-12-09",
    "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9488,13 +9492,14 @@
    "model": "SRP18F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#2"
+    "2026-12#2",
+    "2027-01#40"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9505,13 +9510,14 @@
    "model": "SRP14",
    "type": "管理订单",
    "months": [
-    "2026-12#3"
+    "2026-12#3",
+    "2027-01#41"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9522,13 +9528,14 @@
    "model": "SRP14",
    "type": "管理订单",
    "months": [
-    "2026-12#4"
+    "2026-12#4",
+    "2027-01#42"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9539,13 +9546,14 @@
    "model": "SRC17",
    "type": "管理订单",
    "months": [
-    "2026-12#5"
+    "2026-12#5",
+    "2027-01#2"
    ],
    "weldPlan": "2026-12-09",
    "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9556,13 +9564,14 @@
    "model": "SRC17",
    "type": "管理订单",
    "months": [
-    "2026-12#6"
+    "2026-12#6",
+    "2027-01#3"
    ],
    "weldPlan": "2026-12-09",
    "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9573,13 +9582,14 @@
    "model": "SRC22F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#7"
+    "2026-12#7",
+    "2027-01#4"
    ],
    "weldPlan": "2026-12-09",
    "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9590,13 +9600,14 @@
    "model": "SRC21C",
    "type": "管理订单",
    "months": [
-    "2026-12#8"
+    "2026-12#8",
+    "2027-01#5"
    ],
    "weldPlan": "2026-12-09",
    "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9607,13 +9618,14 @@
    "model": "SRT18",
    "type": "管理订单",
    "months": [
-    "2026-12#9"
+    "2026-12#9",
+    "2027-01#32"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
    "finishMonth": ""
   },
   {
@@ -9624,13 +9636,14 @@
    "model": "SRT18",
    "type": "管理订单",
    "months": [
-    "2026-12#10"
+    "2026-12#10",
+    "2027-01#33"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
    "finishMonth": ""
   },
   {
@@ -9641,13 +9654,14 @@
    "model": "SRT19",
    "type": "管理订单",
    "months": [
-    "2026-12#11"
+    "2026-12#11",
+    "2027-01#34"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
    "finishMonth": ""
   },
   {
@@ -9658,13 +9672,14 @@
    "model": "SRC21S",
    "type": "管理订单",
    "months": [
-    "2026-12#12"
+    "2026-12#12",
+    "2027-01#6"
    ],
    "weldPlan": "2026-12-09",
    "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9675,13 +9690,14 @@
    "model": "SRP17",
    "type": "管理订单",
    "months": [
-    "2026-12#13"
+    "2026-12#13",
+    "2027-01#43"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9692,13 +9708,14 @@
    "model": "SRP17",
    "type": "管理订单",
    "months": [
-    "2026-12#14"
+    "2026-12#14",
+    "2027-01#44"
    ],
-   "weldPlan": "2026-12-09",
-   "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9709,13 +9726,14 @@
    "model": "SRC23",
    "type": "管理订单",
    "months": [
-    "2026-12#15"
+    "2026-12#15",
+    "2027-01#7"
    ],
    "weldPlan": "2026-12-09",
    "assemblyPlan": "2026-12-15",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9726,13 +9744,14 @@
    "model": "SRC22F 3 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#16"
+    "2026-12#16",
+    "2027-01#8"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-09",
+   "assemblyPlan": "2026-12-15",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -9743,13 +9762,14 @@
    "model": "SRC22S",
    "type": "管理订单",
    "months": [
-    "2026-12#17"
+    "2026-12#17",
+    "2027-01#19"
    ],
    "weldPlan": "2026-12-10",
    "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
    "finishMonth": ""
   },
   {
@@ -9760,13 +9780,14 @@
    "model": "SRP18F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#18"
+    "2026-12#18",
+    "2027-01#45"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9777,13 +9798,14 @@
    "model": "SRP19",
    "type": "管理订单",
    "months": [
-    "2026-12#19"
+    "2026-12#19",
+    "2027-01#46"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9794,13 +9816,14 @@
    "model": "SRP19F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#20"
+    "2026-12#20",
+    "2027-01#47"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9811,13 +9834,14 @@
    "model": "SRT19F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#21"
+    "2026-12#21",
+    "2027-01#35"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
    "finishMonth": ""
   },
   {
@@ -9828,13 +9852,14 @@
    "model": "SRT20",
    "type": "管理订单",
    "months": [
-    "2026-12#22"
+    "2026-12#22",
+    "2027-01#36"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
    "finishMonth": ""
   },
   {
@@ -9845,13 +9870,14 @@
    "model": "SRT20",
    "type": "管理订单",
    "months": [
-    "2026-12#23"
+    "2026-12#23",
+    "2027-01#75"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
    "finishMonth": ""
   },
   {
@@ -9862,13 +9888,14 @@
    "model": "SRT22",
    "type": "管理订单",
    "months": [
-    "2026-12#24"
+    "2026-12#24",
+    "2027-01#157"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -9879,13 +9906,14 @@
    "model": "SRT22",
    "type": "管理订单",
    "months": [
-    "2026-12#25"
+    "2026-12#25",
+    "2027-01#158"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -9896,13 +9924,14 @@
    "model": "SRC19",
    "type": "管理订单",
    "months": [
-    "2026-12#26"
+    "2026-12#26",
+    "2027-01#20"
    ],
    "weldPlan": "2026-12-10",
    "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
    "finishMonth": ""
   },
   {
@@ -9913,13 +9942,14 @@
    "model": "SRC19",
    "type": "管理订单",
    "months": [
-    "2026-12#27"
+    "2026-12#27",
+    "2027-01#21"
    ],
    "weldPlan": "2026-12-10",
    "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
    "finishMonth": ""
   },
   {
@@ -9930,13 +9960,14 @@
    "model": "SRC23",
    "type": "管理订单",
    "months": [
-    "2026-12#28"
+    "2026-12#28",
+    "2027-01#22"
    ],
    "weldPlan": "2026-12-10",
    "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
    "finishMonth": ""
   },
   {
@@ -9947,13 +9978,14 @@
    "model": "SRP19",
    "type": "管理订单",
    "months": [
-    "2026-12#29"
+    "2026-12#29",
+    "2027-01#48"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9964,13 +9996,14 @@
    "model": "SRP19F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#30"
+    "2026-12#30",
+    "2027-01#49"
    ],
-   "weldPlan": "2026-12-10",
-   "assemblyPlan": "2026-12-16",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -9981,13 +10014,14 @@
    "model": "SRC22",
    "type": "管理订单",
    "months": [
-    "2026-12#31"
+    "2026-12#31",
+    "2027-01#107"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -9998,13 +10032,14 @@
    "model": "SRP20",
    "type": "管理订单",
    "months": [
-    "2026-12#32"
+    "2026-12#32",
+    "2027-01#50"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -10015,13 +10050,14 @@
    "model": "SRC16",
    "type": "管理订单",
    "months": [
-    "2026-12#33"
+    "2026-12#33",
+    "2027-01#108"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10032,13 +10068,14 @@
    "model": "SRC18",
    "type": "管理订单",
    "months": [
-    "2026-12#34"
+    "2026-12#34",
+    "2027-01#152"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
    "finishMonth": ""
   },
   {
@@ -10049,13 +10086,14 @@
    "model": "SRT22F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#35"
+    "2026-12#35",
+    "2027-01#159"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10066,13 +10104,14 @@
    "model": "SRT22F 3 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#36"
+    "2026-12#36",
+    "2027-01#160"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10083,13 +10122,14 @@
    "model": "SRT20",
    "type": "管理订单",
    "months": [
-    "2026-12#37"
+    "2026-12#37",
+    "2027-01#161"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10100,13 +10140,14 @@
    "model": "SRT18",
    "type": "管理订单",
    "months": [
-    "2026-12#38"
+    "2026-12#38",
+    "2027-01#162"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10117,13 +10158,14 @@
    "model": "SRT20",
    "type": "管理订单",
    "months": [
-    "2026-12#39"
+    "2026-12#39",
+    "2027-01#163"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10134,13 +10176,14 @@
    "model": "SRL206",
    "type": "管理订单",
    "months": [
-    "2026-12#40"
+    "2026-12#40",
+    "2027-01#25"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
    "finishMonth": ""
   },
   {
@@ -10151,13 +10194,14 @@
    "model": "SRC20",
    "type": "管理订单",
    "months": [
-    "2026-12#41"
+    "2026-12#41",
+    "2027-01#9"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-09",
+   "assemblyPlan": "2026-12-15",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -10168,13 +10212,14 @@
    "model": "SRC20F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#42"
+    "2026-12#42",
+    "2027-01#153"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
    "finishMonth": ""
   },
   {
@@ -10185,13 +10230,14 @@
    "model": "SRC22S",
    "type": "管理订单",
    "months": [
-    "2026-12#43"
+    "2026-12#43",
+    "2027-01#109"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10202,13 +10248,14 @@
    "model": "SRP20",
    "type": "管理订单",
    "months": [
-    "2026-12#44"
+    "2026-12#44",
+    "2027-01#124"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
    "finishMonth": ""
   },
   {
@@ -10219,13 +10266,14 @@
    "model": "SRC21",
    "type": "管理订单",
    "months": [
-    "2026-12#45"
+    "2026-12#45",
+    "2027-01#110"
    ],
-   "weldPlan": "2026-12-11",
-   "assemblyPlan": "2026-12-17",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10236,13 +10284,14 @@
    "model": "SRC21C",
    "type": "管理订单",
    "months": [
-    "2026-12#46"
+    "2026-12#46",
+    "2027-01#154"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
    "finishMonth": ""
   },
   {
@@ -10253,13 +10302,14 @@
    "model": "SRC21S",
    "type": "管理订单",
    "months": [
-    "2026-12#47"
+    "2026-12#47",
+    "2027-01#173"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10270,13 +10320,14 @@
    "model": "SRC22",
    "type": "管理订单",
    "months": [
-    "2026-12#48"
+    "2026-12#48",
+    "2027-01#174"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10287,13 +10338,14 @@
    "model": "SRC22F 2 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#49"
+    "2026-12#49",
+    "2027-01#10"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-09",
+   "assemblyPlan": "2026-12-15",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -10304,13 +10356,14 @@
    "model": "SRC22S",
    "type": "管理订单",
    "months": [
-    "2026-12#50"
+    "2026-12#50",
+    "2027-01#11"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-09",
+   "assemblyPlan": "2026-12-15",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
    "finishMonth": ""
   },
   {
@@ -10321,13 +10374,14 @@
    "model": "SRT16",
    "type": "管理订单",
    "months": [
-    "2026-12#51"
+    "2026-12#51",
+    "2027-01#164"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10338,13 +10392,14 @@
    "model": "SRT18",
    "type": "管理订单",
    "months": [
-    "2026-12#52"
+    "2026-12#52",
+    "2027-01#165"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10355,13 +10410,14 @@
    "model": "SRT19",
    "type": "管理订单",
    "months": [
-    "2026-12#53"
+    "2026-12#53",
+    "2027-01#166"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10372,13 +10428,14 @@
    "model": "SRT22",
    "type": "管理订单",
    "months": [
-    "2026-12#54"
+    "2026-12#54",
+    "2027-01#167"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
    "finishMonth": ""
   },
   {
@@ -10389,13 +10446,14 @@
    "model": "SRL216S",
    "type": "客户订单",
    "months": [
-    "2026-12#55"
+    "2026-12#55",
+    "2027-01#51"
    ],
    "weldPlan": "2026-12-14",
    "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
    "finishMonth": ""
   },
   {
@@ -10406,13 +10464,14 @@
    "model": "SRC23",
    "type": "管理订单",
    "months": [
-    "2026-12#56"
+    "2026-12#56",
+    "2027-01#175"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10423,13 +10482,14 @@
    "model": "SRC17",
    "type": "管理订单",
    "months": [
-    "2026-12#57"
+    "2026-12#57",
+    "2027-01#111"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10440,13 +10500,14 @@
    "model": "SRC19",
    "type": "管理订单",
    "months": [
-    "2026-12#58"
+    "2026-12#58",
+    "2027-01#112"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10457,13 +10518,14 @@
    "model": "SRC18",
    "type": "管理订单",
    "months": [
-    "2026-12#59"
+    "2026-12#59",
+    "2027-01#113"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10474,13 +10536,14 @@
    "model": "SRC17",
    "type": "管理订单",
    "months": [
-    "2026-12#60"
+    "2026-12#60",
+    "2027-01#114"
    ],
-   "weldPlan": "2026-12-14",
-   "assemblyPlan": "2026-12-18",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10491,13 +10554,14 @@
    "model": "SRC19",
    "type": "管理订单",
    "months": [
-    "2026-12#61"
+    "2026-12#61",
+    "2027-01#115"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
    "finishMonth": ""
   },
   {
@@ -10508,13 +10572,14 @@
    "model": "SRC21",
    "type": "管理订单",
    "months": [
-    "2026-12#62"
+    "2026-12#62",
+    "2027-01#23"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
    "finishMonth": ""
   },
   {
@@ -10525,13 +10590,14 @@
    "model": "SRT20",
    "type": "客户订单",
    "months": [
-    "2026-12#63"
+    "2026-12#63",
+    "2027-01#102"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
    "finishMonth": ""
   },
   {
@@ -10542,13 +10608,14 @@
    "model": "SRC16",
    "type": "客户订单",
    "months": [
-    "2026-12#64"
+    "2026-12#64",
+    "2027-01#140"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
    "finishMonth": ""
   },
   {
@@ -10559,13 +10626,14 @@
    "model": "SRC21S",
    "type": "管理订单",
    "months": [
-    "2026-12#65"
+    "2026-12#65",
+    "2027-01#145"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
    "finishMonth": ""
   },
   {
@@ -10576,13 +10644,14 @@
    "model": "SRC18",
    "type": "管理订单",
    "months": [
-    "2026-12#66"
+    "2026-12#66",
+    "2027-01#176"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10593,13 +10662,14 @@
    "model": "SRC20",
    "type": "管理订单",
    "months": [
-    "2026-12#67"
+    "2026-12#67",
+    "2027-01#177"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10610,13 +10680,14 @@
    "model": "SRC22F 3 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#68"
+    "2026-12#68",
+    "2027-01#24"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
    "finishMonth": ""
   },
   {
@@ -10627,13 +10698,14 @@
    "model": "SRC17",
    "type": "管理订单",
    "months": [
-    "2026-12#69"
+    "2026-12#69",
+    "2027-01#178"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10644,13 +10716,14 @@
    "model": "SRC21C",
    "type": "管理订单",
    "months": [
-    "2026-12#70"
+    "2026-12#70",
+    "2027-01#179"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10661,13 +10734,14 @@
    "model": "SRC14",
    "type": "管理订单",
    "months": [
-    "2026-12#71"
+    "2026-12#71",
+    "2027-01#180"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
    "finishMonth": ""
   },
   {
@@ -10678,13 +10752,14 @@
    "model": "SRC17",
    "type": "管理订单",
    "months": [
-    "2026-12#72"
+    "2026-12#72",
+    "2027-01#183"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10695,13 +10770,14 @@
    "model": "SRC19",
    "type": "管理订单",
    "months": [
-    "2026-12#73"
+    "2026-12#73",
+    "2027-01#184"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10712,13 +10788,14 @@
    "model": "SRC18",
    "type": "管理订单",
    "months": [
-    "2026-12#74"
+    "2026-12#74",
+    "2027-01#185"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10729,13 +10806,14 @@
    "model": "SRC20",
    "type": "管理订单",
    "months": [
-    "2026-12#75"
+    "2026-12#75",
+    "2027-01#186"
    ],
-   "weldPlan": "2026-12-15",
-   "assemblyPlan": "2026-12-21",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10746,13 +10824,14 @@
    "model": "SRC21S",
    "type": "管理订单",
    "months": [
-    "2026-12#76"
+    "2026-12#76",
+    "2027-01#187"
    ],
-   "weldPlan": "2026-12-16",
-   "assemblyPlan": "2026-12-22",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10763,13 +10842,14 @@
    "model": "SRC22S",
    "type": "管理订单",
    "months": [
-    "2026-12#77"
+    "2026-12#77",
+    "2027-01#188"
    ],
-   "weldPlan": "2026-12-16",
-   "assemblyPlan": "2026-12-22",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10780,13 +10860,14 @@
    "model": "SRC21",
    "type": "管理订单",
    "months": [
-    "2026-12#78"
+    "2026-12#78",
+    "2027-01#189"
    ],
-   "weldPlan": "2026-12-16",
-   "assemblyPlan": "2026-12-22",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10797,13 +10878,14 @@
    "model": "SRC22F 3 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#79"
+    "2026-12#79",
+    "2027-01#190"
    ],
-   "weldPlan": "2026-12-16",
-   "assemblyPlan": "2026-12-22",
-   "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
-   "finishPlan": "",
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
    "finishMonth": ""
   },
   {
@@ -10814,14 +10896,5920 @@
    "model": "SRT22F 3 Bunks",
    "type": "管理订单",
    "months": [
-    "2026-12#80"
+    "2026-12#80",
+    "2027-01#168"
+   ],
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266330",
+   "order": 625,
+   "sheet": "2027-01",
+   "seq": 12,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#12"
+   ],
+   "weldPlan": "2026-12-09",
+   "assemblyPlan": "2026-12-15",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265235",
+   "order": 626,
+   "sheet": "2027-01",
+   "seq": 13,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#13"
+   ],
+   "weldPlan": "2026-12-09",
+   "assemblyPlan": "2026-12-15",
+   "assemblyEndPlan": "2026-12-23",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-04",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC265586",
+   "order": 627,
+   "sheet": "2027-01",
+   "seq": 14,
+   "model": "SRC24",
+   "type": "客户订单",
+   "months": [
+    "2027-01#14"
+   ],
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC265944",
+   "order": 628,
+   "sheet": "2027-01",
+   "seq": 15,
+   "model": "SRC24",
+   "type": "客户订单",
+   "months": [
+    "2027-01#15"
+   ],
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266044",
+   "order": 629,
+   "sheet": "2027-01",
+   "seq": 16,
+   "model": "SRC21",
+   "type": "客户订单",
+   "months": [
+    "2027-01#16"
+   ],
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266125",
+   "order": 630,
+   "sheet": "2027-01",
+   "seq": 17,
+   "model": "SRC17",
+   "type": "客户订单",
+   "months": [
+    "2027-01#17"
+   ],
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266340",
+   "order": 631,
+   "sheet": "2027-01",
+   "seq": 18,
+   "model": "SRC20F 2 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#18"
+   ],
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266136",
+   "order": 632,
+   "sheet": "2027-01",
+   "seq": 26,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#26"
+   ],
+   "weldPlan": "2026-12-10",
+   "assemblyPlan": "2026-12-16",
+   "assemblyEndPlan": "2026-12-24",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-05",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266141",
+   "order": 633,
+   "sheet": "2027-01",
+   "seq": 27,
+   "model": "SRT18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#27"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266142",
+   "order": 634,
+   "sheet": "2027-01",
+   "seq": 28,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#28"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266386",
+   "order": 635,
+   "sheet": "2027-01",
+   "seq": 29,
+   "model": "SRT16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#29"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266390",
+   "order": 636,
+   "sheet": "2027-01",
+   "seq": 30,
+   "model": "SRT18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#30"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266663",
+   "order": 637,
+   "sheet": "2027-01",
+   "seq": 31,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#31"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266722",
+   "order": 638,
+   "sheet": "2027-01",
+   "seq": 37,
+   "model": "SRT16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#37"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266702",
+   "order": 639,
+   "sheet": "2027-01",
+   "seq": 38,
+   "model": "SRM 22.1 - LDV",
+   "type": "客户订单",
+   "months": [
+    "2027-01#38"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266705",
+   "order": 640,
+   "sheet": "2027-01",
+   "seq": 39,
+   "model": "SRM 22.1 - LDV",
+   "type": "客户订单",
+   "months": [
+    "2027-01#39"
+   ],
+   "weldPlan": "2026-12-11",
+   "assemblyPlan": "2026-12-17",
+   "assemblyEndPlan": "2026-12-25",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-06",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266711",
+   "order": 641,
+   "sheet": "2027-01",
+   "seq": 52,
+   "model": "SRM 22.1 - LDV",
+   "type": "客户订单",
+   "months": [
+    "2027-01#52"
+   ],
+   "weldPlan": "2026-12-14",
+   "assemblyPlan": "2026-12-18",
+   "assemblyEndPlan": "2026-12-28",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-07",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC265820",
+   "order": 642,
+   "sheet": "2027-01",
+   "seq": 53,
+   "model": "SRC19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#53"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266112",
+   "order": 643,
+   "sheet": "2027-01",
+   "seq": 54,
+   "model": "SRC16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#54"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266145",
+   "order": 644,
+   "sheet": "2027-01",
+   "seq": 55,
+   "model": "SRC22S",
+   "type": "客户订单",
+   "months": [
+    "2027-01#55"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266696",
+   "order": 645,
+   "sheet": "2027-01",
+   "seq": 56,
+   "model": "SRC20F 2 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#56"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266586",
+   "order": 646,
+   "sheet": "2027-01",
+   "seq": 57,
+   "model": "SRC17",
+   "type": "客户订单",
+   "months": [
+    "2027-01#57"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC265862",
+   "order": 647,
+   "sheet": "2027-01",
+   "seq": 58,
+   "model": "SRC22S",
+   "type": "客户订单",
+   "months": [
+    "2027-01#58"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266050",
+   "order": 648,
+   "sheet": "2027-01",
+   "seq": 59,
+   "model": "SRC17",
+   "type": "客户订单",
+   "months": [
+    "2027-01#59"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266341",
+   "order": 649,
+   "sheet": "2027-01",
+   "seq": 60,
+   "model": "SRC18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#60"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266701",
+   "order": 650,
+   "sheet": "2027-01",
+   "seq": 61,
+   "model": "SRC20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#61"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266748",
+   "order": 651,
+   "sheet": "2027-01",
+   "seq": 62,
+   "model": "SRC21",
+   "type": "客户订单",
+   "months": [
+    "2027-01#62"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266098",
+   "order": 652,
+   "sheet": "2027-01",
+   "seq": 63,
+   "model": "SRC22",
+   "type": "客户订单",
+   "months": [
+    "2027-01#63"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265338",
+   "order": 653,
+   "sheet": "2027-01",
+   "seq": 64,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#64"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265739",
+   "order": 654,
+   "sheet": "2027-01",
+   "seq": 65,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#65"
+   ],
+   "weldPlan": "2026-12-15",
+   "assemblyPlan": "2026-12-21",
+   "assemblyEndPlan": "2027-01-04",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-08",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266417",
+   "order": 655,
+   "sheet": "2027-01",
+   "seq": 66,
+   "model": "SRH16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#66"
    ],
    "weldPlan": "2026-12-16",
    "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266463",
+   "order": 656,
+   "sheet": "2027-01",
+   "seq": 67,
+   "model": "SRH16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#67"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266693",
+   "order": 657,
+   "sheet": "2027-01",
+   "seq": 68,
+   "model": "SRH16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#68"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266694",
+   "order": 658,
+   "sheet": "2027-01",
+   "seq": 69,
+   "model": "SRH16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#69"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266707",
+   "order": 659,
+   "sheet": "2027-01",
+   "seq": 70,
+   "model": "SRH15F 2 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#70"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266741",
+   "order": 660,
+   "sheet": "2027-01",
+   "seq": 71,
+   "model": "SRH15",
+   "type": "客户订单",
+   "months": [
+    "2027-01#71"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266762",
+   "order": 661,
+   "sheet": "2027-01",
+   "seq": 72,
+   "model": "SRH16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#72"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266763",
+   "order": 662,
+   "sheet": "2027-01",
+   "seq": 73,
+   "model": "SRH16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#73"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH266402",
+   "order": 663,
+   "sheet": "2027-01",
+   "seq": 74,
+   "model": "SRH16F 1 Bunk",
+   "type": "客户订单",
+   "months": [
+    "2027-01#74"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266699",
+   "order": 664,
+   "sheet": "2027-01",
+   "seq": 76,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#76"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266672",
+   "order": 665,
+   "sheet": "2027-01",
+   "seq": 77,
+   "model": "SRT22F 3 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#77"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266205",
+   "order": 666,
+   "sheet": "2027-01",
+   "seq": 78,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#78"
+   ],
+   "weldPlan": "2026-12-16",
+   "assemblyPlan": "2026-12-22",
+   "assemblyEndPlan": "2027-01-05",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-11",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266698",
+   "order": 667,
+   "sheet": "2027-01",
+   "seq": 79,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#79"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266703",
+   "order": 668,
+   "sheet": "2027-01",
+   "seq": 80,
+   "model": "SRT18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#80"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266716",
+   "order": 669,
+   "sheet": "2027-01",
+   "seq": 81,
+   "model": "SRT16",
+   "type": "客户订单",
+   "months": [
+    "2027-01#81"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266216",
+   "order": 670,
+   "sheet": "2027-01",
+   "seq": 82,
+   "model": "SRT18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#82"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266332",
+   "order": 671,
+   "sheet": "2027-01",
+   "seq": 83,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#83"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266625",
+   "order": 672,
+   "sheet": "2027-01",
+   "seq": 84,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#84"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266743",
+   "order": 673,
+   "sheet": "2027-01",
+   "seq": 85,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#85"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266344",
+   "order": 674,
+   "sheet": "2027-01",
+   "seq": 86,
+   "model": "SRT18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#86"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266490",
+   "order": 675,
+   "sheet": "2027-01",
+   "seq": 87,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#87"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266587",
+   "order": 676,
+   "sheet": "2027-01",
+   "seq": 88,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#88"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266700",
+   "order": 677,
+   "sheet": "2027-01",
+   "seq": 89,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#89"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRL266048",
+   "order": 678,
+   "sheet": "2027-01",
+   "seq": 90,
+   "model": "SRL216S",
+   "type": "客户订单",
+   "months": [
+    "2027-01#90"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266207",
+   "order": 679,
+   "sheet": "2027-01",
+   "seq": 91,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#91"
+   ],
+   "weldPlan": "2026-12-17",
+   "assemblyPlan": "2026-12-23",
+   "assemblyEndPlan": "2027-01-06",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-12",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266725",
+   "order": 680,
+   "sheet": "2027-01",
+   "seq": 92,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#92"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266745",
+   "order": 681,
+   "sheet": "2027-01",
+   "seq": 93,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#93"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266720",
+   "order": 682,
+   "sheet": "2027-01",
+   "seq": 94,
+   "model": "SRT18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#94"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266750",
+   "order": 683,
+   "sheet": "2027-01",
+   "seq": 95,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#95"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266754",
+   "order": 684,
+   "sheet": "2027-01",
+   "seq": 96,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#96"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266760",
+   "order": 685,
+   "sheet": "2027-01",
+   "seq": 97,
+   "model": "SRT18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#97"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266776",
+   "order": 686,
+   "sheet": "2027-01",
+   "seq": 98,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#98"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266792",
+   "order": 687,
+   "sheet": "2027-01",
+   "seq": 99,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#99"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266759",
+   "order": 688,
+   "sheet": "2027-01",
+   "seq": 100,
+   "model": "SRT19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#100"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266770",
+   "order": 689,
+   "sheet": "2027-01",
+   "seq": 101,
+   "model": "SRT20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#101"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266203",
+   "order": 690,
+   "sheet": "2027-01",
+   "seq": 103,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#103"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266181",
+   "order": 691,
+   "sheet": "2027-01",
+   "seq": 104,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#104"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "2026-12-24",
+   "assemblyEndPlan": "2027-01-07",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-13",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266465",
+   "order": 692,
+   "sheet": "2027-01",
+   "seq": 105,
+   "model": "SRC21",
+   "type": "客户订单",
+   "months": [
+    "2027-01#105"
+   ],
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266553",
+   "order": 693,
+   "sheet": "2027-01",
+   "seq": 106,
+   "model": "SRC22S",
+   "type": "客户订单",
+   "months": [
+    "2027-01#106"
+   ],
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRL266338",
+   "order": 694,
+   "sheet": "2027-01",
+   "seq": 116,
+   "model": "SRL220S",
+   "type": "客户订单",
+   "months": [
+    "2027-01#116"
+   ],
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266219",
+   "order": 695,
+   "sheet": "2027-01",
+   "seq": 117,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#117"
+   ],
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "2026-12-25",
+   "assemblyEndPlan": "2027-01-08",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-14",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266744",
+   "order": 696,
+   "sheet": "2027-01",
+   "seq": 118,
+   "model": "SRP19F 2 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#118"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP265919",
+   "order": 697,
+   "sheet": "2027-01",
+   "seq": 119,
+   "model": "SRP19F 2 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#119"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP265945",
+   "order": 698,
+   "sheet": "2027-01",
+   "seq": 120,
+   "model": "SRP20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#120"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266606",
+   "order": 699,
+   "sheet": "2027-01",
+   "seq": 121,
+   "model": "SRP19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#121"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266049",
+   "order": 700,
+   "sheet": "2027-01",
+   "seq": 122,
+   "model": "SRP19",
+   "type": "客户订单",
+   "months": [
+    "2027-01#122"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266749",
+   "order": 701,
+   "sheet": "2027-01",
+   "seq": 123,
+   "model": "SRP20",
+   "type": "客户订单",
+   "months": [
+    "2027-01#123"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266499",
+   "order": 702,
+   "sheet": "2027-01",
+   "seq": 125,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#125"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266514",
+   "order": 703,
+   "sheet": "2027-01",
+   "seq": 126,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#126"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266515",
+   "order": 704,
+   "sheet": "2027-01",
+   "seq": 127,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#127"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266516",
+   "order": 705,
+   "sheet": "2027-01",
+   "seq": 128,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#128"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266018",
+   "order": 706,
+   "sheet": "2027-01",
+   "seq": 129,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#129"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266025",
+   "order": 707,
+   "sheet": "2027-01",
+   "seq": 130,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#130"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "2026-12-28",
+   "assemblyEndPlan": "2027-01-11",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-15",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266396",
+   "order": 708,
+   "sheet": "2027-01",
+   "seq": 131,
+   "model": "SRC22S",
+   "type": "客户订单",
+   "months": [
+    "2027-01#131"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266400",
+   "order": 709,
+   "sheet": "2027-01",
+   "seq": 132,
+   "model": "SRC22F 3 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#132"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266674",
+   "order": 710,
+   "sheet": "2027-01",
+   "seq": 133,
+   "model": "SRC17",
+   "type": "客户订单",
+   "months": [
+    "2027-01#133"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266399",
+   "order": 711,
+   "sheet": "2027-01",
+   "seq": 134,
+   "model": "SRC21",
+   "type": "客户订单",
+   "months": [
+    "2027-01#134"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266742",
+   "order": 712,
+   "sheet": "2027-01",
+   "seq": 135,
+   "model": "SRC18",
+   "type": "客户订单",
+   "months": [
+    "2027-01#135"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266491",
+   "order": 713,
+   "sheet": "2027-01",
+   "seq": 136,
+   "model": "SRC21",
+   "type": "客户订单",
+   "months": [
+    "2027-01#136"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266554",
+   "order": 714,
+   "sheet": "2027-01",
+   "seq": 137,
+   "model": "SRC23",
+   "type": "客户订单",
+   "months": [
+    "2027-01#137"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266710",
+   "order": 715,
+   "sheet": "2027-01",
+   "seq": 138,
+   "model": "SRC17",
+   "type": "客户订单",
+   "months": [
+    "2027-01#138"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266747",
+   "order": 716,
+   "sheet": "2027-01",
+   "seq": 139,
+   "model": "SRC23",
+   "type": "客户订单",
+   "months": [
+    "2027-01#139"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266704",
+   "order": 717,
+   "sheet": "2027-01",
+   "seq": 141,
+   "model": "SRC22F 2 Bunks",
+   "type": "客户订单",
+   "months": [
+    "2027-01#141"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266640",
+   "order": 718,
+   "sheet": "2027-01",
+   "seq": 142,
+   "model": "SRC23",
+   "type": "客户订单",
+   "months": [
+    "2027-01#142"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265143",
+   "order": 719,
+   "sheet": "2027-01",
+   "seq": 143,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#143"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "2027-01-04",
+   "assemblyEndPlan": "2027-01-12",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-18",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266778",
+   "order": 720,
+   "sheet": "2027-01",
+   "seq": 144,
+   "model": "SRC17",
+   "type": "客户订单",
+   "months": [
+    "2027-01#144"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266379",
+   "order": 721,
+   "sheet": "2027-01",
+   "seq": 146,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#146"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266381",
+   "order": 722,
+   "sheet": "2027-01",
+   "seq": 147,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#147"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266371",
+   "order": 723,
+   "sheet": "2027-01",
+   "seq": 148,
+   "model": "SRC20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#148"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266373",
+   "order": 724,
+   "sheet": "2027-01",
+   "seq": 149,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#149"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266380",
+   "order": 725,
+   "sheet": "2027-01",
+   "seq": 150,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#150"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266382",
+   "order": 726,
+   "sheet": "2027-01",
+   "seq": 151,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#151"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265202",
+   "order": 727,
+   "sheet": "2027-01",
+   "seq": 155,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#155"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265180",
+   "order": 728,
+   "sheet": "2027-01",
+   "seq": 156,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#156"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "2027-01-05",
+   "assemblyEndPlan": "2027-01-13",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-19",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266137",
+   "order": 729,
+   "sheet": "2027-01",
+   "seq": 169,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#169"
+   ],
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "2027-01-06",
+   "assemblyEndPlan": "2027-01-14",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-20",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266485",
+   "order": 730,
+   "sheet": "2027-01",
+   "seq": 170,
+   "model": "SRT22",
+   "type": "管理订单",
+   "months": [
+    "2027-01#170"
+   ],
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266272",
+   "order": 731,
+   "sheet": "2027-01",
+   "seq": 171,
+   "model": "SRT16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#171"
+   ],
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT266273",
+   "order": 732,
+   "sheet": "2027-01",
+   "seq": 172,
+   "model": "SRT16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#172"
+   ],
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266209",
+   "order": 733,
+   "sheet": "2027-01",
+   "seq": 181,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#181"
+   ],
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266179",
+   "order": 734,
+   "sheet": "2027-01",
+   "seq": 182,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#182"
+   ],
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "2027-01-07",
+   "assemblyEndPlan": "2027-01-15",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-21",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266425",
+   "order": 735,
+   "sheet": "2027-01",
+   "seq": 191,
+   "model": "SRC22",
+   "type": "管理订单",
+   "months": [
+    "2027-01#191"
+   ],
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266472",
+   "order": 736,
+   "sheet": "2027-01",
+   "seq": 192,
+   "model": "SRC16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#192"
+   ],
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266473",
+   "order": 737,
+   "sheet": "2027-01",
+   "seq": 193,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#193"
+   ],
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266474",
+   "order": 738,
+   "sheet": "2027-01",
+   "seq": 194,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#194"
+   ],
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266210",
+   "order": 739,
+   "sheet": "2027-01",
+   "seq": 195,
+   "model": "SRM22.2",
+   "type": "客户订单",
+   "months": [
+    "2027-01#195"
+   ],
+   "weldPlan": "2027-01-04",
+   "assemblyPlan": "2027-01-08",
+   "assemblyEndPlan": "2027-01-18",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-22",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266475",
+   "order": 740,
+   "sheet": "2027-01",
+   "seq": 196,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#196"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266476",
+   "order": 741,
+   "sheet": "2027-01",
+   "seq": 197,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#197"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266477",
+   "order": 742,
+   "sheet": "2027-01",
+   "seq": 198,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#198"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266478",
+   "order": 743,
+   "sheet": "2027-01",
+   "seq": 199,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#199"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266479",
+   "order": 744,
+   "sheet": "2027-01",
+   "seq": 200,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#200"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266480",
+   "order": 745,
+   "sheet": "2027-01",
+   "seq": 201,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#201"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266481",
+   "order": 746,
+   "sheet": "2027-01",
+   "seq": 202,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#202"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266482",
+   "order": 747,
+   "sheet": "2027-01",
+   "seq": 203,
+   "model": "SRC14",
+   "type": "管理订单",
+   "months": [
+    "2027-01#203"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266483",
+   "order": 748,
+   "sheet": "2027-01",
+   "seq": 204,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#204"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266488",
+   "order": 749,
+   "sheet": "2027-01",
+   "seq": 205,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#205"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266492",
+   "order": 750,
+   "sheet": "2027-01",
+   "seq": 206,
+   "model": "SRC14",
+   "type": "管理订单",
+   "months": [
+    "2027-01#206"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265256",
+   "order": 751,
+   "sheet": "2027-01",
+   "seq": 207,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#207"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266212",
+   "order": 752,
+   "sheet": "2027-01",
+   "seq": 208,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#208"
+   ],
+   "weldPlan": "2027-01-05",
+   "assemblyPlan": "2027-01-11",
+   "assemblyEndPlan": "2027-01-19",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-25",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266520",
+   "order": 753,
+   "sheet": "2027-01",
+   "seq": 209,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#209"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266547",
+   "order": 754,
+   "sheet": "2027-01",
+   "seq": 210,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#210"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266548",
+   "order": 755,
+   "sheet": "2027-01",
+   "seq": 211,
+   "model": "SRP20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#211"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266555",
+   "order": 756,
+   "sheet": "2027-01",
+   "seq": 212,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#212"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266561",
+   "order": 757,
+   "sheet": "2027-01",
+   "seq": 213,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#213"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266563",
+   "order": 758,
+   "sheet": "2027-01",
+   "seq": 214,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#214"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266564",
+   "order": 759,
+   "sheet": "2027-01",
+   "seq": 215,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#215"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266578",
+   "order": 760,
+   "sheet": "2027-01",
+   "seq": 216,
+   "model": "SRP20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#216"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266579",
+   "order": 761,
+   "sheet": "2027-01",
+   "seq": 217,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#217"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266580",
+   "order": 762,
+   "sheet": "2027-01",
+   "seq": 218,
+   "model": "SRP18F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#218"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266582",
+   "order": 763,
+   "sheet": "2027-01",
+   "seq": 219,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#219"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266583",
+   "order": 764,
+   "sheet": "2027-01",
+   "seq": 220,
+   "model": "SRP20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#220"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266227",
+   "order": 765,
+   "sheet": "2027-01",
+   "seq": 221,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#221"
+   ],
+   "weldPlan": "2027-01-06",
+   "assemblyPlan": "2027-01-12",
+   "assemblyEndPlan": "2027-01-20",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-26",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266493",
+   "order": 766,
+   "sheet": "2027-01",
+   "seq": 222,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#222"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266494",
+   "order": 767,
+   "sheet": "2027-01",
+   "seq": 223,
+   "model": "SRC16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#223"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266495",
+   "order": 768,
+   "sheet": "2027-01",
+   "seq": 224,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#224"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266496",
+   "order": 769,
+   "sheet": "2027-01",
+   "seq": 225,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#225"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266497",
+   "order": 770,
+   "sheet": "2027-01",
+   "seq": 226,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#226"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266498",
+   "order": 771,
+   "sheet": "2027-01",
+   "seq": 227,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#227"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266500",
+   "order": 772,
+   "sheet": "2027-01",
+   "seq": 228,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#228"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266501",
+   "order": 773,
+   "sheet": "2027-01",
+   "seq": 229,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#229"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266502",
+   "order": 774,
+   "sheet": "2027-01",
+   "seq": 230,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#230"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266503",
+   "order": 775,
+   "sheet": "2027-01",
+   "seq": 231,
+   "model": "SRC20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#231"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266504",
+   "order": 776,
+   "sheet": "2027-01",
+   "seq": 232,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#232"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266295",
+   "order": 777,
+   "sheet": "2027-01",
+   "seq": 233,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#233"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265144",
+   "order": 778,
+   "sheet": "2027-01",
+   "seq": 234,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#234"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "2027-01-13",
+   "assemblyEndPlan": "2027-01-21",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-27",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266505",
+   "order": 779,
+   "sheet": "2027-01",
+   "seq": 235,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#235"
+   ],
+   "weldPlan": "2027-01-08",
+   "assemblyPlan": "2027-01-14",
+   "assemblyEndPlan": "2027-01-22",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-28",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266506",
+   "order": 780,
+   "sheet": "2027-01",
+   "seq": 236,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#236"
+   ],
+   "weldPlan": "2027-01-08",
+   "assemblyPlan": "2027-01-14",
+   "assemblyEndPlan": "2027-01-22",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-28",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266507",
+   "order": 781,
+   "sheet": "2027-01",
+   "seq": 237,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#237"
+   ],
+   "weldPlan": "2027-01-08",
+   "assemblyPlan": "2027-01-14",
+   "assemblyEndPlan": "2027-01-22",
+   "assemblyEndMonth": "",
+   "finishPlan": "2027-01-28",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRV265152",
+   "order": 782,
+   "sheet": "2027-01",
+   "seq": 238,
+   "model": "SRV22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#238"
+   ],
+   "weldPlan": "2027-01-07",
+   "assemblyPlan": "",
    "assemblyEndPlan": "",
-   "assemblyEndMonth": "2027-01",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRV265151",
+   "order": 783,
+   "sheet": "2027-01",
+   "seq": 239,
+   "model": "SRV22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#239"
+   ],
+   "weldPlan": "2027-01-08",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRV265244",
+   "order": 784,
+   "sheet": "2027-01",
+   "seq": 240,
+   "model": "SRV22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#240"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRV256513",
+   "order": 785,
+   "sheet": "2027-01",
+   "seq": 241,
+   "model": "SRV22.3",
+   "type": "管理订单",
+   "months": [
+    "2027-01#241"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRV265347",
+   "order": 786,
+   "sheet": "2027-01",
+   "seq": 242,
+   "model": "SRV22.3",
+   "type": "管理订单",
+   "months": [
+    "2027-01#242"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266262",
+   "order": 787,
+   "sheet": "2027-01",
+   "seq": 245,
+   "model": "SRM24.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#245"
+   ],
+   "weldPlan": "2026-12-18",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266231",
+   "order": 788,
+   "sheet": "2027-01",
+   "seq": 246,
+   "model": "SRM24.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#246"
+   ],
+   "weldPlan": "2026-12-21",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266232",
+   "order": 789,
+   "sheet": "2027-01",
+   "seq": 247,
+   "model": "SRM24.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#247"
+   ],
+   "weldPlan": "2026-12-22",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266593",
+   "order": 790,
+   "sheet": "2027-01",
+   "seq": 248,
+   "model": "SRM 25.1 - Fiat",
+   "type": "管理订单",
+   "months": [
+    "2027-01#248"
+   ],
+   "weldPlan": "2026-12-23",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266659",
+   "order": 791,
+   "sheet": "2027-01",
+   "seq": 249,
+   "model": "SRM 25.1 - Fiat",
+   "type": "管理订单",
+   "months": [
+    "2027-01#249"
+   ],
+   "weldPlan": "2026-12-24",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266660",
+   "order": 792,
+   "sheet": "2027-01",
+   "seq": 250,
+   "model": "SRM 25.1 - Fiat",
+   "type": "管理订单",
+   "months": [
+    "2027-01#250"
+   ],
+   "weldPlan": "2026-12-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266713",
+   "order": 793,
+   "sheet": "2027-01",
+   "seq": 251,
+   "model": "SRM 25.1 - Fiat",
+   "type": "管理订单",
+   "months": [
+    "2027-01#251"
+   ],
+   "weldPlan": "2026-12-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266508",
+   "order": 794,
+   "sheet": "2027-01",
+   "seq": 252,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#252"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266509",
+   "order": 795,
+   "sheet": "2027-01",
+   "seq": 253,
+   "model": "SRC20F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#253"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266510",
+   "order": 796,
+   "sheet": "2027-01",
+   "seq": 254,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#254"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266511",
+   "order": 797,
+   "sheet": "2027-01",
+   "seq": 255,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#255"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT265613",
+   "order": 798,
+   "sheet": "2027-01",
+   "seq": 256,
+   "model": "SRT19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#256"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT265614",
+   "order": 799,
+   "sheet": "2027-01",
+   "seq": 257,
+   "model": "SRT19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#257"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT265620",
+   "order": 800,
+   "sheet": "2027-01",
+   "seq": 258,
+   "model": "SRT22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#258"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT265781",
+   "order": 801,
+   "sheet": "2027-01",
+   "seq": 259,
+   "model": "SRT18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#259"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT265782",
+   "order": 802,
+   "sheet": "2027-01",
+   "seq": 260,
+   "model": "SRT19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#260"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRT265853",
+   "order": 803,
+   "sheet": "2027-01",
+   "seq": 261,
+   "model": "SRT20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#261"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRH265864",
+   "order": 804,
+   "sheet": "2027-01",
+   "seq": 262,
+   "model": "SRH16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#262"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266339",
+   "order": 805,
+   "sheet": "2027-01",
+   "seq": 263,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#263"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266393",
+   "order": 806,
+   "sheet": "2027-01",
+   "seq": 264,
+   "model": "SRM22.1",
+   "type": "客户订单",
+   "months": [
+    "2027-01#264"
+   ],
+   "weldPlan": "2027-01-11",
+   "assemblyPlan": "2027-01-15",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266512",
+   "order": 807,
+   "sheet": "2027-01",
+   "seq": 265,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#265"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266513",
+   "order": 808,
+   "sheet": "2027-01",
+   "seq": 266,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#266"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266517",
+   "order": 809,
+   "sheet": "2027-01",
+   "seq": 267,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#267"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266518",
+   "order": 810,
+   "sheet": "2027-01",
+   "seq": 268,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#268"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266519",
+   "order": 811,
+   "sheet": "2027-01",
+   "seq": 269,
+   "model": "SRC16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#269"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266521",
+   "order": 812,
+   "sheet": "2027-01",
+   "seq": 270,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#270"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266522",
+   "order": 813,
+   "sheet": "2027-01",
+   "seq": 271,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#271"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266523",
+   "order": 814,
+   "sheet": "2027-01",
+   "seq": 272,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#272"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266524",
+   "order": 815,
+   "sheet": "2027-01",
+   "seq": 273,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#273"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266525",
+   "order": 816,
+   "sheet": "2027-01",
+   "seq": 274,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#274"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266526",
+   "order": 817,
+   "sheet": "2027-01",
+   "seq": 275,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#275"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265176",
+   "order": 818,
+   "sheet": "2027-01",
+   "seq": 276,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#276"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265177",
+   "order": 819,
+   "sheet": "2027-01",
+   "seq": 277,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#277"
+   ],
+   "weldPlan": "2027-01-12",
+   "assemblyPlan": "2027-01-18",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266527",
+   "order": 820,
+   "sheet": "2027-01",
+   "seq": 278,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#278"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266528",
+   "order": 821,
+   "sheet": "2027-01",
+   "seq": 279,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#279"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266529",
+   "order": 822,
+   "sheet": "2027-01",
+   "seq": 280,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#280"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266530",
+   "order": 823,
+   "sheet": "2027-01",
+   "seq": 281,
+   "model": "SRC14",
+   "type": "管理订单",
+   "months": [
+    "2027-01#281"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266531",
+   "order": 824,
+   "sheet": "2027-01",
+   "seq": 282,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#282"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266532",
+   "order": 825,
+   "sheet": "2027-01",
+   "seq": 283,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#283"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266533",
+   "order": 826,
+   "sheet": "2027-01",
+   "seq": 284,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#284"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266534",
+   "order": 827,
+   "sheet": "2027-01",
+   "seq": 285,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#285"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266535",
+   "order": 828,
+   "sheet": "2027-01",
+   "seq": 286,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#286"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266536",
+   "order": 829,
+   "sheet": "2027-01",
+   "seq": 287,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#287"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266537",
+   "order": 830,
+   "sheet": "2027-01",
+   "seq": 288,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#288"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265178",
+   "order": 831,
+   "sheet": "2027-01",
+   "seq": 289,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#289"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265179",
+   "order": 832,
+   "sheet": "2027-01",
+   "seq": 290,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#290"
+   ],
+   "weldPlan": "2027-01-13",
+   "assemblyPlan": "2027-01-19",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266538",
+   "order": 833,
+   "sheet": "2027-01",
+   "seq": 291,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#291"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266539",
+   "order": 834,
+   "sheet": "2027-01",
+   "seq": 292,
+   "model": "SRC21C",
+   "type": "管理订单",
+   "months": [
+    "2027-01#292"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266540",
+   "order": 835,
+   "sheet": "2027-01",
+   "seq": 293,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#293"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266541",
+   "order": 836,
+   "sheet": "2027-01",
+   "seq": 294,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#294"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266542",
+   "order": 837,
+   "sheet": "2027-01",
+   "seq": 295,
+   "model": "SRC21C",
+   "type": "管理订单",
+   "months": [
+    "2027-01#295"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266543",
+   "order": 838,
+   "sheet": "2027-01",
+   "seq": 296,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#296"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266544",
+   "order": 839,
+   "sheet": "2027-01",
+   "seq": 297,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#297"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266545",
+   "order": 840,
+   "sheet": "2027-01",
+   "seq": 298,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#298"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266546",
+   "order": 841,
+   "sheet": "2027-01",
+   "seq": 299,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#299"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266549",
+   "order": 842,
+   "sheet": "2027-01",
+   "seq": 300,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#300"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266550",
+   "order": 843,
+   "sheet": "2027-01",
+   "seq": 301,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#301"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265145",
+   "order": 844,
+   "sheet": "2027-01",
+   "seq": 302,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#302"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265146",
+   "order": 845,
+   "sheet": "2027-01",
+   "seq": 303,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#303"
+   ],
+   "weldPlan": "2027-01-14",
+   "assemblyPlan": "2027-01-20",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266551",
+   "order": 846,
+   "sheet": "2027-01",
+   "seq": 304,
+   "model": "SRC22",
+   "type": "管理订单",
+   "months": [
+    "2027-01#304"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266552",
+   "order": 847,
+   "sheet": "2027-01",
+   "seq": 305,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#305"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266556",
+   "order": 848,
+   "sheet": "2027-01",
+   "seq": 306,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#306"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266557",
+   "order": 849,
+   "sheet": "2027-01",
+   "seq": 307,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#307"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266558",
+   "order": 850,
+   "sheet": "2027-01",
+   "seq": 308,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#308"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266559",
+   "order": 851,
+   "sheet": "2027-01",
+   "seq": 309,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#309"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266560",
+   "order": 852,
+   "sheet": "2027-01",
+   "seq": 310,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#310"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266562",
+   "order": 853,
+   "sheet": "2027-01",
+   "seq": 311,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#311"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266589",
+   "order": 854,
+   "sheet": "2027-01",
+   "seq": 312,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#312"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266590",
+   "order": 855,
+   "sheet": "2027-01",
+   "seq": 313,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#313"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266591",
+   "order": 856,
+   "sheet": "2027-01",
+   "seq": 314,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#314"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265147",
+   "order": 857,
+   "sheet": "2027-01",
+   "seq": 315,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#315"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265148",
+   "order": 858,
+   "sheet": "2027-01",
+   "seq": 316,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#316"
+   ],
+   "weldPlan": "2027-01-15",
+   "assemblyPlan": "2027-01-21",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266592",
+   "order": 859,
+   "sheet": "2027-01",
+   "seq": 317,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#317"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266594",
+   "order": 860,
+   "sheet": "2027-01",
+   "seq": 318,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#318"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266595",
+   "order": 861,
+   "sheet": "2027-01",
+   "seq": 319,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#319"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266596",
+   "order": 862,
+   "sheet": "2027-01",
+   "seq": 320,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#320"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266597",
+   "order": 863,
+   "sheet": "2027-01",
+   "seq": 321,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#321"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266598",
+   "order": 864,
+   "sheet": "2027-01",
+   "seq": 322,
+   "model": "SRC20F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#322"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266599",
+   "order": 865,
+   "sheet": "2027-01",
+   "seq": 323,
+   "model": "SRC20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#323"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266600",
+   "order": 866,
+   "sheet": "2027-01",
+   "seq": 324,
+   "model": "SRC16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#324"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266601",
+   "order": 867,
+   "sheet": "2027-01",
+   "seq": 325,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#325"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266602",
+   "order": 868,
+   "sheet": "2027-01",
+   "seq": 326,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#326"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266605",
+   "order": 869,
+   "sheet": "2027-01",
+   "seq": 327,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#327"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265234",
+   "order": 870,
+   "sheet": "2027-01",
+   "seq": 328,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#328"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265107",
+   "order": 871,
+   "sheet": "2027-01",
+   "seq": 329,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#329"
+   ],
+   "weldPlan": "2027-01-18",
+   "assemblyPlan": "2027-01-22",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266584",
+   "order": 872,
+   "sheet": "2027-01",
+   "seq": 330,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#330"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266603",
+   "order": 873,
+   "sheet": "2027-01",
+   "seq": 331,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#331"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266604",
+   "order": 874,
+   "sheet": "2027-01",
+   "seq": 332,
+   "model": "SRP17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#332"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266655",
+   "order": 875,
+   "sheet": "2027-01",
+   "seq": 333,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#333"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266733",
+   "order": 876,
+   "sheet": "2027-01",
+   "seq": 334,
+   "model": "SRP14",
+   "type": "管理订单",
+   "months": [
+    "2027-01#334"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266686",
+   "order": 877,
+   "sheet": "2027-01",
+   "seq": 335,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#335"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266687",
+   "order": 878,
+   "sheet": "2027-01",
+   "seq": 336,
+   "model": "SRP19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#336"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266688",
+   "order": 879,
+   "sheet": "2027-01",
+   "seq": 337,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#337"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266689",
+   "order": 880,
+   "sheet": "2027-01",
+   "seq": 338,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#338"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRP266690",
+   "order": 881,
+   "sheet": "2027-01",
+   "seq": 339,
+   "model": "SRP19F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#339"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266607",
+   "order": 882,
+   "sheet": "2027-01",
+   "seq": 340,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#340"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265131",
+   "order": 883,
+   "sheet": "2027-01",
+   "seq": 341,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#341"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265310",
+   "order": 884,
+   "sheet": "2027-01",
+   "seq": 342,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#342"
+   ],
+   "weldPlan": "2027-01-19",
+   "assemblyPlan": "2027-01-25",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266608",
+   "order": 885,
+   "sheet": "2027-01",
+   "seq": 343,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#343"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266609",
+   "order": 886,
+   "sheet": "2027-01",
+   "seq": 344,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#344"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266610",
+   "order": 887,
+   "sheet": "2027-01",
+   "seq": 345,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#345"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266611",
+   "order": 888,
+   "sheet": "2027-01",
+   "seq": 346,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#346"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266612",
+   "order": 889,
+   "sheet": "2027-01",
+   "seq": 347,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#347"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266613",
+   "order": 890,
+   "sheet": "2027-01",
+   "seq": 348,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#348"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266614",
+   "order": 891,
+   "sheet": "2027-01",
+   "seq": 349,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#349"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266615",
+   "order": 892,
+   "sheet": "2027-01",
+   "seq": 350,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#350"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266616",
+   "order": 893,
+   "sheet": "2027-01",
+   "seq": 351,
+   "model": "SRC22",
+   "type": "管理订单",
+   "months": [
+    "2027-01#351"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266617",
+   "order": 894,
+   "sheet": "2027-01",
+   "seq": 352,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#352"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266618",
+   "order": 895,
+   "sheet": "2027-01",
+   "seq": 353,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#353"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265427",
+   "order": 896,
+   "sheet": "2027-01",
+   "seq": 354,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#354"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265203",
+   "order": 897,
+   "sheet": "2027-01",
+   "seq": 355,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#355"
+   ],
+   "weldPlan": "2027-01-20",
+   "assemblyPlan": "2027-01-26",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266619",
+   "order": 898,
+   "sheet": "2027-01",
+   "seq": 356,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#356"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266620",
+   "order": 899,
+   "sheet": "2027-01",
+   "seq": 357,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#357"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266621",
+   "order": 900,
+   "sheet": "2027-01",
+   "seq": 358,
+   "model": "SRC20",
+   "type": "管理订单",
+   "months": [
+    "2027-01#358"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266652",
+   "order": 901,
+   "sheet": "2027-01",
+   "seq": 359,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#359"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266654",
+   "order": 902,
+   "sheet": "2027-01",
+   "seq": 360,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#360"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266658",
+   "order": 903,
+   "sheet": "2027-01",
+   "seq": 361,
+   "model": "SRC14",
+   "type": "管理订单",
+   "months": [
+    "2027-01#361"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266661",
+   "order": 904,
+   "sheet": "2027-01",
+   "seq": 362,
+   "model": "SRC16",
+   "type": "管理订单",
+   "months": [
+    "2027-01#362"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266662",
+   "order": 905,
+   "sheet": "2027-01",
+   "seq": 363,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#363"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266665",
+   "order": 906,
+   "sheet": "2027-01",
+   "seq": 364,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#364"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266666",
+   "order": 907,
+   "sheet": "2027-01",
+   "seq": 365,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#365"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266667",
+   "order": 908,
+   "sheet": "2027-01",
+   "seq": 366,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#366"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265114",
+   "order": 909,
+   "sheet": "2027-01",
+   "seq": 367,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#367"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265236",
+   "order": 910,
+   "sheet": "2027-01",
+   "seq": 368,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#368"
+   ],
+   "weldPlan": "2027-01-21",
+   "assemblyPlan": "2027-01-27",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266626",
+   "order": 911,
+   "sheet": "2027-01",
+   "seq": 369,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#369"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266627",
+   "order": 912,
+   "sheet": "2027-01",
+   "seq": 370,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#370"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266628",
+   "order": 913,
+   "sheet": "2027-01",
+   "seq": 371,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#371"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266629",
+   "order": 914,
+   "sheet": "2027-01",
+   "seq": 372,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#372"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266630",
+   "order": 915,
+   "sheet": "2027-01",
+   "seq": 373,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#373"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266631",
+   "order": 916,
+   "sheet": "2027-01",
+   "seq": 374,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#374"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266632",
+   "order": 917,
+   "sheet": "2027-01",
+   "seq": 375,
+   "model": "SRC22",
+   "type": "管理订单",
+   "months": [
+    "2027-01#375"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265129",
+   "order": 918,
+   "sheet": "2027-01",
+   "seq": 376,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#376"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265428",
+   "order": 919,
+   "sheet": "2027-01",
+   "seq": 377,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#377"
+   ],
+   "weldPlan": "2027-01-22",
+   "assemblyPlan": "2027-01-28",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "2027-02",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266633",
+   "order": 920,
+   "sheet": "2027-01",
+   "seq": 378,
+   "model": "SRC22",
+   "type": "管理订单",
+   "months": [
+    "2027-01#378"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266634",
+   "order": 921,
+   "sheet": "2027-01",
+   "seq": 379,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#379"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266635",
+   "order": 922,
+   "sheet": "2027-01",
+   "seq": 380,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#380"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266636",
+   "order": 923,
+   "sheet": "2027-01",
+   "seq": 381,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#381"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266637",
+   "order": 924,
+   "sheet": "2027-01",
+   "seq": 382,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#382"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266638",
+   "order": 925,
+   "sheet": "2027-01",
+   "seq": 383,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#383"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266641",
+   "order": 926,
+   "sheet": "2027-01",
+   "seq": 384,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#384"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266642",
+   "order": 927,
+   "sheet": "2027-01",
+   "seq": 385,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#385"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266643",
+   "order": 928,
+   "sheet": "2027-01",
+   "seq": 386,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#386"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266644",
+   "order": 929,
+   "sheet": "2027-01",
+   "seq": 387,
+   "model": "SRC21C",
+   "type": "管理订单",
+   "months": [
+    "2027-01#387"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266645",
+   "order": 930,
+   "sheet": "2027-01",
+   "seq": 388,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#388"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265460",
+   "order": 931,
+   "sheet": "2027-01",
+   "seq": 389,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#389"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM266148",
+   "order": 932,
+   "sheet": "2027-01",
+   "seq": 390,
+   "model": "SRM22.1",
+   "type": "管理订单",
+   "months": [
+    "2027-01#390"
+   ],
+   "weldPlan": "2027-01-25",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266646",
+   "order": 933,
+   "sheet": "2027-01",
+   "seq": 391,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#391"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266647",
+   "order": 934,
+   "sheet": "2027-01",
+   "seq": 392,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#392"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266648",
+   "order": 935,
+   "sheet": "2027-01",
+   "seq": 393,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#393"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266649",
+   "order": 936,
+   "sheet": "2027-01",
+   "seq": 394,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#394"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266650",
+   "order": 937,
+   "sheet": "2027-01",
+   "seq": 395,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#395"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266651",
+   "order": 938,
+   "sheet": "2027-01",
+   "seq": 396,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#396"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266653",
+   "order": 939,
+   "sheet": "2027-01",
+   "seq": 397,
+   "model": "SRC14",
+   "type": "管理订单",
+   "months": [
+    "2027-01#397"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266376",
+   "order": 940,
+   "sheet": "2027-01",
+   "seq": 398,
+   "model": "SRC21C",
+   "type": "管理订单",
+   "months": [
+    "2027-01#398"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266458",
+   "order": 941,
+   "sheet": "2027-01",
+   "seq": 399,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#399"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266459",
+   "order": 942,
+   "sheet": "2027-01",
+   "seq": 400,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#400"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266460",
+   "order": 943,
+   "sheet": "2027-01",
+   "seq": 401,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#401"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265237",
+   "order": 944,
+   "sheet": "2027-01",
+   "seq": 402,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#402"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265238",
+   "order": 945,
+   "sheet": "2027-01",
+   "seq": 403,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#403"
+   ],
+   "weldPlan": "2027-01-26",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266461",
+   "order": 946,
+   "sheet": "2027-01",
+   "seq": 404,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#404"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266462",
+   "order": 947,
+   "sheet": "2027-01",
+   "seq": 405,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#405"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266466",
+   "order": 948,
+   "sheet": "2027-01",
+   "seq": 406,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#406"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266467",
+   "order": 949,
+   "sheet": "2027-01",
+   "seq": 407,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#407"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266468",
+   "order": 950,
+   "sheet": "2027-01",
+   "seq": 408,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#408"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266469",
+   "order": 951,
+   "sheet": "2027-01",
+   "seq": 409,
+   "model": "SRC22S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#409"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266470",
+   "order": 952,
+   "sheet": "2027-01",
+   "seq": 410,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#410"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266471",
+   "order": 953,
+   "sheet": "2027-01",
+   "seq": 411,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#411"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266484",
+   "order": 954,
+   "sheet": "2027-01",
+   "seq": 412,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#412"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266486",
+   "order": 955,
+   "sheet": "2027-01",
+   "seq": 413,
+   "model": "SRC21S",
+   "type": "管理订单",
+   "months": [
+    "2027-01#413"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266487",
+   "order": 956,
+   "sheet": "2027-01",
+   "seq": 414,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#414"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265344",
+   "order": 957,
+   "sheet": "2027-01",
+   "seq": 415,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#415"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265339",
+   "order": 958,
+   "sheet": "2027-01",
+   "seq": 416,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#416"
+   ],
+   "weldPlan": "2027-01-27",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266489",
+   "order": 959,
+   "sheet": "2027-01",
+   "seq": 417,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#417"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266639",
+   "order": 960,
+   "sheet": "2027-01",
+   "seq": 418,
+   "model": "SRC23",
+   "type": "管理订单",
+   "months": [
+    "2027-01#418"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266657",
+   "order": 961,
+   "sheet": "2027-01",
+   "seq": 419,
+   "model": "SRC18",
+   "type": "管理订单",
+   "months": [
+    "2027-01#419"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266664",
+   "order": 962,
+   "sheet": "2027-01",
+   "seq": 420,
+   "model": "SRC19",
+   "type": "管理订单",
+   "months": [
+    "2027-01#420"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266668",
+   "order": 963,
+   "sheet": "2027-01",
+   "seq": 421,
+   "model": "SRC22F 2 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#421"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266670",
+   "order": 964,
+   "sheet": "2027-01",
+   "seq": 422,
+   "model": "SRC21",
+   "type": "管理订单",
+   "months": [
+    "2027-01#422"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266671",
+   "order": 965,
+   "sheet": "2027-01",
+   "seq": 423,
+   "model": "SRC22F 3 Bunks",
+   "type": "管理订单",
+   "months": [
+    "2027-01#423"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266673",
+   "order": 966,
+   "sheet": "2027-01",
+   "seq": 424,
+   "model": "SRC21C",
+   "type": "管理订单",
+   "months": [
+    "2027-01#424"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRC266726",
+   "order": 967,
+   "sheet": "2027-01",
+   "seq": 425,
+   "model": "SRC17",
+   "type": "管理订单",
+   "months": [
+    "2027-01#425"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRS266239",
+   "order": 968,
+   "sheet": "2027-01",
+   "seq": 426,
+   "model": "SRS9",
+   "type": "管理订单",
+   "months": [
+    "2027-01#426"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRS266240",
+   "order": 969,
+   "sheet": "2027-01",
+   "seq": 427,
+   "model": "SRS9",
+   "type": "管理订单",
+   "months": [
+    "2027-01#427"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265311",
+   "order": 970,
+   "sheet": "2027-01",
+   "seq": 428,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#428"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
+   "finishPlan": "",
+   "finishMonth": ""
+  },
+  {
+   "chassis": "SRM265429",
+   "order": 971,
+   "sheet": "2027-01",
+   "seq": 429,
+   "model": "SRM22.2",
+   "type": "管理订单",
+   "months": [
+    "2027-01#429"
+   ],
+   "weldPlan": "2027-01-28",
+   "assemblyPlan": "",
+   "assemblyEndPlan": "",
+   "assemblyEndMonth": "",
    "finishPlan": "",
    "finishMonth": ""
   }
- ]
+ ],
+ "months": [
+  "2026-11",
+  "2026-12",
+  "2027-01"
+ ],
+ "label": "11 / 12 / 1 月"
 }
