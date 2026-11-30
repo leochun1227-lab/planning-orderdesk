@@ -13,11 +13,15 @@ const auth = createAuth(env);
 const app = createApp({ store, auth, env, firebase });
 const port = Number(env.PORT) || 3000;
 
-serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => {
+// Render's proxy keeps connections to this process open and reuses them. Node closes an idle connection after 5 s by
+// default; when the proxy reuses one at that moment the visitor gets a 502. Keep them open longer than the proxy does.
+const server = serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => {
   console.log(`Orderdesk listening on :${port} · Firebase ${firebase.url} (${firebase.kind}) · root ${store.info().root}`);
   if (firebase.kind === 'unauthenticated') console.warn('WARNING: no FIREBASE_SERVICE_ACCOUNT / FIREBASE_DATABASE_SECRET set; database rules must allow public access, which is unsafe for production.');
   if (!auth.enabled) console.warn('WARNING: APP_PASSWORD not set; sign-in is disabled (local development only).');
 });
+server.keepAliveTimeout = 120_000;
+server.headersTimeout = 125_000;
 
 // Warm the cache so the first visitor does not wait for the full download.
 store.readState().then(({ state }) => console.log(state ? `Loaded ${Object.keys(state.orders || {}).length} orders` : 'Database is empty: import the initial orders first'), e => console.error('Initial Firebase read failed:', e.message));

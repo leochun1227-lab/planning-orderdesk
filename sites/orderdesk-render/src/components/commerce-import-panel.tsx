@@ -14,7 +14,13 @@ const time = (v?: string) => v ? new Date(v).toLocaleString('en-AU', { timeZone:
 export default function CommerceImportPanel({ zh, onImported }: { zh: boolean; onImported?: () => void }) {
   const [status, setStatus] = useState<Status | null>(null), [preview, setPreview] = useState<Preview | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState('');
   const L = (a: string, b: string) => zh ? a : b;
-  const load = useCallback(async () => { try { const r = await fetch('/api/commerce-import', { cache: 'no-store' }); const b = await readApiResponse(r); if (!r.ok) throw new Error(b.error); setStatus(b); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } }, []);
+  // A single failed read (e.g. a proxy 502) is retried quietly; only a third failure is shown.
+  const load = useCallback(async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { const r = await fetch('/api/commerce-import', { cache: 'no-store' }); const b = await readApiResponse(r); if (!r.ok) throw new Error(b.error); setStatus(b); setError(''); return; }
+      catch (e) { if (attempt === 2) setError(e instanceof Error ? e.message : String(e)); else await new Promise(done => setTimeout(done, 2000)); }
+    }
+  }, []);
   useEffect(() => { void load(); }, [load]);
   async function act(action: 'preview' | 'run') {
     if (action === 'run' && !window.confirm(L('立即把 SAP Commerce 的最新数据导入排产表？', 'Import the latest SAP Commerce data into the schedule now?'))) return;
@@ -31,7 +37,7 @@ export default function CommerceImportPanel({ zh, onImported }: { zh: boolean; o
   return <section className="connection-card" style={{ gridColumn: '1 / -1' }}>
     <div className="connection-icon"><DatabaseZap size={26}/></div>
     <h2>{L('SAP Commerce 导入（替代 CRM 邮件）', 'SAP Commerce import (replaces the CRM e-mail)')}</h2>
-    <span className={`pill ${s?.enabled ? 'success' : 'warning'}`}>{s?.enabled ? L('每日自动导入已开启', 'Daily import on') : L('自动导入未开启', 'Automatic import off')}</span>
+    <span className={`pill ${s?.enabled ? 'success' : 'warning'}`}>{!s ? L('正在读取状态…', 'Reading status…') : s.enabled ? L('每日自动导入已开启', 'Daily import on') : L('自动导入未开启', 'Automatic import off')}</span>
     <dl>
       <div><dt>{L('SAP 最近同步', 'Latest SAP sync')}</dt><dd>{s?.sap ? `${time(s.sap.lastRun)} · ${s.sap.vehicles} ${L('台', 'vehicles')}` : '—'}{s?.sap && !s.sap.ready && <strong style={{ color: '#c92a2a' }}> · {L('commerce_sync 还是旧版（缺出图日期字段）', 'commerce_sync is the old version')}</strong>}</dd></div>
       <div><dt>{L('上次导入', 'Last import')}</dt><dd>{s?.last ? `${time(s.last.importedAt)} · ${s.last.summary.newCount} ${L('新单', 'new')} · ${s.last.summary.changedCount} ${L('变更', 'changed')} · ${s.last.summary.cancelledCount} ${L('取消', 'cancelled')}` : L('还没有', 'None yet')}{s?.pending && <strong> · {L('有新的同步待导入', 'a new sync is waiting')}</strong>}</dd></div>
