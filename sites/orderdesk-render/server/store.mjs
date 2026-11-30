@@ -103,6 +103,15 @@ export function createStore(firebase, { root = 'orderdesk/v2' } = {}) {
     return { state: c.state ? structuredClone(c.state) : null, etag: String(c.revision) };
   }
 
+  /**
+   * The cached state itself, NOT a copy: for read-only computations only (readState clones ~16 MB of orders and
+   * events on every call, which a 512 MB instance cannot afford on a polled page). Never mutate what this returns.
+   */
+  async function viewState() {
+    const c = await current();
+    return { state: c.state, etag: String(c.revision) };
+  }
+
   function diff(next, prints) {
     const updates = {}, nextPrints = { blobs: {} };
     let changed = 0;
@@ -167,5 +176,5 @@ export function createStore(firebase, { root = 'orderdesk/v2' } = {}) {
     return payloadCache;
   }
 
-  return { readState, writeState, ordersPayload, revision: remoteRevision, exclusive, info: () => ({ root: base, backend: firebase.kind, url: firebase.url, revision: cache?.revision ?? null, savedAt: cache?.savedAt ?? null }) };
+  return { readState, viewState, writeState, ordersPayload, revision: remoteRevision, exclusive, info: () => ({ root: base, backend: firebase.kind, url: firebase.url, revision: cache?.revision ?? null, savedAt: cache?.savedAt ?? null }) };
 }

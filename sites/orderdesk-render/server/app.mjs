@@ -43,6 +43,9 @@ const message = (e, fallback) => (e instanceof Error ? e.message : fallback);
 
 export function createApp({ store, auth, env = process.env, firebase = null, productionSource = null }) {
   const app = new Hono();
+  // Orders come from SAP Commerce (the CRM e-mail is retired): on in production unless COMMERCE_IMPORT_ENABLED=false.
+  const commerceEnabled = env.COMMERCE_IMPORT_ENABLED === 'true' || (env.COMMERCE_IMPORT_ENABLED !== 'false' && env.NODE_ENV === 'production');
+  app.commerceEnabled = commerceEnabled;
   const secureCookie = env.NODE_ENV === 'production';
   const sameOrigin = c => { const origin = c.req.header('origin'); return !!origin && origin === new URL(c.req.url).origin; };
   const forwardedOrigin = c => {
@@ -68,7 +71,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   // ---- Planning computer endpoint: bearer token, no browser session ----
   // One source of orders at a time: once the SAP Commerce import is on, the CRM e-mail upload is refused (the SAP GR / GI
   // upload below is a different endpoint and keeps working).
-  app.post('/api/planning-agent', c => env.COMMERCE_IMPORT_ENABLED === 'true' ? json({ error: 'Orders now come from SAP Commerce; the CRM e-mail import is switched off. Disable this scheduled task.' }, 409) : handlePlanningAgent(c.req.raw, { env, read: () => store.readState(), write: (state, etag) => store.writeState(state, etag) }));
+  app.post('/api/planning-agent', c => commerceEnabled ? json({ error: 'Orders now come from SAP Commerce; the CRM e-mail import is switched off. Disable this scheduled task.' }, 409) : handlePlanningAgent(c.req.raw, { env, read: () => store.readState(), write: (state, etag) => store.writeState(state, etag) }));
   const sap = createSapSource(firebase);
   // SAP GR / GI pushed by the in-network computer (same token as the Planning-PC mail import).
   app.post('/api/sap-grgi', async c => {
@@ -187,18 +190,30 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   });
 
   // ---- Reallocation (转配): Portal requests vs CRM report vs Orderdesk schedule ----
-  const reallocationSource = createReallocationSource({ portalUrl: (env.PORTAL_DATABASE_URL || PORTAL_DATABASE_URL).replace(/\/+$/, '') + '/reallocation', commerceUrl: env.COMMERCE_DATABASE_URL || undefined });
-  let commerceCache = { raw: null, map: null };
+  // Memory matters here (512 MB instance, page polled every 5 minutes): the state is read without copying it, the
+  // 3 MB Commerce index is reduced to a small map as soon as it arrives, and the computed view is reused until the
+  // Orderdesk revision or one of the sources changes.
+  let latestRefs = null, viewCache = { key: '', view: null, body: '' };
+  const reallocationSource = createReallocationSource({ portalUrl: (env.PORTAL_DATABASE_URL || PORTAL_DATABASE_URL).replace(/\/+$/, '') + '/reallocation', commerceUrl: env.COMMERCE_DATABASE_URL || undefined,
+    mapCommerce: raw => commerceIndex(raw, latestRefs) });
+  const stateView = () => (store.viewState || store.readState)();
   async function reallocationView(force = false) {
-    const [src, copy, { state, etag }] = await Promise.all([reallocationSource.current({ force }), portal.current({ force }).catch(e => ({ raw: {}, error: message(e, 'Portal') })), store.readState()]);
+    const { state, etag } = await stateView();
     if (!state) throw new Error('订单数据尚未导入');
-    if (src.commerce && commerceCache.raw !== src.commerce) commerceCache = { raw: src.commerce, map: commerceIndex(src.commerce, state.refs) };
-    const result = buildReallocations({ requests: collectRequests(src.requests, state.reallocations?.manual), state, portalSchedule: portalScheduleIndex(copy.raw?.schedule), commerce: commerceCache.map });
-    return { ...result, revision: Number(etag), crmReportDate: state.meta?.lastReportDate || '', crmImportedAt: state.meta?.lastImport?.processedAt || '',
+    latestRefs = state.refs || null;
+    const [src, copy] = await Promise.all([reallocationSource.current({ force }), portal.current({ force }).catch(e => ({ raw: {}, error: message(e, 'Portal') }))]);
+    const key = [etag, src.status.portal.at, src.status.commerce?.at || '', copy.at || '', copy.error || ''].join('|');
+    if (viewCache.key === key) return viewCache.view;
+    const result = buildReallocations({ requests: collectRequests(src.requests, state.reallocations?.manual), state, portalSchedule: portalScheduleIndex(copy.raw?.schedule), commerce: src.commerce });
+    const view = { ...result, revision: Number(etag), crmReportDate: state.meta?.lastReportDate || '', crmImportedAt: state.meta?.lastImport?.processedAt || '',
       sources: { ...src.status, schedule: { at: copy.at || '', error: copy.error || '' } } };
+    // The page only lists dispatched vehicles in a compact, collapsed list: send them without the per-row detail.
+    const slim = { ...view, rows: view.rows.map(r => r.bucket === 'done' ? { chassis: r.chassis, requestId: r.requestId, source: r.source, from: r.from, to: r.to, at: r.at, bucket: r.bucket, productionStatus: r.productionStatus, model: r.model, customer: r.customer, flags: [], history: [] } : r) };
+    viewCache = { key, view, body: JSON.stringify(slim) };
+    return view;
   }
   app.get('/api/reallocations', async c => {
-    try { return json(await reallocationView(c.req.query('refresh') === '1')); }
+    try { await reallocationView(c.req.query('refresh') === '1'); return new Response(viewCache.body, { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } }); }
     catch (e) { return json({ error: message(e, 'Reallocation 数据暂时读取不到') }, 502); }
   });
   const reallocationWrite = (fallback, change) => async c => {
@@ -237,7 +252,8 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   async function runCommerceImport({ dryRun = false, trigger = 'manual' } = {}) {
     const meta = await commerceImport.meta();
     if (!meta?.runId || !meta.lastRun) throw new Error('SAP Commerce 还没有同步记录');
-    const { state, etag } = await store.readState(); if (!state) throw new Error('请先导入初始订单');
+    // A preview only reads (applyReport never mutates its input), so it works on the cached state without copying it.
+    const { state, etag } = dryRun ? await stateView() : await store.readState(); if (!state) throw new Error('请先导入初始订单');
     const reportDate = runDay(meta), today = dayInSydney();
     if (!dryRun && state.meta?.commerceImport?.runId === meta.runId) return { skipped: 'already', runId: meta.runId, summary: state.meta.commerceImport.summary };
     if (!reportDate || reportDate > today) throw new Error('SAP Commerce 同步日期无效');
@@ -255,7 +271,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     const info = { runId: meta.runId, sapRunAt: meta.lastRun, reportDate, trigger, stats: { ...stats, heldAll: holdAll }, summary: result.summary, duplicate: result.duplicate };
     if (dryRun) {
       const changes = Object.values(result.state.events).filter(e => !state.events?.[e.id]).map(e => ({ chassis: e.chassis, dealer: e.dealer, type: e.type, changes: e.changes }));
-      return { ...info, dryRun: true, changes: changes.slice(0, 500), enabled: env.COMMERCE_IMPORT_ENABLED === 'true', newSince: commerceNewSince };
+      return { ...info, dryRun: true, changes: changes.slice(0, 500), enabled: commerceEnabled, newSince: commerceNewSince };
     }
     const next = result.duplicate ? state : result.state;
     next.meta = { ...next.meta, lastReportDate: reportDate, commerceImport: { runId: meta.runId, sapRunAt: meta.lastRun, reportDate, importedAt: now, trigger, summary: result.summary, stats: { ...stats, heldAll: holdAll, skippedNeverInCrm: stats.skippedNeverInCrm.length } } };
@@ -265,8 +281,13 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   app.runCommerceImport = runCommerceImport;
   app.get('/api/commerce-import', async () => {
     try {
-      const [{ state }, meta] = await Promise.all([store.readState(), commerceImport.meta().catch(() => null)]);
-      return json({ enabled: env.COMMERCE_IMPORT_ENABLED === 'true', newSince: commerceNewSince, last: state?.meta?.commerceImport || null,
+      const [{ state }, meta] = await Promise.all([stateView(), commerceImport.meta().catch(() => null)]);
+      // What each of the last daily imports changed (shown on the 转配核对 page): the change-log events of that batch.
+      const batches = Object.values(state?.imports || {}).filter(i => String(i.fileName || '').startsWith('SAP Commerce')).sort((a, b) => String(b.processedAt).localeCompare(String(a.processedAt))).slice(0, 7);
+      const ids = new Set(batches.map(b => b.id)), byBatch = new Map(batches.map(b => [b.id, []]));
+      for (const e of Object.values(state?.events || {})) if (ids.has(e.batchId)) byBatch.get(e.batchId).push({ chassis: e.chassis, orderId: e.orderId, dealer: e.dealer, type: e.type, changes: e.changes || [] });
+      const history = batches.map(b => ({ id: b.id, run: String(b.fileName).replace('SAP Commerce ', ''), reportDate: b.reportDate, processedAt: b.processedAt, newCount: b.newCount, changedCount: b.changedCount, cancelledCount: b.cancelledCount, changes: byBatch.get(b.id).slice(0, 300) }));
+      return json({ enabled: commerceEnabled, newSince: commerceNewSince, last: state?.meta?.commerceImport || null, history,
         sap: meta ? { runId: meta.runId, lastRun: meta.lastRun, vehicles: meta.vehicles, ready: REQUIRED_FIELDS.every(f => meta.indexFields?.includes(f)) } : null,
         pending: Boolean(meta?.runId && state?.meta?.commerceImport?.runId !== meta.runId) });
     } catch (e) { return json({ error: message(e, 'SAP Commerce 状态读取失败') }, 502); }

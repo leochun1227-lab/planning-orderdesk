@@ -24,7 +24,7 @@ store.readState().then(({ state }) => console.log(state ? `Loaded ${Object.keys(
 
 // SAP Commerce import (replaces the CRM e-mail): commerceSalesList refreshes Firebase once a day (about 05:30 Sydney);
 // every 10 minutes this checks its run id and applies a new run once. Costs one tiny read per check.
-if (env.COMMERCE_IMPORT_ENABLED === 'true') {
+if (app.commerceEnabled) {
   const tick = () => app.runCommerceImport({ trigger: 'scheduled' }).then(r => { if (!r.skipped) console.log(`SAP Commerce import ${r.runId}: ${r.summary.newCount} new, ${r.summary.changedCount} changed, ${r.summary.cancelledCount} cancelled`); }, e => console.error('SAP Commerce import failed:', e.message));
   setTimeout(tick, 60000).unref(); setInterval(tick, 10 * 60000).unref();
   console.log('SAP Commerce import scheduled (every 10 minutes, one import per commerce run)');

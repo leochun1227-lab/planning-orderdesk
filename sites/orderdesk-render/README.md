@@ -96,8 +96,11 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 切换步骤：
 1. 先部署新版 commerceSalesList 并 Trigger Run 一次（index 多了 `drawn`、`expected` 两个字段；这一次会把全部车辆重写一遍）。
 2. 部署本站后，打开「数据连接 → SAP Commerce 导入」，点 **预览**（不写入）。2026-11-30 的演练结果是 14 处变更、0 新增、0 取消。
-3. 预览没问题后，在 Render 把 `COMMERCE_IMPORT_ENABLED` 设为 `true`。从这时起 `/api/planning-agent`（CRM 邮件上传）会被拒绝；在 Planning 电脑上停用 00:20 的邮件任务。**不要**关 `PLANNING_AGENT_ENABLED`，SAP GR / GI 上传（`/api/sap-grgi`）还要用它。
-4. 回退：把 `COMMERCE_IMPORT_ENABLED` 删掉或设为 `false`，重新启用电脑上的邮件任务即可。
+3. 11-30 起线上默认就是 SAP Commerce（`NODE_ENV=production` 时自动开启，不需要设环境变量）：`/api/planning-agent`（CRM 邮件上传）会被拒绝，顶部状态和「数据连接」里不再显示邮件。在 Planning 电脑上停用 00:20 的邮件任务。**不要**关 `PLANNING_AGENT_ENABLED`，SAP GR / GI 上传（`/api/sap-grgi`）还要用它。
+4. 回退：在 Render 把 `COMMERCE_IMPORT_ENABLED` 设为 `false`，重新启用电脑上的邮件任务即可。
+5. 每次导入改了哪些车，在「转配核对」页面底部的「SAP Commerce 每日更新 · 订单变更」里按天查看（保留最近 7 次）。
+
+内存：转配页面和导入预览都直接读服务器缓存的订单数据（`store.viewState()`，不复制），结果按数据版本缓存。之前每次请求复制一份约 16 MB 的订单 + 日志，在 512 MB 的实例上会被系统终止重启（表现为所有页面间歇 502）。
 
 ## 本地开发
 

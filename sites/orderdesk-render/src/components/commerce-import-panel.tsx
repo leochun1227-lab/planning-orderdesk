@@ -46,7 +46,7 @@ export default function CommerceImportPanel({ zh, onImported }: { zh: boolean; o
     {preview && <div style={{ marginTop: 10 }}>
       <p style={{ fontSize: 13 }}><strong>{L('预览', 'Preview')} {preview.runId}</strong> · {preview.summary.rows} {L('条记录', 'records')} · {preview.summary.newCount} {L('新单', 'new')} · {preview.summary.changedCount} {L('变更', 'changed')} · {preview.summary.cancelledCount} {L('取消', 'cancelled')}
         {preview.stats?.heldCancellations?.length > 0 && <> · {L('转配中暂不取消', 'held (reallocation open)')}: {preview.stats.heldCancellations.join(', ')}</>}</p>
-      {preview.changes.length > 0 && <div className="ra-table" style={{ maxHeight: 320, overflow: 'auto' }}><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('类型', 'Type')}</th><th>{L('变化', 'Changes')}</th></tr></thead>
+      {preview.changes.length > 0 && <div className="ra-scroll" style={{ height: 'auto', minHeight: 0, maxHeight: 320 }}><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('类型', 'Type')}</th><th>{L('变化', 'Changes')}</th></tr></thead>
         <tbody>{preview.changes.map((c, i) => <tr key={i}><td><strong>{c.chassis}</strong></td><td>{c.dealer}</td><td>{c.type}</td><td>{(c.changes || []).map(x => `${x.field}: ${x.before ?? '—'} → ${x.after ?? '—'}`).join('； ')}</td></tr>)}</tbody></table></div>}
     </div>}
   </section>;

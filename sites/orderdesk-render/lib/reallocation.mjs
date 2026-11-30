@@ -182,7 +182,7 @@ export const REALLOCATION_TTL_MS = 2 * 60 * 1000, COMMERCE_TTL_MS = 30 * 60 * 10
  * Read-only copies of the Portal /reallocation node (~0.4 MB, every 2 minutes at most) and the SAP Commerce
  * index (~3 MB, every 30 minutes at most; COMMERCE_DATABASE_URL=off disables it). A failed read keeps the last copy.
  */
-export function createReallocationSource({ portalUrl, commerceUrl = COMMERCE_DATABASE_URL, fetcher = fetch, ttlMs = REALLOCATION_TTL_MS, commerceTtlMs = COMMERCE_TTL_MS } = {}) {
+export function createReallocationSource({ portalUrl, commerceUrl = COMMERCE_DATABASE_URL, fetcher = fetch, ttlMs = REALLOCATION_TTL_MS, commerceTtlMs = COMMERCE_TTL_MS, mapCommerce = null } = {}) {
   const slot = (url, ttl) => ({ url: url ? url.replace(/\/+$/, '') : '', ttl, data: null, at: '', error: '', inflight: null });
   const portal = slot(portalUrl, ttlMs), commerce = slot(commerceUrl && commerceUrl !== 'off' ? commerceUrl + '/commerce/index' : '', commerceTtlMs);
   async function refresh(s, force) {
@@ -193,7 +193,8 @@ export function createReallocationSource({ portalUrl, commerceUrl = COMMERCE_DAT
       try {
         const r = await fetcher(`${s.url}.json`, { signal: AbortSignal.timeout(60000) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        s.data = await r.json(); s.at = new Date().toISOString(); s.error = '';
+        // mapCommerce: keep only the small chassis → dealer map of the ~3 MB index, not the parsed JSON itself.
+        const body = await r.json(); s.data = s === commerce && mapCommerce ? mapCommerce(body) : body; s.at = new Date().toISOString(); s.error = '';
       } catch (e) { s.error = e instanceof Error ? e.message : String(e); if (!s.data && s === portal) throw e; }
     })().finally(() => { s.inflight = null; });
     await s.inflight;
