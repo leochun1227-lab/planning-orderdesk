@@ -22,6 +22,14 @@ serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => {
 // Warm the cache so the first visitor does not wait for the full download.
 store.readState().then(({ state }) => console.log(state ? `Loaded ${Object.keys(state.orders || {}).length} orders` : 'Database is empty: import the initial orders first'), e => console.error('Initial Firebase read failed:', e.message));
 
+// SAP Commerce import (replaces the CRM e-mail): commerceSalesList refreshes Firebase once a day (about 05:30 Sydney);
+// every 10 minutes this checks its run id and applies a new run once. Costs one tiny read per check.
+if (env.COMMERCE_IMPORT_ENABLED === 'true') {
+  const tick = () => app.runCommerceImport({ trigger: 'scheduled' }).then(r => { if (!r.skipped) console.log(`SAP Commerce import ${r.runId}: ${r.summary.newCount} new, ${r.summary.changedCount} changed, ${r.summary.cancelledCount} cancelled`); }, e => console.error('SAP Commerce import failed:', e.message));
+  setTimeout(tick, 60000).unref(); setInterval(tick, 10 * 60000).unref();
+  console.log('SAP Commerce import scheduled (every 10 minutes, one import per commerce run)');
+}
+
 // Microsoft Graph mode only (the Planning PC mode is driven by the PC's own 00:20 task).
 // Replaces the Cloudflare Cron Trigger of the old deployment.
 if (env.MAIL_SYNC_MODE === 'graph' && env.MAIL_SYNC_ENABLED === 'true') {

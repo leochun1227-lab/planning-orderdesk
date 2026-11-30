@@ -32,6 +32,8 @@ services:
         generateValue: true
       - key: PLANNING_AGENT_ENABLED     # set to true in the Render dashboard after the PC's read-only verification passes;
         sync: false                     # sync: false so a Blueprint sync never switches it back off
+      - key: COMMERCE_IMPORT_ENABLED    # true = orders come from SAP Commerce (commerceSalesList) once a day and the CRM
+        sync: false                     # e-mail upload is refused; set it in the dashboard after a clean preview
       - key: LONGTREE_APP_ID            # Feishu app for Longtree 生产海运总表 (产线 page)
         sync: false
       - key: LONGTREE_APP_SECRET

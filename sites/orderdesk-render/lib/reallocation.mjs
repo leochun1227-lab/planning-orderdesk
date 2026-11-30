@@ -1,0 +1,268 @@
+// Reallocation (转配) reconciliation.
+//
+// Sources
+//   Portal   scheduling-dd672 /reallocation/<chassis>/<pushId>  — the requests made on the Dealer Portal
+//            (schedule-final "Reallocation" page): originalDealer, reallocatedTo, submitTime, status
+//            ("completed" once someone pressed Done there), issue.
+//   Portal   /schedule  — the Portal's live "Regent Production" status and Dealer per chassis.
+//   CRM      the nightly "Planning Outlook CRM Report" already imported into Orderdesk. For Stock vans the
+//            CRM "C Customer" is the dealer store ("REGENT RV - PERTH"), and from this version on every
+//            import also keeps the row's "Quote Dealer Store" code (order.crmDealerCode).
+//   Commerce optional: SAP Commerce index (commerceSalesList, /commerce/index) — same dealer store codes,
+//            refreshed by its own job; shown as a second opinion, never used to change anything.
+//   Orderdesk state.reallocations = { manual: {id: request}, confirmed: {chassis: confirmation} }.
+//
+// Buckets (one row per chassis = its latest request; older requests are kept as history):
+//   done       dispatched (Regent Production "Finished" in the Portal or in Orderdesk) — nothing to do.
+//   confirmed  Planning confirmed it in Orderdesk: order.dealer and its Orderlist row now belong to the new dealer.
+//   awaiting   not dispatched and the CRM already shows the new dealer — waiting for Planning to confirm.
+//   checking   not dispatched and the CRM does not (yet) show the new dealer — highlighted.
+import { normalizeChassis } from './order-engine.mjs';
+
+const norm = v => String(v ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Portal / request spellings that differ from Orderdesk's dealer names.
+export const DEALER_ALIASES = { 'vanari': 'Marsden Point', 'newcastle caravans': 'Newcastle Caravans & RV', 'newcastle caravans and rv': 'Newcastle Caravans & RV', 'motorhub': 'MotorHub', 'perth': 'ST James', 'st james': 'ST James' };
+
+// CRM / SAP Commerce store names (and their CRM "C Customer" variants) → Orderdesk dealer. Only names that
+// identify one dealer: generic company names (e.g. "REGENT RV PTY LTD", "VANARI CARAVANS") are left out on purpose.
+export const STORE_DEALERS = {
+  'regent rv perth': 'ST James', 'snowy river perth': 'ST James', 'snowy river st james': 'ST James',
+  'snowy river geelong': 'Geelong', 'regent rv frankston': 'Frankston', 'snowy river frankston': 'Frankston', 'united rv pty ltd': 'Frankston',
+  'regent rv traralgon': 'Traralgon', 'snowy river traralgon': 'Traralgon', 'snowy river launceston': 'Launceston',
+  'leisure lion newcastle': 'Heatherbrae', 'leisure lion heatherbrae': 'Heatherbrae', 'leisure lion toowoomba': 'Toowoomba', 'regentrv toowoomba': 'Toowoomba',
+  'leisure lion gympie': 'Gympie', 'leisure lion bundaberg': 'Bundaberg', 'snowy river bundaberg': 'Bundaberg',
+  'green rv forest glen': 'Forest Glen', 'green rv slacks creek': 'Slacks Creek', 'green rv show': 'Green Show',
+  'snowy river wangaratta': 'Wangaratta', 'snowy river wangaratta store': 'Wangaratta',
+  'regent rv townsville': 'Townsville', 'snowy river townsville': 'Townsville', 'snowy river townsville stock': 'Townsville', 'the caravan hub townsville': 'Townsville',
+  'vanari caravans marsden point': 'Marsden Point', 'vanari caravans christchurch': 'Christchurch', 'vanari christchurch': 'Christchurch',
+  'destiny rv': 'Destiny RV', 'destiny rv store': 'Destiny RV', 'abco caravan services pty ltd': 'ABCO', 'abco caravans boambee valley': 'ABCO',
+  'regent rv factory': 'Snowy Stock', 'regent rv factory regent rv factory': 'Snowy Stock',
+  'caravan and camper sales wa': 'Caravan and Camper WA', 'caravan and camper sales wa store': 'Caravan and Camper WA',
+  'newcastle caravans and rvs': 'Newcastle Caravans & RV', 'newcastle caravans and rv store': 'Newcastle Caravans & RV',
+  'cmg campers christchurch': 'CMG Campers', 'motorhub ltd store': 'MotorHub', 'bendigo caravan group bendigo': 'Bendigo',
+  'newcastle rv super centre beresfield': 'Newcastle RV', 'auswide caravans south nowra': 'Auswide', 'dario caravans pooraka': 'Dario',
+  'great ocean road rv and caravans wmb': 'Warrnambool', 'great ocean road rv and caravans': 'Warrnambool',
+};
+// SAP Commerce store codes that are missing from Orderdesk's refs.dealers (seen in the Commerce index 2026-11-30).
+export const EXTRA_DEALER_CODES = { '201223': 'Bendigo', '204646': 'Newcastle RV', '204669': 'Auswide', '204676': 'Dario', '204025': 'Warrnambool', '204680': 'CMG Campers' };
+
+/** Orderdesk spelling of a dealer written by the Portal, a request or a person. */
+export function canonicalDealer(name, known = []) {
+  const n = norm(name); if (!n) return '';
+  const hit = known.find(d => norm(d) === n); if (hit) return hit;
+  if (DEALER_ALIASES[n]) return DEALER_ALIASES[n];
+  return String(name).trim();
+}
+export const sameDealer = (a, b) => Boolean(norm(a)) && norm(canonicalDealer(a)) === norm(canonicalDealer(b));
+
+const codeDealer = (code, refs) => { const c = String(code ?? '').replace(/[<>]/g, '').trim(); return c ? (refs?.dealers?.[c] || EXTRA_DEALER_CODES[c] || '') : ''; };
+
+/** What the latest CRM report says the dealer is: {dealer, via} or null when the report does not tell. */
+export function crmDealer(order, refs) {
+  if (!order) return null;
+  const byCode = codeDealer(order.crmDealerCode, refs);
+  if (byCode) return { dealer: byCode, via: 'code', raw: String(order.crmDealerCode) };
+  const raw = order.crmCustomer && order.crmCustomer !== '%%null' ? String(order.crmCustomer).trim() : '';
+  const byName = STORE_DEALERS[norm(raw)];
+  return byName ? { dealer: byName, via: 'store', raw } : null;
+}
+
+/** "27/11/2026, 03:53:50 pm" (Melbourne, as the Portal writes it) → "2026-11-27T15:53:50" (sortable local time). */
+export function portalTime(s) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d{2}):(\d{2})\s*([ap]m)?/i.exec(String(s ?? '').trim());
+  if (!m) return '';
+  let h = Number(m[4]); const ap = (m[7] || '').toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+  return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}T${String(h).padStart(2, '0')}:${m[5]}:${m[6]}`;
+}
+
+/** An ISO instant → the same "YYYY-MM-DDTHH:mm:ss" Melbourne wall-clock form as portalTime, so both sort together. */
+export function melbourneTime(iso) {
+  const d = new Date(iso); if (Number.isNaN(d.getTime())) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+}
+
+/** Flatten the Portal /reallocation node and Orderdesk's manual entries into one list. */
+export function collectRequests(portalNode, manual = {}) {
+  const list = [];
+  for (const [chassis, reqs] of Object.entries(portalNode || {})) {
+    for (const [id, r] of Object.entries(reqs || {})) {
+      if (!r || typeof r !== 'object') continue;
+      list.push({ id, source: 'portal', chassis: normalizeChassis(chassis), from: String(r.originalDealer ?? '').trim(), to: String(r.reallocatedTo ?? '').trim(),
+        at: portalTime(r.submitTime), submitTime: r.submitTime || '', portalStatus: r.status || '', portalDone: r.status === 'completed',
+        model: r.model || '', customer: r.customer || '', signedPlans: r.signedPlansReceived || '', nzSpec: Boolean(r.nzSpec), issue: r.issue?.type || '', issueAt: r.issue?.timestamp || '' });
+    }
+  }
+  for (const [id, r] of Object.entries(manual || {})) {
+    if (!r || r.deleted) continue;
+    list.push({ id, source: 'manual', chassis: normalizeChassis(r.chassis), from: r.from || '', to: r.to || '', at: melbourneTime(r.at), submitTime: r.at || '',
+      portalStatus: '', portalDone: false, model: '', customer: '', signedPlans: '', nzSpec: false, issue: '', issueAt: '', note: r.note || '', by: r.by || '' });
+  }
+  return list.filter(r => r.chassis && r.to);
+}
+
+const FINISHED = 'finished';
+const isDispatched = (order, portalRow) => String(portalRow?.['Regent Production'] ?? '').trim().toLowerCase() === FINISHED
+  || String(order?.productionStatus ?? '').trim().toLowerCase() === FINISHED || order?.status === 'completed';
+
+/** Portal /schedule (array or object) → Map(chassis → row). */
+export function portalScheduleIndex(schedule) {
+  const map = new Map();
+  for (const r of Array.isArray(schedule) ? schedule : Object.values(schedule || {})) if (r?.Chassis) map.set(normalizeChassis(r.Chassis), r);
+  return map;
+}
+/** Commerce /commerce/index ({key: [chassis, so, po, soStatus, poStatus, active, dealer, dealerCode, ...]}) → Map(chassis → {dealer, code, storeName, realloc, updated}). */
+export function commerceIndex(index, refs) {
+  const map = new Map();
+  for (const r of Object.values(index || {})) {
+    if (!Array.isArray(r) || !r[0]) continue;
+    map.set(normalizeChassis(r[0]), { dealer: codeDealer(r[7], refs) || STORE_DEALERS[norm(r[6])] || '', code: r[7] || '', storeName: r[6] || '', active: r[5] === 1, realloc: r[21] === 1, updated: r[18] || '' });
+  }
+  return map;
+}
+
+/**
+ * One row per chassis that has a reallocation request.
+ * state: Orderdesk state ({orders, refs, schedule, reallocations}); portalSchedule: Map from portalScheduleIndex; commerce: Map or null.
+ */
+export function buildReallocations({ requests, state, portalSchedule = new Map(), commerce = null }) {
+  const orders = state?.orders || {}, refs = state?.refs || {}, confirmed = state?.reallocations?.confirmed || {};
+  const knownDealers = [...new Set(Object.values(orders).map(o => o.dealer).filter(Boolean))];
+  const slotDealer = new Map(); (state?.schedule?.rows || []).forEach((r, i) => { if (r.chassis) slotDealer.set(r.chassis, { dealer: r.dealer, row: i + 2 }); });
+  const byChassis = new Map();
+  for (const r of requests) { if (!byChassis.has(r.chassis)) byChassis.set(r.chassis, []); byChassis.get(r.chassis).push(r); }
+  const rows = [];
+  for (const [chassis, list] of byChassis) {
+    list.sort((a, b) => (b.at || '').localeCompare(a.at || '') || (a.source === 'manual' ? -1 : 1));
+    const req = list[0], order = orders[chassis] || null, portalRow = portalSchedule.get(chassis) || null, com = commerce?.get(chassis) || null;
+    const to = canonicalDealer(req.to, knownDealers), from = canonicalDealer(req.from, knownDealers);
+    const crm = crmDealer(order, refs), conf = confirmed[chassis] || null, slot = slotDealer.get(chassis) || null;
+    const dispatched = isDispatched(order, portalRow);
+    const crmMatches = crm ? sameDealer(crm.dealer, to) : null;
+    const scheduleMatches = order ? sameDealer(order.dealer, to) : null;
+    const confirmedHere = Boolean(conf && conf.requestId === req.id && scheduleMatches);
+    const flags = [];
+    if (!order) flags.push({ code: 'noOrder', level: 'warn', zh: 'Orderdesk 没有这台车，不能确认', en: 'Chassis not in Orderdesk; cannot confirm' });
+    if (crm && !crmMatches) flags.push({ code: 'crmDiffers', level: 'danger', zh: `CRM 仍是「${crm.dealer}」，申请转到「${to}」`, en: `CRM still shows "${crm.dealer}", request is to "${to}"` });
+    if (order && !crm) flags.push({ code: 'crmUnknown', level: 'warn', zh: 'CRM 报告看不出 Dealer（客户订单需等下一次导入的 Dealer 代码）', en: 'CRM report does not show the dealer yet (customer order: needs the next import\'s store code)' });
+    if (portalRow?.Dealer && !sameDealer(canonicalDealer(portalRow.Dealer, knownDealers), to)) flags.push({ code: 'portalDiffers', level: 'warn', zh: `Portal 排产表 Dealer 是「${portalRow.Dealer}」`, en: `Portal schedule dealer is "${portalRow.Dealer}"` });
+    if (com?.dealer && !sameDealer(com.dealer, to)) flags.push({ code: 'commerceDiffers', level: 'info', zh: `SAP Commerce 是「${com.dealer}」`, en: `SAP Commerce shows "${com.dealer}"` });
+    if (from && order && !sameDealer(order.dealer, from) && !scheduleMatches) flags.push({ code: 'fromDiffers', level: 'warn', zh: `申请原 Dealer「${from}」与 Orderdesk「${order.dealer}」不同`, en: `Request "from" ${from} ≠ Orderdesk ${order.dealer}` });
+    if (req.issue) flags.push({ code: 'issue', level: 'warn', zh: `Portal 标记问题：${req.issue}`, en: `Portal issue: ${req.issue}` });
+    const bucket = dispatched ? 'done' : confirmedHere || (scheduleMatches && !conf) ? 'confirmed' : crmMatches ? 'awaiting' : 'checking';
+    rows.push({
+      chassis, requestId: req.id, source: req.source, from, to, at: req.at, submitTime: req.submitTime, note: req.note || '', by: req.by || '',
+      portalStatus: req.portalStatus, portalDone: req.portalDone, issue: req.issue, issueAt: req.issueAt, nzSpec: req.nzSpec, signedPlans: req.signedPlans,
+      model: order ? `${order.modelYear || ''} ${order.model || ''}`.trim() : req.model, customer: order?.customer || req.customer,
+      orderdeskDealer: order?.dealer || '', slotRow: slot?.row ?? null, slotDealer: slot?.dealer || '', forecastDate: order?.forecastDate || '',
+      productionStatus: portalRow?.['Regent Production'] || order?.productionStatus || '', orderdeskProductionStatus: order?.productionStatus || '',
+      portalDealer: portalRow?.Dealer || '', crmDealer: crm?.dealer || '', crmVia: crm?.via || '', crmRaw: crm?.raw || '',
+      commerceDealer: com?.dealer || '', commerceStore: com?.storeName || '', commerceUpdated: com?.updated || '',
+      crmMatches, scheduleMatches, dispatched, bucket, flags, inOrderdesk: Boolean(order),
+      confirmation: conf ? { at: conf.at, by: conf.by, previousDealer: conf.previousDealer, requestId: conf.requestId, current: confirmedHere } : null,
+      autoConfirmed: bucket === 'confirmed' && !confirmedHere,
+      history: list.slice(1).map(r => ({ from: r.from, to: r.to, at: r.at, source: r.source, portalStatus: r.portalStatus })),
+    });
+  }
+  const order = { checking: 0, awaiting: 1, confirmed: 2, done: 3 };
+  rows.sort((a, b) => order[a.bucket] - order[b.bucket] || (b.at || '').localeCompare(a.at || ''));
+  const counts = { checking: 0, awaiting: 0, confirmed: 0, done: 0 };
+  for (const r of rows) counts[r.bucket]++;
+  return { rows, counts, dealers: knownDealers.sort() };
+}
+
+const fail = (text, status = 400) => Object.assign(new Error(text), { status });
+
+export const COMMERCE_DATABASE_URL = 'https://saleslistforplanning-default-rtdb.asia-southeast1.firebasedatabase.app';
+export const REALLOCATION_TTL_MS = 2 * 60 * 1000, COMMERCE_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * Read-only copies of the Portal /reallocation node (~0.4 MB, every 2 minutes at most) and the SAP Commerce
+ * index (~3 MB, every 30 minutes at most; COMMERCE_DATABASE_URL=off disables it). A failed read keeps the last copy.
+ */
+export function createReallocationSource({ portalUrl, commerceUrl = COMMERCE_DATABASE_URL, fetcher = fetch, ttlMs = REALLOCATION_TTL_MS, commerceTtlMs = COMMERCE_TTL_MS } = {}) {
+  const slot = (url, ttl) => ({ url: url ? url.replace(/\/+$/, '') : '', ttl, data: null, at: '', error: '', inflight: null });
+  const portal = slot(portalUrl, ttlMs), commerce = slot(commerceUrl && commerceUrl !== 'off' ? commerceUrl + '/commerce/index' : '', commerceTtlMs);
+  async function refresh(s, force) {
+    if (!s.url) return;
+    const stale = !s.at || Date.now() - Date.parse(s.at) > s.ttl;
+    if (!force && !stale) return;
+    s.inflight ??= (async () => {
+      try {
+        const r = await fetcher(`${s.url}.json`, { signal: AbortSignal.timeout(60000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        s.data = await r.json(); s.at = new Date().toISOString(); s.error = '';
+      } catch (e) { s.error = e instanceof Error ? e.message : String(e); if (!s.data && s === portal) throw e; }
+    })().finally(() => { s.inflight = null; });
+    await s.inflight;
+  }
+  return {
+    async current({ force = false } = {}) {
+      await Promise.all([refresh(portal, force), refresh(commerce, force).catch(() => {})]);
+      return { requests: portal.data || {}, commerce: commerce.data, status: { portal: { at: portal.at, error: portal.error }, commerce: commerce.url ? { at: commerce.at, error: commerce.error } : null } };
+    },
+  };
+}
+
+/** Planning confirms a reallocation: the order and its Orderlist row move to the new dealer. Pure. */
+export function confirmReallocation(state, { chassis, requestId, to, by = 'Planning', now = new Date().toISOString() }) {
+  const key = normalizeChassis(chassis), order = state?.orders?.[key];
+  if (!order) throw fail('Orderdesk 没有这台车 / Chassis not in Orderdesk');
+  if (order.status === 'cancelled') throw fail('订单已取消 / Order is cancelled');
+  const dealer = String(to ?? '').trim(); if (!dealer || dealer.length > 80) throw fail('新 Dealer 无效 / Invalid dealer');
+  const rows = state.schedule?.rows ? state.schedule.rows.map(r => ({ ...r })) : null;
+  const at = rows ? rows.findIndex(r => r.chassis === key) : -1;
+  const before = order.dealer, rowBefore = at >= 0 ? rows[at].dealer : null;
+  const changes = [];
+  if (before !== dealer) changes.push({ field: 'dealer', before: before ?? null, after: dealer });
+  if (at >= 0 && rowBefore !== dealer) { changes.push({ field: 'slotDealer', before: rowBefore, after: dealer }); rows[at] = { ...rows[at], dealer }; }
+  const orders = { ...state.orders, [key]: { ...order, dealer, updatedAt: now } };
+  const id = `reallocation_${key}_${now.replace(/\D/g, '').slice(0, 14)}`;
+  const events = { ...state.events, [id]: { id, orderId: key, chassis: order.chassis, dealer, type: 'changed', date: now.slice(0, 10), at: now, changes, reallocation: { requestId: requestId || null, from: before, to: dealer, by } } };
+  const confirmed = { ...(state.reallocations?.confirmed || {}), [key]: { requestId: requestId || null, to: dealer, previousDealer: before ?? null, previousSlotDealer: rowBefore, slotRow: at >= 0 ? at + 2 : null, at: now, by, eventId: id } };
+  return { ...state, orders, events, ...(rows ? { schedule: { ...state.schedule, rows } } : {}), reallocations: { ...(state.reallocations || {}), confirmed } };
+}
+
+/** Undo a confirmation, only while nothing else has moved the order or its row since. Pure. */
+export function revertReallocation(state, { chassis, by = 'Planning', now = new Date().toISOString() }) {
+  const key = normalizeChassis(chassis), conf = state?.reallocations?.confirmed?.[key], order = state?.orders?.[key];
+  if (!conf || !order) throw fail('没有可撤回的确认 / Nothing to undo');
+  if (order.dealer !== conf.to) throw fail('Dealer 已被其他操作修改，不能撤回 / Dealer changed since; cannot undo', 409);
+  const rows = state.schedule?.rows ? state.schedule.rows.map(r => ({ ...r })) : null;
+  const at = rows ? rows.findIndex(r => r.chassis === key) : -1;
+  const changes = [{ field: 'dealer', before: order.dealer, after: conf.previousDealer }];
+  if (at >= 0 && conf.previousSlotDealer && rows[at].dealer === conf.to) { changes.push({ field: 'slotDealer', before: rows[at].dealer, after: conf.previousSlotDealer }); rows[at] = { ...rows[at], dealer: conf.previousSlotDealer }; }
+  const orders = { ...state.orders, [key]: { ...order, dealer: conf.previousDealer, updatedAt: now } };
+  const id = `reallocation_undo_${key}_${now.replace(/\D/g, '').slice(0, 14)}`;
+  const events = { ...state.events, [id]: { id, orderId: key, chassis: order.chassis, dealer: conf.previousDealer, type: 'changed', date: now.slice(0, 10), at: now, changes, reallocation: { undo: true, requestId: conf.requestId, by } } };
+  const confirmed = { ...state.reallocations.confirmed }; delete confirmed[key];
+  return { ...state, orders, events, ...(rows ? { schedule: { ...state.schedule, rows } } : {}), reallocations: { ...state.reallocations, confirmed } };
+}
+
+/** A reallocation entered by hand in Orderdesk (not sent to the Portal). Pure. */
+export function addManualReallocation(state, { chassis, to, from = '', note = '', by = 'Planning', now = new Date().toISOString(), id = null }) {
+  const key = normalizeChassis(chassis);
+  if (!/^[A-Z0-9]{4,20}$/.test(key)) throw fail('车架号无效 / Invalid chassis');
+  const typed = String(to ?? '').trim(); if (!typed || typed.length > 80) throw fail('请填写新 Dealer / New dealer is required');
+  const order = state?.orders?.[key];
+  if (!order) throw fail('Orderdesk 没有这台车 / Chassis not in Orderdesk');
+  // Only a dealer Orderdesk already knows (any spelling / alias): a typo would otherwise wait for the CRM forever.
+  const known = [...new Set([...Object.values(state.orders).map(o => o.dealer), ...(state.schedule?.rows || []).map(r => r.dealer)].filter(Boolean))];
+  const dealer = canonicalDealer(typed, known);
+  if (!known.some(d => norm(d) === norm(dealer))) throw fail(`Orderdesk 没有 Dealer「${typed}」/ Unknown dealer "${typed}"`);
+  if (sameDealer(order.dealer, dealer)) throw fail(`这台车已经是 ${order.dealer} / Already at ${order.dealer}`);
+  const rid = id || `m_${key}_${now.replace(/\D/g, '').slice(0, 14)}`;
+  const manual = { ...(state.reallocations?.manual || {}), [rid]: { chassis: key, from: String(from || order.dealer || '').trim().slice(0, 80), to: dealer, note: String(note || '').slice(0, 300), by, at: now } };
+  return { ...state, reallocations: { ...(state.reallocations || {}), manual } };
+}
+
+export function deleteManualReallocation(state, { id }) {
+  const manual = { ...(state?.reallocations?.manual || {}) };
+  if (!manual[id]) throw fail('手动转配不存在 / Manual entry not found');
+  const key = manual[id].chassis;
+  if (state.reallocations?.confirmed?.[key]?.requestId === id) throw fail('已确认的转配请先撤回 / Undo the confirmation first', 409);
+  delete manual[id];
+  return { ...state, reallocations: { ...state.reallocations, manual } };
+}

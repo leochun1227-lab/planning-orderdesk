@@ -24,6 +24,10 @@ import { replayInventoryBasis } from '../lib/inventory-basis-replay.mjs';
 import { runBalancedRolling } from './balanced-runner.mjs';
 import { reviewStockWithAI } from '../lib/stock-rolling-ai.mjs';
 import { createPortalSource } from '../lib/portal-source.mjs';
+import { PORTAL_DATABASE_URL } from '../lib/campervan-plan.mjs';
+import { createCommerceImportSource, commerceRecords, runDay, REQUIRED_FIELDS } from '../lib/commerce-import.mjs';
+import { COMMERCE_DATABASE_URL } from '../lib/reallocation.mjs';
+import { createReallocationSource, collectRequests, buildReallocations, portalScheduleIndex, commerceIndex, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation } from '../lib/reallocation.mjs';
 import { createSapSource, SAP_MAX_BYTES } from '../lib/sap-grgi.mjs';
 import { agentAuthorized } from '../lib/planning-agent.mjs';
 import { handlePlanningAgent, planningAgentStatus } from '../lib/planning-agent.mjs';
@@ -62,7 +66,9 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   app.get('/api/health', () => json({ ok: true, service: 'regent-orderdesk' }));
 
   // ---- Planning computer endpoint: bearer token, no browser session ----
-  app.post('/api/planning-agent', c => handlePlanningAgent(c.req.raw, { env, read: () => store.readState(), write: (state, etag) => store.writeState(state, etag) }));
+  // One source of orders at a time: once the SAP Commerce import is on, the CRM e-mail upload is refused (the SAP GR / GI
+  // upload below is a different endpoint and keeps working).
+  app.post('/api/planning-agent', c => env.COMMERCE_IMPORT_ENABLED === 'true' ? json({ error: 'Orders now come from SAP Commerce; the CRM e-mail import is switched off. Disable this scheduled task.' }, 409) : handlePlanningAgent(c.req.raw, { env, read: () => store.readState(), write: (state, etag) => store.writeState(state, etag) }));
   const sap = createSapSource(firebase);
   // SAP GR / GI pushed by the in-network computer (same token as the Planning-PC mail import).
   app.post('/api/sap-grgi', async c => {
@@ -178,6 +184,99 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       const { sources, line } = await currentLine(c.req.query('refresh') === '1');
       return json({ today: line.today, dealership: line.dealership, logistics: line.dealership ? buildDealerLogistics(line.rows, { dealers: sources.dealers, today: line.today }) : null, counts: line.counts, sources: { portal: sources.status.portal, dealers: sources.status.dealers, plan: sources.status.plan, longtree: sources.status.longtree, prod: sources.status.prod }, refreshing: sources.refreshing });
     } catch (e) { return json({ error: message(e, 'Dealer 分析暂时读取不到') }, 502); }
+  });
+
+  // ---- Reallocation (转配): Portal requests vs CRM report vs Orderdesk schedule ----
+  const reallocationSource = createReallocationSource({ portalUrl: (env.PORTAL_DATABASE_URL || PORTAL_DATABASE_URL).replace(/\/+$/, '') + '/reallocation', commerceUrl: env.COMMERCE_DATABASE_URL || undefined });
+  let commerceCache = { raw: null, map: null };
+  async function reallocationView(force = false) {
+    const [src, copy, { state, etag }] = await Promise.all([reallocationSource.current({ force }), portal.current({ force }).catch(e => ({ raw: {}, error: message(e, 'Portal') })), store.readState()]);
+    if (!state) throw new Error('订单数据尚未导入');
+    if (src.commerce && commerceCache.raw !== src.commerce) commerceCache = { raw: src.commerce, map: commerceIndex(src.commerce, state.refs) };
+    const result = buildReallocations({ requests: collectRequests(src.requests, state.reallocations?.manual), state, portalSchedule: portalScheduleIndex(copy.raw?.schedule), commerce: commerceCache.map });
+    return { ...result, revision: Number(etag), crmReportDate: state.meta?.lastReportDate || '', crmImportedAt: state.meta?.lastImport?.processedAt || '',
+      sources: { ...src.status, schedule: { at: copy.at || '', error: copy.error || '' } } };
+  }
+  app.get('/api/reallocations', async c => {
+    try { return json(await reallocationView(c.req.query('refresh') === '1')); }
+    catch (e) { return json({ error: message(e, 'Reallocation 数据暂时读取不到') }, 502); }
+  });
+  const reallocationWrite = (fallback, change) => async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      const body = await planningBody(c, 60000), { state, etag } = await store.readState();
+      if (!state) throw new Error('订单数据尚未导入');
+      if (body.revision !== undefined && String(body.revision) !== String(etag)) throw conflict('数据已被更新，请刷新后重试');
+      const next = await change(state, body, { by: auth.user(c.req.raw)?.name || 'Planning', now: new Date().toISOString() });
+      const saved = await store.writeState(next, etag);
+      return json({ ok: true, revision: saved.revision });
+    } catch (e) { return json({ error: message(e, fallback) }, e.status || 400); }
+  };
+  // Only a request that is still the latest for its chassis, not dispatched and already shown by the CRM can be confirmed.
+  app.post('/api/reallocations/confirm', reallocationWrite('确认失败', async (state, body, who) => {
+    const view = await reallocationView(false), items = Array.isArray(body.items) ? body.items : [body];
+    if (!items.length || items.length > 500) throw new Error('确认列表无效');
+    let next = state;
+    for (const item of items) {
+      const chassis = String(item?.chassis || '').replace(/[-\s]/g, '').toUpperCase(), row = view.rows.find(r => r.chassis === chassis);
+      if (!row || row.requestId !== item.requestId) throw conflict(`${chassis}：转配申请已变化，请刷新后重试`);
+      if (row.bucket !== 'awaiting') throw conflict(`${chassis}：` + (row.bucket === 'done' ? '已发运，无需确认' : row.bucket === 'confirmed' ? '已经确认' : 'CRM 还没有显示新 Dealer，不能确认'));
+      next = confirmReallocation(next, { chassis: row.chassis, requestId: row.requestId, to: row.to, ...who });
+    }
+    return next;
+  }));
+  app.post('/api/reallocations/undo', reallocationWrite('撤回失败', (state, body, who) => revertReallocation(state, { chassis: body.chassis, ...who })));
+  app.post('/api/reallocations/manual', reallocationWrite('添加失败', (state, body, who) => addManualReallocation(state, { chassis: body.chassis, to: body.to, from: body.from, note: body.note, ...who })));
+  app.post('/api/reallocations/manual/delete', reallocationWrite('删除失败', (state, body) => deleteManualReallocation(state, { id: String(body.id || '') })));
+
+  // ---- SAP Commerce import: replaces the CRM e-mail report, same applyReport ----
+  // The commerceSalesList job refreshes /commerce once a day; each of its runs (meta.runId) is applied here once.
+  // COMMERCE_IMPORT_ENABLED=true turns the automatic import on; preview works at any time and writes nothing.
+  const commerceImport = createCommerceImportSource({ url: env.COMMERCE_DATABASE_URL && env.COMMERCE_DATABASE_URL !== 'off' ? env.COMMERCE_DATABASE_URL : COMMERCE_DATABASE_URL });
+  const commerceNewSince = /^\d{4}-\d{2}-\d{2}$/.test(env.COMMERCE_IMPORT_NEW_SINCE || '') ? env.COMMERCE_IMPORT_NEW_SINCE : '2026-11-01';
+  async function runCommerceImport({ dryRun = false, trigger = 'manual' } = {}) {
+    const meta = await commerceImport.meta();
+    if (!meta?.runId || !meta.lastRun) throw new Error('SAP Commerce 还没有同步记录');
+    const { state, etag } = await store.readState(); if (!state) throw new Error('请先导入初始订单');
+    const reportDate = runDay(meta), today = dayInSydney();
+    if (!dryRun && state.meta?.commerceImport?.runId === meta.runId) return { skipped: 'already', runId: meta.runId, summary: state.meta.commerceImport.summary };
+    if (!reportDate || reportDate > today) throw new Error('SAP Commerce 同步日期无效');
+    if (state.meta?.lastReportDate && reportDate < state.meta.lastReportDate) return { skipped: 'older', runId: meta.runId, reportDate, lastReportDate: state.meta.lastReportDate };
+    // Open reallocations are never auto-cancelled; when that list cannot be read, no cancellation is applied at all.
+    let hold = new Set(), holdAll = false;
+    try { hold = new Set((await reallocationView(false)).rows.filter(r => r.bucket === 'checking' || r.bucket === 'awaiting').map(r => r.chassis)); } catch { holdAll = true; }
+    const { records, stats } = commerceRecords({ index: await commerceImport.index(), fields: meta.indexFields, orders: state.orders, newSince: commerceNewSince, hold, holdAll });
+    if (records.length < 1 || records.length > 30000) throw new Error('SAP Commerce 无有效记录');
+    const active = Object.values(state.orders).filter(o => o.status === 'active').length, cancels = records.filter(r => r.quoteStatus === 'CANCELLED' && state.orders[r.chassis]?.status === 'active').length;
+    // The same kind of guard commerce_sync has: a broken SAP read must not empty the schedule.
+    if (cancels > Math.max(20, active * 0.03)) throw new Error(`SAP Commerce 一次要取消 ${cancels} 台在排车辆，超出安全上限，已停止 / ${cancels} cancellations exceed the safety limit`);
+    const now = new Date().toISOString(), batchId = await reportFingerprint(records, reportDate);
+    const result = applyReport(state, records, { batchId, fileName: `SAP Commerce ${meta.runId}`, businessDate: reportDate, reportDate, now });
+    const info = { runId: meta.runId, sapRunAt: meta.lastRun, reportDate, trigger, stats: { ...stats, heldAll: holdAll }, summary: result.summary, duplicate: result.duplicate };
+    if (dryRun) {
+      const changes = Object.values(result.state.events).filter(e => !state.events?.[e.id]).map(e => ({ chassis: e.chassis, dealer: e.dealer, type: e.type, changes: e.changes }));
+      return { ...info, dryRun: true, changes: changes.slice(0, 500), enabled: env.COMMERCE_IMPORT_ENABLED === 'true', newSince: commerceNewSince };
+    }
+    const next = result.duplicate ? state : result.state;
+    next.meta = { ...next.meta, lastReportDate: reportDate, commerceImport: { runId: meta.runId, sapRunAt: meta.lastRun, reportDate, importedAt: now, trigger, summary: result.summary, stats: { ...stats, heldAll: holdAll, skippedNeverInCrm: stats.skippedNeverInCrm.length } } };
+    await store.writeState(next, etag);
+    return info;
+  }
+  app.runCommerceImport = runCommerceImport;
+  app.get('/api/commerce-import', async () => {
+    try {
+      const [{ state }, meta] = await Promise.all([store.readState(), commerceImport.meta().catch(() => null)]);
+      return json({ enabled: env.COMMERCE_IMPORT_ENABLED === 'true', newSince: commerceNewSince, last: state?.meta?.commerceImport || null,
+        sap: meta ? { runId: meta.runId, lastRun: meta.lastRun, vehicles: meta.vehicles, ready: REQUIRED_FIELDS.every(f => meta.indexFields?.includes(f)) } : null,
+        pending: Boolean(meta?.runId && state?.meta?.commerceImport?.runId !== meta.runId) });
+    } catch (e) { return json({ error: message(e, 'SAP Commerce 状态读取失败') }, 502); }
+  });
+  app.post('/api/commerce-import', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      const { action } = await planningBody(c, 1000); if (!['preview', 'run'].includes(action)) throw new Error('操作无效');
+      return json(await runCommerceImport({ dryRun: action === 'preview', trigger: 'manual' }));
+    } catch (e) { return json({ error: message(e, 'SAP Commerce 导入失败') }, e.status || 400); }
   });
 
   function simulationInputs(sources, baseLine, state, supplied, multiplier) {

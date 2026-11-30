@@ -74,7 +74,48 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 
 如果改用 Microsoft Graph 云端读信（`MAIL_SYNC_MODE=graph`），服务器会每 `MAIL_SYNC_INTERVAL_MINUTES`（默认 15）分钟自动同步一次，取代原来的 Cloudflare Cron。
 
+## 订单来源：SAP Commerce（替代 CRM 邮件）
+
+排产表的订单数据可以不再来自 00:20 的 CRM 邮件，而是来自 commerceSalesList 每天约 05:30 写入 Firebase 的 SAP 订单（`/commerce/index`）。服务器每 10 分钟看一次它的同步编号，每次新同步只导入一次；导入用的还是同一个 `applyReport`，排产位、取消释放等规则完全不变（`lib/commerce-import.mjs`）。
+
+| CRM 报告的列 | 现在怎么来 |
+|---|---|
+| 已签字 BUYER ORDERED | 这台车有未取消的采购单（PO） |
+| 已出图 FACTORY DRAWN | 订单的首次出图时间 `firstFactoryDrawDate`（index 字段 `drawn`） |
+| 新单 | 有订单但还没出图 |
+| 取消 | 这台车的所有订单都已取消 |
+| 车型（含 Bunks） | 按 CPQ 产品编码，对照 Orderdesk 里已有的 CRM 车型描述 |
+| Dealer / 客户 / 交付日期 | `dealerCode` / `customer` / `expected` |
+
+和邮件不同的地方：
+- **新车在 SAP 生成订单时才出现**（邮件在报价阶段就有）。SAP 不允许这个接口账号读报价。
+- **转配进行中的车不会被自动取消**（SAP 会先取消旧 Dealer 的订单，新订单过几天才有）。转配申请读不到时，当次不执行任何取消。
+- **已完成的车不再改动**；一次要取消的在排车辆超过 3%（至少 20 台）时整次停止，防止 SAP 读取异常清空排产表。
+- 只有首次下单日期 ≥ `COMMERCE_IMPORT_NEW_SINCE`（默认 2026-11-01）的车才会新建订单：SAP 里还挂着约 170 张 2024–25 年早已交付的旧单和测试门店的单。
+
+切换步骤：
+1. 先部署新版 commerceSalesList 并 Trigger Run 一次（index 多了 `drawn`、`expected` 两个字段；这一次会把全部车辆重写一遍）。
+2. 部署本站后，打开「数据连接 → SAP Commerce 导入」，点 **预览**（不写入）。2026-11-30 的演练结果是 14 处变更、0 新增、0 取消。
+3. 预览没问题后，在 Render 把 `COMMERCE_IMPORT_ENABLED` 设为 `true`。从这时起 `/api/planning-agent`（CRM 邮件上传）会被拒绝；在 Planning 电脑上停用 00:20 的邮件任务。**不要**关 `PLANNING_AGENT_ENABLED`，SAP GR / GI 上传（`/api/sap-grgi`）还要用它。
+4. 回退：把 `COMMERCE_IMPORT_ENABLED` 删掉或设为 `false`，重新启用电脑上的邮件任务即可。
+
 ## 本地开发
+
+### 转配核对（`/#reallocation`）
+
+把 Dealer Portal（schedule-final「Reallocation」页，Firebase `scheduling-dd672/reallocation`）的转配申请，逐台和邮件 CRM 报告核对，确认后才改 Orderdesk 排产表。每台车只看最新一条申请（×n 表示申请过 n 次，悬停看历史）。
+
+| 分组 | 条件 | 操作 |
+|---|---|---|
+| 核对中（红色） | 未发运，CRM 报告的 Dealer ≠ 申请的新 Dealer，或 CRM 看不出 Dealer | 只提示，不能确认 |
+| 等待确认 | 未发运，CRM 报告已显示新 Dealer | 勾选后「确认并更新排产表」 |
+| 已在排产表 | 已在这里确认，或 Orderdesk 本来就是新 Dealer | 可撤回（只撤回这里确认的） |
+| 已发运 | Portal 或 Orderdesk 的 Regent Production = Finished | 无需操作，默认收起 |
+
+- **CRM Dealer**：每次导入 CRM 报告时额外保存 `Quote Dealer Store` 代码（`order.crmDealerCode`，不改变订单本身的 Dealer）；在这之前的数据，Stock 车用 CRM 的 C Customer 门店名判断（如 `REGENT RV - PERTH` = ST James），客户订单显示「看不出」，下一次导入后自动补上。
+- **确认 = 改排产**：订单 Dealer 和它在 Orderlist 的那一行一起改成新 Dealer，**行号和预计生产日期不变**（车带着排产位走），写一条变更日志（`reallocation`）。产线 / Dealer 分析 / 库存预测都读订单 Dealer，所以会跟着变；已保存的库存调整确认会因输入变化而失效，需要重新保存确认。
+- **手动添加转配**：只存在 Orderdesk（`blobs/reallocations.manual`），不发邮件、不写 Portal；和 Portal 申请一样走「核对 → 等待确认 → 确认」，确认前可删除。
+- 不写回 Portal、CRM 或 SAP。Portal 申请每 2 分钟最多读一次；SAP Commerce（`COMMERCE_DATABASE_URL`，默认 saleslistforplanning，设为 `off` 关闭）每 30 分钟最多读一次，只作参考显示，不决定分组。
 
 ### 产线列：Request Delivery Date
 

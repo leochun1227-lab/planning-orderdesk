@@ -68,6 +68,9 @@ export function applyReport(state,records,{batchId,fileName,businessDate,reportD
       if(o.crmModel!==undefined&&o.crmModel!==null&&o.crmModel!==crmModel)update('model',crmModel);}}
     // Keep the CRM's own customer text so a 'Stock' classification can be checked; not a business field.
     const crmCustomer=String(r.customer??'').trim();let touched=false;if(o.crmCustomer!==crmCustomer){o.crmCustomer=crmCustomer;touched=true;}
+    // Same for the CRM's dealer store code: the Reallocation page compares it with the requested dealer (Orderdesk's
+    // own dealer is never overwritten by the CRM; Planning confirms reallocations explicitly).
+    if(r.dealerCode){const crmDealerCode=String(r.dealerCode).replace(/[<>]/g,'').trim();if(crmDealerCode&&o.crmDealerCode!==crmDealerCode){o.crmDealerCode=crmDealerCode;touched=true;}}
     if(r.description){const y=r.description.slice(0,4),m=r.description.slice(5);if(o.crmModelYear!==y){o.crmModelYear=y;touched=true;}if(o.crmModel!==m){o.crmModel=m;touched=true;}}
     const req=requestDay(r.expectedDate),existingRequest=toDay(o.requestDate);
     if(req&&(req!=='ASAP'||!existingRequest||existingRequest==='ASAP'))update('requestDate',req);
