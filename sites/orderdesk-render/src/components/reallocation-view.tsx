@@ -1,6 +1,7 @@
 // Reallocation (转配核对): Dealer Portal reallocation requests checked against the order data.
-// One screen: five tabs (核对中 / 等待确认 / 已在排产表 / 已发运 / 每日变更), a manual-add bar, and one table that
-// scrolls inside its own panel. Confirming moves the order and its Orderlist row to the new dealer.
+// One screen: four tabs (待确认 / 等待确认 / History / 每日变更), a manual-add bar, and one table that scrolls inside
+// its own panel. 待确认 = SAP does not show the new dealer; 等待确认 = SAP does, the Portal schedule (API) not yet;
+// when SAP and the API agree the server applies it (order + Orderlist row) and it moves to History with dispatched ones.
 // Data: /api/reallocations, /api/commerce-import (read) and POST /api/reallocations/* (Orderdesk state only).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { readApiResponse } from '../../lib/api-response.mjs';
@@ -13,20 +14,22 @@ type Row = {
   chassis: string; requestId: string; source: 'portal' | 'manual'; from: string; to: string; at: string; note?: string; by?: string;
   model: string; customer: string; orderdeskDealer?: string; slotRow?: number | null; forecastDate?: string; productionStatus: string;
   crmDealer?: string; crmMatches?: boolean | null; bucket: Bucket; flags: Flag[]; inOrderdesk?: boolean;
-  confirmation?: { at: string; by: string; previousDealer: string; current: boolean } | null; history: { from: string; to: string; at: string }[];
+  sapDealer?: string; sapMatches?: boolean | null; apiDealer?: string; apiMatches?: boolean | null; ready?: boolean; autoConfirmed?: boolean;
+  confirmation?: { at: string; by: string; auto?: boolean; previousDealer: string; current: boolean } | null; history: { from: string; to: string; at: string }[];
 };
 type Payload = { rows: Row[]; counts: Record<Bucket, number>; dealers: string[]; revision: number; crmReportDate: string; sources: Record<string, { at: string; error: string } | null>; error?: string };
 type ImportRun = { id: string; reportDate: string; processedAt: string; newCount: number; changedCount: number; cancelledCount: number;
   changes: { chassis: string; dealer: string; type: string; changes: { field: string; before: any; after: any }[] }[] };
-type Tab = Bucket | 'changes';
+type Tab = 'checking' | 'awaiting' | 'history' | 'changes';
 
 const POLL_MS = 5 * 60 * 1000;
 const time = (v?: string) => v ? new Date(v).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 const day = (v?: string) => v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : v || '—';
 const stamp = (v?: string) => v ? `${v.slice(8, 10)}/${v.slice(5, 7)} ${v.slice(11, 16)}` : '—';
 const STATUS_TONE: Record<string, string> = { 'finished': 'done', 'ready for dispatch': 'ready', 'van arrived': 'au', 'production commenced regent': 'au', 'van on the sea': 'sea', 'production commenced longtree': 'cn' };
-const FLAG_ZH: Record<string, string> = { crmDiffers: 'CRM 未改', crmUnknown: 'CRM 未知', portalDiffers: 'Portal 未改', commerceDiffers: 'SAP 未改', fromDiffers: '原 Dealer 不符', issue: 'Portal 问题', noOrder: '无订单' };
-const FLAG_EN: Record<string, string> = { crmDiffers: 'CRM not updated', crmUnknown: 'CRM unknown', portalDiffers: 'Portal not updated', commerceDiffers: 'SAP not updated', fromDiffers: 'From differs', issue: 'Portal issue', noOrder: 'No order' };
+const FLAG_ZH: Record<string, string> = { crmDiffers: 'SAP 未改', crmUnknown: 'SAP 未知', portalDiffers: 'API 未改', portalMissing: 'API 无此车', commerceDiffers: 'Commerce 索引不同', fromDiffers: '原 Dealer 不符', issue: 'Portal 问题', noOrder: '无订单' };
+const FLAG_EN: Record<string, string> = { crmDiffers: 'SAP not updated', crmUnknown: 'SAP unknown', portalDiffers: 'API not updated', portalMissing: 'Not in API', commerceDiffers: 'Commerce index differs', fromDiffers: 'From differs', issue: 'Portal issue', noOrder: 'No order' };
+const inTab = (r: Row, tab: Tab | null) => tab === 'history' ? r.bucket === 'confirmed' || r.bucket === 'done' : r.bucket === tab;
 const FIELD_ZH: Record<string, string> = { signedAt: '签字', specAt: '出图', requestDate: '要求交付', customer: '客户', model: '车型', modelYear: '年款', status: '状态', productionStatus: '生产状态', dealer: 'Dealer', slotDealer: '排产行 Dealer' };
 const TYPE_ZH: Record<string, string> = { new: '新单', changed: '变更', cancelled: '取消' };
 
@@ -63,7 +66,9 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase().replace(/[-\s]/g, '');
-    return (data?.rows || []).filter(r => r.bucket === tab && (!q || [r.chassis, r.from, r.to, r.crmDealer, r.orderdeskDealer, r.model].some(v => String(v || '').toLowerCase().replace(/[-\s]/g, '').includes(q))));
+    const list = (data?.rows || []).filter(r => inTab(r, tab) && (!q || [r.chassis, r.from, r.to, r.sapDealer, r.apiDealer, r.orderdeskDealer, r.model].some(v => String(v || '').toLowerCase().replace(/[-\s]/g, '').includes(q))));
+    // History: newest change first (applied / confirmed time, else the request time); applied before dispatched.
+    return tab === 'history' ? list.sort((a, b) => (a.bucket === 'done' ? 1 : 0) - (b.bucket === 'done' ? 1 : 0) || (b.confirmation?.at || b.at || '').localeCompare(a.confirmation?.at || a.at || '')) : list;
   }, [data, query, tab]);
 
   const confirm = (items: Row[]) => {
@@ -79,17 +84,19 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
   const sourceError = [src.portal?.error, src.schedule?.error].filter(Boolean).join(' / ');
   const current = imports.find(r => r.id === run) || imports[0];
 
-  const tabs: [Tab, string, number | string][] = [
-    ['checking', L('核对中', 'Checking'), data?.counts.checking ?? '—'], ['awaiting', L('等待确认', 'To confirm'), data?.counts.awaiting ?? '—'],
-    ['confirmed', L('已在排产表', 'In schedule'), data?.counts.confirmed ?? '—'], ['done', L('已发运', 'Dispatched'), data?.counts.done ?? '—'],
-    ['changes', L('每日订单变更', 'Daily changes'), imports[0] ? imports[0].newCount + imports[0].changedCount + imports[0].cancelledCount : '—'],
+  const tabs: [Tab, string, number | string, string][] = [
+    ['checking', L('待确认', 'Not in SAP'), data?.counts.checking ?? '—', L('SAP 还没有显示新 Dealer', 'SAP does not show the new dealer yet')],
+    ['awaiting', L('等待确认', 'Waiting'), data?.counts.awaiting ?? '—', L('SAP 已是新 Dealer，Portal 排产表（API）还不是；两边一致时自动改排产表', 'SAP shows the new dealer, the Portal schedule (API) not yet; applied automatically once both agree')],
+    ['history', 'History', data ? data.counts.confirmed + data.counts.done : '—', L(`已改排产表 ${data?.counts.confirmed ?? '—'} · 已发运 ${data?.counts.done ?? '—'}`, `In schedule ${data?.counts.confirmed ?? '—'} · dispatched ${data?.counts.done ?? '—'}`)],
+    ['changes', L('每日订单变更', 'Daily changes'), imports[0] ? imports[0].newCount + imports[0].changedCount + imports[0].cancelledCount : '—', ''],
   ];
   const status = (r: Row) => <span className={`ra-status ${STATUS_TONE[String(r.productionStatus).toLowerCase()] || 'none'}`}>{r.productionStatus || L('未开始', 'Not started')}</span>;
-  const full = tab === 'checking' || tab === 'awaiting' || tab === 'confirmed';
+  const full = tab === 'checking' || tab === 'awaiting';
+  const result = (r: Row) => r.bucket === 'done' ? L('已发运', 'Dispatched') : r.confirmation?.auto ? L('自动改（SAP + API 一致）', 'Auto (SAP + API agree)') : r.confirmation ? L('手动确认', 'Confirmed') : L('排产表已是新 Dealer', 'Already in schedule');
 
   return <section className="ra-panel">
     <div className="ra-tabs">
-      {tabs.map(([id, label, n]) => <button key={id} className={`ra-tab ${id} ${tab === id ? 'selected' : ''}`} onClick={() => setTab(id)}><b>{n}</b><span>{label}</span></button>)}
+      {tabs.map(([id, label, n, tip]) => <button key={id} title={tip} className={`ra-tab ${id} ${tab === id ? 'selected' : ''}`} onClick={() => setTab(id)}><b>{n}</b><span>{label}{tip && <small>{tip}</small>}</span></button>)}
     </div>
 
     <form className="ra-add" onSubmit={e => { e.preventDefault(); if (!busy && form.chassis.trim() && form.to.trim()) void addManual(); }}>
@@ -123,21 +130,26 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
         : <table><thead><tr>
             {tab === 'awaiting' && <th className="ra-pick"><input type="checkbox" aria-label="all" checked={rows.length > 0 && rows.every(r => picked.has(r.chassis))} onChange={e => setPicked(e.target.checked ? new Set(rows.map(r => r.chassis)) : new Set())}/></th>}
             <th>{L('车架号', 'Chassis')}</th><th>{L('车型', 'Model')}</th><th>{L('原 Dealer', 'From')}</th><th>{L('新 Dealer', 'To')}</th><th>{L('申请时间', 'Requested')}</th><th>{L('生产状态', 'Status')}</th>
-            {full && <><th>CRM Dealer</th><th>{L('排产表 Dealer', 'Schedule dealer')}</th><th>{L('排产行', 'Row')}</th><th>{L('预计生产', 'Forecast')}</th><th>{L('提示', 'Flags')}</th><th/></>}
+            {full && <><th>SAP Dealer</th><th>{L('Portal 排产表（API）', 'Portal schedule (API)')}</th><th>{L('排产表 Dealer', 'Schedule dealer')}</th><th>{L('排产行', 'Row')}</th><th>{L('预计生产', 'Forecast')}</th><th>{L('提示', 'Flags')}</th><th/></>}
+            {tab === 'history' && <><th>{L('排产表 Dealer', 'Schedule dealer')}</th><th>{L('排产行', 'Row')}</th><th>{L('结果', 'Result')}</th><th>{L('改动时间', 'Changed')}</th><th/></>}
           </tr></thead>
-          <tbody>{rows.map(r => <tr key={r.chassis} className={tab === 'checking' ? 'bad' : ''}>
+          <tbody>{rows.map(r => <tr key={r.chassis} className={tab === 'checking' ? 'bad' : r.bucket === 'done' ? 'dim' : ''}>
             {tab === 'awaiting' && <td className="ra-pick"><input type="checkbox" aria-label={r.chassis} checked={picked.has(r.chassis)} onChange={e => setPicked(p => { const n = new Set(p); if (e.target.checked) n.add(r.chassis); else n.delete(r.chassis); return n; })}/></td>}
             <td><strong>{r.chassis}</strong>{r.history?.length > 0 && <span className="ra-times" title={r.history.map(h => `${stamp(h.at)} ${h.from} → ${h.to}`).join('\n')}>×{r.history.length + 1}</span>}{r.source === 'manual' && <span className="ra-tag" title={[r.by, r.note].filter(Boolean).join(' · ')}>{L('手动', 'Manual')}</span>}</td>
             <td>{r.model}</td><td>{r.from || '—'}</td><td><strong>{r.to}</strong></td><td>{stamp(r.at)}</td><td>{status(r)}</td>
             {full && <>
-              <td className={r.crmDealer ? (r.crmMatches ? 'ok' : 'no') : 'unknown'}>{r.crmDealer || '?'}</td>
+              <td className={r.sapDealer ? (r.sapMatches ? 'ok' : 'no') : 'unknown'}>{r.sapDealer || '?'}</td>
+              <td className={r.apiDealer ? (r.apiMatches ? 'ok' : 'no') : 'unknown'}>{r.apiDealer || '?'}</td>
               <td className={r.inOrderdesk ? '' : 'no'}>{r.orderdeskDealer || '—'}</td><td>{r.slotRow || '—'}</td><td>{r.forecastDate ? day(r.forecastDate) : '—'}</td>
-              <td className="ra-flags">{r.flags.filter(f => !(tab === 'checking' && f.code === 'crmDiffers')).map(f => <span key={f.code} className={`ra-flag ${f.level}`} title={zh ? f.zh : f.en}>{(zh ? FLAG_ZH : FLAG_EN)[f.code] || f.code}</span>)}</td>
+              <td className="ra-flags">{r.ready && <span className="ra-flag ok">{L('下次更新自动改', 'Auto on next update')}</span>}{r.flags.filter(f => !(tab === 'checking' && f.code === 'crmDiffers') && !(tab === 'awaiting' && f.code === 'portalDiffers')).map(f => <span key={f.code} className={`ra-flag ${f.level}`} title={zh ? f.zh : f.en}>{(zh ? FLAG_ZH : FLAG_EN)[f.code] || f.code}</span>)}</td>
               <td className="ra-row-actions">
                 {tab === 'awaiting' && <button className="ra-btn small primary" disabled={busy} onClick={() => confirm([r])}>{L('确认', 'Confirm')}</button>}
-                {tab === 'confirmed' && r.confirmation?.current && <button className="ra-btn small" disabled={busy} title={`${time(r.confirmation.at)} ${r.confirmation.by || ''}`} onClick={() => undo(r)}><Undo2 size={13}/>{L('撤回', 'Undo')}</button>}
-                {r.source === 'manual' && tab !== 'confirmed' && <button className="icon-button" title={L('删除', 'Delete')} onClick={() => removeManual(r)}><Trash2 size={15}/></button>}
+                {r.source === 'manual' && <button className="icon-button" title={L('删除', 'Delete')} onClick={() => removeManual(r)}><Trash2 size={15}/></button>}
               </td></>}
+            {tab === 'history' && <>
+              <td>{r.orderdeskDealer || (r.bucket === 'done' ? '' : '—')}</td><td>{r.slotRow || ''}</td>
+              <td className={r.confirmation?.auto ? 'ok' : ''}>{result(r)}</td><td>{r.confirmation ? `${time(r.confirmation.at)}${r.confirmation.auto ? '' : ' · ' + (r.confirmation.by || '')}` : ''}</td>
+              <td className="ra-row-actions">{r.bucket === 'confirmed' && r.confirmation?.current && <button className="ra-btn small" disabled={busy} title={`${time(r.confirmation.at)} ${r.confirmation.by || ''}`} onClick={() => undo(r)}><Undo2 size={13}/>{L('撤回', 'Undo')}</button>}</td></>}
           </tr>)}
           {!rows.length && <tr><td colSpan={13} className="ra-empty">{data ? L('没有记录', 'Nothing here') : L('正在读取…', 'Loading…')}</td></tr>}</tbody></table>}
       </div>

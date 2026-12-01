@@ -12,7 +12,9 @@ import { applyReport, dayInSydney, reportFingerprint, importProductionSources } 
 import { buildOrderlist } from '../lib/orderlist-export.mjs';
 import { forecastResolver } from '../lib/schedule.mjs';
 import { createCampervanPlanSource } from '../lib/campervan-plan.mjs';
-import { createProductionLineSource, buildProductionLine, loadRollingPlan, STAGES, BOARD_GROUPS } from '../lib/production-line.mjs';
+import { createProductionLineSource, buildProductionLine, loadRollingPlan, STAGES, BOARD_GROUPS, sortLineRows } from '../lib/production-line.mjs';
+import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
+import { dealerCustomerView, editDealerCustomer } from '../lib/dealer-customers.mjs';
 import { buildDealerLogistics } from '../lib/dealer-logistics.mjs';
 import { forecastMultiplier, DISPLAY_MODELS, NOT_ON_YARD, validateStockModelLists } from '../lib/stock-forecast.mjs';
 import { effectiveSimulationCapacity } from '../lib/stock-production-plan.mjs';
@@ -181,6 +183,61 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       return json({ ...productionLineDisplay(line), balanced, stockAdjustments, stockRolling: { ...rolling, items: undefined, monthly: undefined }, groups: BOARD_GROUPS, stages: STAGES, sources: sources.status, refreshing: sources.refreshing });
     } catch (e) { return json({ error: message(e, '产线数据暂时读取不到') }, 502); }
   });
+  // ---- 产线顺序 → 排产表 · Orderlist: preview (difference analysis), Excel, overwrite, undo the last overwrite ----
+  async function orderlistSyncPlan(force = false) {
+    const { line, state, etag } = await currentLine(force);
+    return { plan: planOrderlistSync(state, sortLineRows(productionLineDisplay(line).rows)), state, etag };
+  }
+  const syncLast = state => { const l = state?.orderlistSync?.last; return l ? { ...l, moves: undefined } : null; };
+  app.get('/api/orderlist-sync', async c => {
+    try {
+      const { plan, state, etag } = await orderlistSyncPlan(c.req.query('refresh') === '1');
+      return json({ token: plan.token, summary: plan.summary, rows: plan.rows, lineOnly: plan.lineOnly, stay: plan.stay, last: syncLast(state), history: state.orderlistSync?.history || [], revision: Number(etag) });
+    } catch (e) { return json({ error: message(e, '产线顺序暂时读取不到') }, 502); }
+  });
+  app.get('/api/orderlist-sync/report.xlsx', async () => {
+    try {
+      const { plan } = await orderlistSyncPlan(false), at = new Date().toISOString();
+      const bytes = await orderlistSyncWorkbook(plan, { generatedAt: at });
+      return new Response(Uint8Array.from(bytes).buffer, { headers: { ...noStore, 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="Orderlist-vs-production-line-${dayInSydney()}.xlsx"` } });
+    } catch (e) { return json({ error: message(e, '差异分析导出失败') }, 502); }
+  });
+  app.post('/api/orderlist-sync/apply', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      const body = await planningBody(c, 1000), { plan, state, etag } = await orderlistSyncPlan(false);
+      if (!body.token || body.token !== plan.token) throw conflict('产线顺序或排产表已变化，请重新预览后再覆盖');
+      const next = applyOrderlistSync(state, plan, { by: auth.user(c.req.raw)?.name || 'Planning', now: new Date().toISOString() });
+      const saved = await store.writeState(next, etag);
+      return json({ ok: true, moved: plan.moves.length, revision: saved.revision });
+    } catch (e) { return json({ error: message(e, '覆盖失败') }, e.status || 400); }
+  });
+  app.post('/api/orderlist-sync/undo', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      await planningBody(c, 1000); const { state, etag } = await store.readState();
+      if (!state) throw new Error('订单数据尚未导入');
+      const saved = await store.writeState(revertOrderlistSync(state, { by: auth.user(c.req.raw)?.name || 'Planning', now: new Date().toISOString() }), etag);
+      return json({ ok: true, revision: saved.revision });
+    } catch (e) { return json({ error: message(e, '撤回失败') }, e.status || 400); }
+  });
+  // ---- 直营店客户名: the five dealerships change their own orders' customer names; history below ----
+  app.get('/api/dealer-customers', async c => {
+    try {
+      const { state, etag } = await stateView(); if (!state) throw new Error('订单数据尚未导入');
+      return json({ ...dealerCustomerView(state, { completed: c.req.query('completed') === '1' }), revision: Number(etag) });
+    } catch (e) { return json({ error: message(e, '客户名数据暂时读取不到') }, 502); }
+  });
+  app.post('/api/dealer-customers', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      const body = await planningBody(c, 2000), { state, etag } = await store.readState();
+      if (!state) throw new Error('订单数据尚未导入');
+      const next = editDealerCustomer(state, { chassis: body.chassis, customer: body.customer, by: body.by || auth.user(c.req.raw)?.name, now: new Date().toISOString() });
+      const saved = await store.writeState(next, etag);
+      return json({ ok: true, revision: saved.revision });
+    } catch (e) { return json({ error: message(e, '保存失败') }, e.status || 400); }
+  });
   // Dealer analysis (our five dealerships): the same computation, only the dealership part.
   app.get('/api/dealer-analysis', async c => {
     try {
@@ -212,8 +269,37 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     viewCache = { key, view, body: JSON.stringify(slim) };
     return view;
   }
+  // A request whose new dealer is shown by both SAP and the Portal schedule (API) is applied without Planning: the order
+  // and its Orderlist row move to the new dealer (same as 确认) and the row goes to History. REALLOCATION_AUTO_APPLY=false stops it.
+  const reallocationAuto = env.REALLOCATION_AUTO_APPLY !== 'false';
+  let autoRun = null;
+  app.runReallocationAuto = ({ force = false } = {}) => {
+    if (!reallocationAuto) return Promise.resolve({ applied: 0, disabled: true });
+    autoRun ??= (async () => {
+      const view = await reallocationView(force), ready = view.rows.filter(r => r.ready);
+      if (!ready.length) return { applied: 0 };
+      const { state, etag } = await store.readState(), now = new Date().toISOString();
+      let next = state; const applied = [];
+      for (const r of ready) {
+        const o = next.orders?.[r.chassis];
+        if (!o || o.status === 'cancelled' || o.dealer === r.to) continue;
+        next = confirmReallocation(next, { chassis: r.chassis, requestId: r.requestId, to: r.to, by: '自动 · SAP + Portal 一致', now, auto: true });
+        applied.push(r.chassis);
+      }
+      if (!applied.length) return { applied: 0 };
+      await store.writeState(next, etag);
+      viewCache.key = '';
+      console.log(`Reallocation auto-applied ${applied.length}: ${applied.join(', ')}`);
+      return { applied: applied.length, chassis: applied };
+    })().finally(() => { autoRun = null; });
+    return autoRun;
+  };
   app.get('/api/reallocations', async c => {
-    try { await reallocationView(c.req.query('refresh') === '1'); return new Response(viewCache.body, { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } }); }
+    try {
+      const view = await reallocationView(c.req.query('refresh') === '1');
+      if (view.rows.some(r => r.ready)) { try { const r = await app.runReallocationAuto(); if (r.applied) await reallocationView(false); } catch (e) { console.error('Reallocation auto-apply failed:', message(e, '')); } }
+      return new Response(viewCache.body, { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } });
+    }
     catch (e) { return json({ error: message(e, 'Reallocation 数据暂时读取不到') }, 502); }
   });
   const reallocationWrite = (fallback, change) => async c => {
@@ -227,7 +313,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       return json({ ok: true, revision: saved.revision });
     } catch (e) { return json({ error: message(e, fallback) }, e.status || 400); }
   };
-  // Only a request that is still the latest for its chassis, not dispatched and already shown by the CRM can be confirmed.
+  // Only a request that is still the latest for its chassis, not dispatched and already shown by SAP can be confirmed.
   app.post('/api/reallocations/confirm', reallocationWrite('确认失败', async (state, body, who) => {
     const view = await reallocationView(false), items = Array.isArray(body.items) ? body.items : [body];
     if (!items.length || items.length > 500) throw new Error('确认列表无效');
@@ -235,7 +321,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     for (const item of items) {
       const chassis = String(item?.chassis || '').replace(/[-\s]/g, '').toUpperCase(), row = view.rows.find(r => r.chassis === chassis);
       if (!row || row.requestId !== item.requestId) throw conflict(`${chassis}：转配申请已变化，请刷新后重试`);
-      if (row.bucket !== 'awaiting') throw conflict(`${chassis}：` + (row.bucket === 'done' ? '已发运，无需确认' : row.bucket === 'confirmed' ? '已经确认' : 'CRM 还没有显示新 Dealer，不能确认'));
+      if (row.bucket !== 'awaiting') throw conflict(`${chassis}：` + (row.bucket === 'done' ? '已发运，无需确认' : row.bucket === 'confirmed' ? '已经确认' : 'SAP 还没有显示新 Dealer，不能确认'));
       next = confirmReallocation(next, { chassis: row.chassis, requestId: row.requestId, to: row.to, ...who });
     }
     return next;

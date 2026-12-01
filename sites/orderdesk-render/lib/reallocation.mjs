@@ -9,14 +9,17 @@
 //            CRM "C Customer" is the dealer store ("REGENT RV - PERTH"), and from this version on every
 //            import also keeps the row's "Quote Dealer Store" code (order.crmDealerCode).
 //   Commerce optional: SAP Commerce index (commerceSalesList, /commerce/index) — same dealer store codes,
-//            refreshed by its own job; shown as a second opinion, never used to change anything.
+//            refreshed by its own job; used as "SAP" only when the order has no store code yet.
 //   Orderdesk state.reallocations = { manual: {id: request}, confirmed: {chassis: confirmation} }.
 //
-// Buckets (one row per chassis = its latest request; older requests are kept as history):
-//   done       dispatched (Regent Production "Finished" in the Portal or in Orderdesk) — nothing to do.
-//   confirmed  Planning confirmed it in Orderdesk: order.dealer and its Orderlist row now belong to the new dealer.
-//   awaiting   not dispatched and the CRM already shows the new dealer — waiting for Planning to confirm.
-//   checking   not dispatched and the CRM does not (yet) show the new dealer — highlighted.
+// Buckets (one row per chassis = its latest request; older requests are kept as history).
+// Planning, 2026-12-01: "SAP" = the dealer SAP Commerce gives the order (store code kept by the import, or the
+// Commerce index when the order has none); "API" = the Dealer of the chassis in the Portal's /schedule (read by API).
+//   checking   待确认    not dispatched and SAP does not (yet) show the new dealer — highlighted.
+//   awaiting   等待确认  SAP shows the new dealer, but the Portal schedule (API) does not yet.
+//              ready = SAP and API both show the new dealer: applied automatically (order.dealer + Orderlist row).
+//   confirmed  History   order.dealer and its Orderlist row belong to the new dealer (automatic, confirmed, or already so).
+//   done       History   dispatched (Regent Production "Finished" in the Portal or in Orderdesk) — nothing to do.
 import { normalizeChassis } from './order-engine.mjs';
 
 const norm = v => String(v ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -141,17 +144,24 @@ export function buildReallocations({ requests, state, portalSchedule = new Map()
     const crm = crmDealer(order, refs), conf = confirmed[chassis] || null, slot = slotDealer.get(chassis) || null;
     const dispatched = isDispatched(order, portalRow);
     const crmMatches = crm ? sameDealer(crm.dealer, to) : null;
+    const sap = crm || (com?.dealer ? { dealer: com.dealer, via: 'commerce', raw: com.code || com.storeName } : null);
+    const sapMatches = sap ? sameDealer(sap.dealer, to) : null;
+    const apiDealer = portalRow?.Dealer ? canonicalDealer(portalRow.Dealer, knownDealers) : '';
+    const apiMatches = apiDealer ? sameDealer(apiDealer, to) : null;
     const scheduleMatches = order ? sameDealer(order.dealer, to) : null;
     const confirmedHere = Boolean(conf && conf.requestId === req.id && scheduleMatches);
     const flags = [];
     if (!order) flags.push({ code: 'noOrder', level: 'warn', zh: 'Orderdesk 没有这台车，不能确认', en: 'Chassis not in Orderdesk; cannot confirm' });
-    if (crm && !crmMatches) flags.push({ code: 'crmDiffers', level: 'danger', zh: `CRM 仍是「${crm.dealer}」，申请转到「${to}」`, en: `CRM still shows "${crm.dealer}", request is to "${to}"` });
-    if (order && !crm) flags.push({ code: 'crmUnknown', level: 'warn', zh: 'CRM 报告看不出 Dealer（客户订单需等下一次导入的 Dealer 代码）', en: 'CRM report does not show the dealer yet (customer order: needs the next import\'s store code)' });
-    if (portalRow?.Dealer && !sameDealer(canonicalDealer(portalRow.Dealer, knownDealers), to)) flags.push({ code: 'portalDiffers', level: 'warn', zh: `Portal 排产表 Dealer 是「${portalRow.Dealer}」`, en: `Portal schedule dealer is "${portalRow.Dealer}"` });
+    if (sap && !sapMatches) flags.push({ code: 'crmDiffers', level: 'danger', zh: `SAP 仍是「${sap.dealer}」，申请转到「${to}」`, en: `SAP still shows "${sap.dealer}", request is to "${to}"` });
+    if (order && !sap) flags.push({ code: 'crmUnknown', level: 'warn', zh: 'SAP 看不出 Dealer（等下一次 SAP Commerce 导入的 Dealer 代码）', en: 'SAP does not show the dealer yet (needs the next SAP Commerce store code)' });
+    if (portalRow?.Dealer && !apiMatches) flags.push({ code: 'portalDiffers', level: 'warn', zh: `Portal 排产表（API）Dealer 是「${portalRow.Dealer}」`, en: `Portal schedule (API) dealer is "${portalRow.Dealer}"` });
+    if (order && !dispatched && !portalRow) flags.push({ code: 'portalMissing', level: 'info', zh: 'Portal 排产表（API）没有这台车', en: 'Not in the Portal schedule (API)' });
     if (com?.dealer && !sameDealer(com.dealer, to)) flags.push({ code: 'commerceDiffers', level: 'info', zh: `SAP Commerce 是「${com.dealer}」`, en: `SAP Commerce shows "${com.dealer}"` });
     if (from && order && !sameDealer(order.dealer, from) && !scheduleMatches) flags.push({ code: 'fromDiffers', level: 'warn', zh: `申请原 Dealer「${from}」与 Orderdesk「${order.dealer}」不同`, en: `Request "from" ${from} ≠ Orderdesk ${order.dealer}` });
     if (req.issue) flags.push({ code: 'issue', level: 'warn', zh: `Portal 标记问题：${req.issue}`, en: `Portal issue: ${req.issue}` });
-    const bucket = dispatched ? 'done' : confirmedHere || (scheduleMatches && !conf) ? 'confirmed' : crmMatches ? 'awaiting' : 'checking';
+    const bucket = dispatched ? 'done' : confirmedHere || (scheduleMatches && !conf) ? 'confirmed' : sapMatches ? 'awaiting' : 'checking';
+    // Applied automatically on the next update: SAP and the Portal schedule (API) agree on the requested dealer.
+    const ready = bucket === 'awaiting' && apiMatches === true && Boolean(order) && order.status !== 'cancelled' && !req.issue;
     rows.push({
       chassis, requestId: req.id, source: req.source, from, to, at: req.at, submitTime: req.submitTime, note: req.note || '', by: req.by || '',
       portalStatus: req.portalStatus, portalDone: req.portalDone, issue: req.issue, issueAt: req.issueAt, nzSpec: req.nzSpec, signedPlans: req.signedPlans,
@@ -159,9 +169,10 @@ export function buildReallocations({ requests, state, portalSchedule = new Map()
       orderdeskDealer: order?.dealer || '', slotRow: slot?.row ?? null, slotDealer: slot?.dealer || '', forecastDate: order?.forecastDate || '',
       productionStatus: portalRow?.['Regent Production'] || order?.productionStatus || '', orderdeskProductionStatus: order?.productionStatus || '',
       portalDealer: portalRow?.Dealer || '', crmDealer: crm?.dealer || '', crmVia: crm?.via || '', crmRaw: crm?.raw || '',
+      sapDealer: sap?.dealer || '', sapVia: sap?.via || '', sapMatches, apiDealer: portalRow?.Dealer || '', apiMatches, ready,
       commerceDealer: com?.dealer || '', commerceStore: com?.storeName || '', commerceUpdated: com?.updated || '',
       crmMatches, scheduleMatches, dispatched, bucket, flags, inOrderdesk: Boolean(order),
-      confirmation: conf ? { at: conf.at, by: conf.by, previousDealer: conf.previousDealer, requestId: conf.requestId, current: confirmedHere } : null,
+      confirmation: conf ? { at: conf.at, by: conf.by, auto: Boolean(conf.auto), previousDealer: conf.previousDealer, requestId: conf.requestId, current: confirmedHere } : null,
       autoConfirmed: bucket === 'confirmed' && !confirmedHere,
       history: list.slice(1).map(r => ({ from: r.from, to: r.to, at: r.at, source: r.source, portalStatus: r.portalStatus })),
     });
@@ -208,7 +219,7 @@ export function createReallocationSource({ portalUrl, commerceUrl = COMMERCE_DAT
 }
 
 /** Planning confirms a reallocation: the order and its Orderlist row move to the new dealer. Pure. */
-export function confirmReallocation(state, { chassis, requestId, to, by = 'Planning', now = new Date().toISOString() }) {
+export function confirmReallocation(state, { chassis, requestId, to, by = 'Planning', now = new Date().toISOString(), auto = false }) {
   const key = normalizeChassis(chassis), order = state?.orders?.[key];
   if (!order) throw fail('Orderdesk 没有这台车 / Chassis not in Orderdesk');
   if (order.status === 'cancelled') throw fail('订单已取消 / Order is cancelled');
@@ -221,8 +232,8 @@ export function confirmReallocation(state, { chassis, requestId, to, by = 'Plann
   if (at >= 0 && rowBefore !== dealer) { changes.push({ field: 'slotDealer', before: rowBefore, after: dealer }); rows[at] = { ...rows[at], dealer }; }
   const orders = { ...state.orders, [key]: { ...order, dealer, updatedAt: now } };
   const id = `reallocation_${key}_${now.replace(/\D/g, '').slice(0, 14)}`;
-  const events = { ...state.events, [id]: { id, orderId: key, chassis: order.chassis, dealer, type: 'changed', date: now.slice(0, 10), at: now, changes, reallocation: { requestId: requestId || null, from: before, to: dealer, by } } };
-  const confirmed = { ...(state.reallocations?.confirmed || {}), [key]: { requestId: requestId || null, to: dealer, previousDealer: before ?? null, previousSlotDealer: rowBefore, slotRow: at >= 0 ? at + 2 : null, at: now, by, eventId: id } };
+  const events = { ...state.events, [id]: { id, orderId: key, chassis: order.chassis, dealer, type: 'changed', date: now.slice(0, 10), at: now, changes, reallocation: { requestId: requestId || null, from: before, to: dealer, by, ...(auto ? { auto: true } : {}) } } };
+  const confirmed = { ...(state.reallocations?.confirmed || {}), [key]: { requestId: requestId || null, to: dealer, previousDealer: before ?? null, previousSlotDealer: rowBefore, slotRow: at >= 0 ? at + 2 : null, at: now, by, eventId: id, ...(auto ? { auto: true } : {}) } };
   return { ...state, orders, events, ...(rows ? { schedule: { ...state.schedule, rows } } : {}), reallocations: { ...(state.reallocations || {}), confirmed } };
 }
 

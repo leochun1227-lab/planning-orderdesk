@@ -1,6 +1,6 @@
 /* Reallocation (转配核对) page: tabs, manual-add bar, one table that scrolls inside its panel */
 .ra-panel{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
-.ra-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.ra-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .ra-tab{display:flex;align-items:baseline;gap:10px;text-align:left;border:1px solid #e3e7ee;border-top:3px solid #c8d0dd;border-radius:10px;background:#fff;padding:10px 14px;cursor:pointer;color:#33415a;transition:box-shadow .12s,border-color .12s}
 .ra-tab b{font-size:26px;line-height:1;color:#1d2433}
 .ra-tab span{font-size:14px;font-weight:600}
@@ -10,6 +10,8 @@
 .ra-tab.awaiting{border-top-color:#f08c00}
 .ra-tab.confirmed{border-top-color:#2f9e44}
 .ra-tab.done{border-top-color:#868e96}
+.ra-tab.history{border-top-color:#2f9e44}
+.ra-tab span small{display:block;font-size:11.5px;font-weight:500;color:#6b7a92;margin-top:3px;line-height:1.3}
 .ra-tab.changes{border-top-color:#2f5be0}
 
 .ra-add{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border:1px solid #cfdaf5;border-radius:10px;background:#f3f6fe;color:#61718a}
@@ -58,3 +60,7 @@
 .ra-row-actions>*{margin-left:6px}
 .ra-empty{color:#61718a;text-align:center;padding:28px!important}
 @media (max-width:1100px){.ra-tabs{grid-template-columns:repeat(3,1fr)}}
+
+/* History: dispatched rows quieter; auto-applied hint */
+.ra-scroll tr.dim td{color:#7a8699}
+.ra-flag.ok{background:#e6f6ea;color:#2b8a3e;border-color:#b2e2bf}

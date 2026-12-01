@@ -118,3 +118,26 @@ test('CRM import keeps the dealer store code without changing the Orderdesk deal
   assert.equal(next.orders.SRC000001.crmDealerCode, '204679');
   assert.equal(next.orders.SRC000001.dealer, 'Geelong');
 });
+
+test('SAP + Portal schedule (API): 待确认 / 等待确认 / ready, and an automatic confirmation goes to History', () => {
+  const sched = portalScheduleIndex([{ Chassis: 'SRC000002', Dealer: 'Heatherbrae', 'Regent Production': 'Van on the sea' }, { Chassis: 'SRC000001', Dealer: 'Marsden Point' }]);
+  let v = view(baseState(), { portalSchedule: sched });
+  const r2 = row(v, 'SRC000002');
+  assert.equal(r2.bucket, 'awaiting'); assert.equal(r2.sapMatches, true); assert.equal(r2.apiMatches, false); assert.equal(r2.ready, false, 'API still shows the old dealer');
+  assert.equal(row(v, 'SRC000001').bucket, 'checking', 'API agrees but SAP does not: stays 待确认'); assert.equal(row(v, 'SRC000001').ready, false);
+  v = view(baseState(), { portalSchedule: portalScheduleIndex([{ Chassis: 'SRC000002', Dealer: 'Perth', 'Regent Production': 'Van on the sea' }]) });
+  const ready = row(v, 'SRC000002');
+  assert.equal(ready.ready, true, 'Portal "Perth" is ST James = SAP = request');
+  const s1 = confirmReallocation(baseState(), { chassis: 'SRC000002', requestId: ready.requestId, to: ready.to, by: 'auto', auto: true, now: '2026-12-01T03:00:00.000Z' });
+  assert.equal(s1.schedule.rows[0].dealer, 'ST James'); assert.equal(s1.reallocations.confirmed.SRC000002.auto, true);
+  const after = row(view(s1, { portalSchedule: portalScheduleIndex([{ Chassis: 'SRC000002', Dealer: 'Perth' }]) }), 'SRC000002');
+  assert.equal(after.bucket, 'confirmed'); assert.equal(after.confirmation.auto, true); assert.equal(after.ready, false);
+});
+
+test('without a store code the SAP Commerce index stands in for SAP', () => {
+  const s = baseState(); s.orders.SRC000005 = { ...s.orders.SRC000005, crmDealerCode: '', crmCustomer: 'Jo Bloggs' };
+  const com = commerceIndex({ k: ['SRC000005', 'so', 'po', 'CREATED', 'CREATED', 1, 'VANARI CARAVANS - MARSDEN POINT', '204679'] }, refs);
+  const r = row(view(s, { commerce: com }), 'SRC000005');
+  assert.equal(r.sapDealer, 'Marsden Point'); assert.equal(r.bucket, 'awaiting');
+  assert.equal(row(view(s), 'SRC000005').bucket, 'checking', 'no SAP information at all: 待确认');
+});
