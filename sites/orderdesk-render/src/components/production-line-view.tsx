@@ -210,17 +210,12 @@ export default function ProductionLineView({ zh, onOpenOrder }: { zh: boolean; o
         valueGetter: p => !p.data || p.data.empty && !p.data.planningRequest ? '' : p.data.group === 'dealership'
           ? (({ stock: 'New stock', customer: 'Customer', second: zh ? '二手' : '2nd hand' } as Record<string, string>)[p.data.dealerSite?.category || ''] || '')
           : isStockCustomer(p.data.customer) ? 'Stock' : 'Customer' },
-      { colId: 'prodStatus', headerName: zh ? '生产状态' : 'Production status', width: 170, valueGetter: p => p.data ? (p.data.production?.status || p.data.production?.stage || (p.data.empty ? (zh ? '待补订单' : 'Awaiting order') : p.data.status)) : '',
-        cellRenderer: (p: any) => p.data && <div className="pl-two"><span className={`pl-tag ${p.data.group}`}>{p.value}</span>{p.data.production && <small>{p.data.status}{p.data.production.stage ? ` · ${p.data.production.stage}` : ''}</small>}</div> },
       { colId: 'prodLocation', headerName: zh ? '生产库位' : 'Location', width: 92, valueGetter: p => p.data?.production?.location || '', cellRenderer: (p: any) => p.value || (p.data?.build ? '' : <span className="pl-missing">{zh ? '未提供' : '—'}</span>) },
       ...(!exec && !['customers', 'processing'].includes(group) ? [{ colId: 'scheduleState', headerName: zh ? '排产状态' : 'Schedule state', width: 150,
         valueGetter: (p: any) => !p.data ? '' : p.data.empty ? (p.data.dealer ? (zh ? '等待车架号' : 'Waiting for chassis') : (zh ? '待分配 Dealer / 车架号' : 'Needs dealer / chassis')) : p.data.group === 'processing' ? (zh ? '未签字' : 'Awaiting signed plans') : group === 'customers' ? (zh ? '待匹配 slot' : 'Needs slot') : group === 'later' ? (p.data.cnPlanStart ? (zh ? '60 天以外' : 'Beyond 60 days') : (zh ? '计划日期待补' : 'Plan date missing')) : p.data.locked ? (zh ? '已确认锁定' : 'Locked') : (zh ? '待确认' : 'To confirm'),
         cellRenderer: (p: any) => p.data && <div className="pl-two"><span className={`pl-tag ${p.data.overdue ? 'overdue' : 'neutral'}`}>{p.value}</span>{p.data.overdue && <small className="pl-delay">{zh ? '已过国内计划上线日' : 'Past CN plan start'}</small>}</div> } as ColDef<Row>] : []),
     ] },
-    { headerName: zh ? '实时 · CRM 和四个来源' : 'Live · CRM and four sources', children: [
-      { colId: 'regent', headerName: zh ? 'Regent 状态（CRM）' : 'Regent status (CRM)', width: 150, valueGetter: p => p.data?.regent || '',
-        tooltipValueGetter: p => p.data?.regentDerived ? (zh ? 'CRM 没有生产状态，按已发 PO / 已签字显示' : 'CRM has no production status; shown from PO / signature') : undefined,
-        cellRenderer: (p: any) => p.data && (p.value ? <span className={p.data.regentDerived ? 'pl-derived' : ''}>{p.value}</span> : <span className="pl-missing">—</span>) },
+    { headerName: zh ? '实时 · 四个来源' : 'Live · four sources', children: [
       { colId: 'longtree', headerName: zh ? '飞书 Longtree' : 'Longtree (Feishu)', width: 176, valueGetter: p => p.data?.v?.ltText || '', tooltipValueGetter: p => p.data?.v?.ltSub || undefined, cellRenderer: (p: any) => p.data?.v && <Two top={p.data.v.ltText} sub={p.data.v.ltSub} /> },
       { colId: 'ship', headerName: zh ? '集装箱 · 船 · ETA' : 'Container · vessel · ETA', width: 250, valueGetter: p => p.data?.live?.ship?.voyage || '',
         tooltipValueGetter: p => { const x = p.data?.live?.ship; return x ? [`${zh ? '集装箱' : 'Container'} ${x.container}`, x.voyage, `${zh ? '船状态' : 'Vessel'}：${x.vesselStatus || '—'}`, `${zh ? '发船' : 'Shipping'}：${x.shippingText || '—'}`, `ETA：${x.etaText || '—'}`, `${x.classification || ''} ${x.confidence || ''}`.trim(), x.containerGr ? `${zh ? '集装箱 GR' : 'Container GR'} ${x.containerGr}` : ''].filter(Boolean).join(' · ') : undefined; },
