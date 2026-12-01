@@ -29,9 +29,9 @@ export function editDealerCustomer(state, { chassis, customer, by, now = new Dat
   if (!order) throw fail('Orderdesk 没有这台车 / Chassis not in Orderdesk');
   if (!OWN_DEALERS.includes(order.dealer)) throw fail(`只有五家直营店可以改客户名（这台车是 ${order.dealer}）/ Only our five dealerships`, 403);
   if (order.status === 'cancelled') throw fail('订单已取消 / Order is cancelled');
-  const name = clean(customer), who = clean(by);
+  // No sign-in per dealership: the change is recorded under the order's dealership unless a name is given.
+  const name = clean(customer), who = clean(by).slice(0, BY_MAX) || order.dealer;
   if (!name || name.length > NAME_MAX) throw fail('请填写客户名（最多 120 字）/ Customer name is required');
-  if (!who || who.length > BY_MAX) throw fail('请填写修改人 / Your name is required');
   const before = order.customer ?? '';
   if (before === name) throw fail('客户名没有变化 / No change');
   const stamp = now.replace(/\D/g, '').slice(0, 17), id = `customer_${key}_${stamp}`;

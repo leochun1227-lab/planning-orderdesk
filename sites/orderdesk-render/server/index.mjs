@@ -42,6 +42,17 @@ if (env.NODE_ENV === 'production' && env.REALLOCATION_AUTO_APPLY !== 'false') {
   setTimeout(tick, 120000).unref(); setInterval(tick, 10 * 60000).unref();
 }
 
+// 产线顺序 → Orderlist: overwrite once after this version goes live (retries every 10 minutes, at most 12 times, until
+// the production-line sources are loaded). Never again automatically: later overwrites are the button on 排产表.
+if (env.NODE_ENV === 'production' && env.ORDERLIST_SYNC_ON_START !== 'false') {
+  let tries = 0, timer = null;
+  const tick = () => app.runOrderlistSyncOnce().then(r => {
+    console.log('Orderlist line-order overwrite:', JSON.stringify(r));
+    if (!r.retry || ++tries >= 12) clearInterval(timer);
+  }, e => { console.error('Orderlist line-order overwrite failed:', e.message); if (++tries >= 12) clearInterval(timer); });
+  setTimeout(() => { tick(); timer = setInterval(tick, 10 * 60000); timer.unref?.(); }, 3 * 60000).unref();
+}
+
 // Microsoft Graph mode only (the Planning PC mode is driven by the PC's own 00:20 task).
 // Replaces the Cloudflare Cron Trigger of the old deployment.
 if (env.MAIL_SYNC_MODE === 'graph' && env.MAIL_SYNC_ENABLED === 'true') {

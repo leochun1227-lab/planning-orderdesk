@@ -12,14 +12,12 @@ type Payload = { dealers: string[]; counts: Record<string, number>; rows: Row[];
 const LABEL: Record<string, string> = { 'ST James': 'Perth (ST James)' };
 const day = (v?: string) => v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '—';
 const time = (v?: string) => v ? new Date(v).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-const BY_KEY = 'orderdesk.customerEditor';
 
 export default function DealerCustomersView({ zh }: { zh: boolean }) {
   const L = (a: string, b: string) => zh ? a : b;
   const [data, setData] = useState<Payload | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false);
   const [dealer, setDealer] = useState(() => { try { return localStorage.getItem('orderdesk.customerDealer') || 'ST James'; } catch { return 'ST James'; } });
   const [completed, setCompleted] = useState(false), [query, setQuery] = useState(''), [draft, setDraft] = useState<Record<string, string>>({});
-  const [by, setBy] = useState(() => { try { return localStorage.getItem(BY_KEY) || ''; } catch { return ''; } });
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -31,12 +29,10 @@ export default function DealerCustomersView({ zh }: { zh: boolean }) {
 
   async function save(r: Row) {
     const customer = (draft[r.id] ?? '').trim();
-    if (!by.trim()) { setError(L('请先在上面填写修改人', 'Enter your name first')); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const res = await fetch('/api/dealer-customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chassis: r.id, customer, by: by.trim() }) });
+      const res = await fetch('/api/dealer-customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chassis: r.id, customer }) });
       const b = await readApiResponse(res); if (!res.ok) throw new Error(b.error || 'Error');
-      try { localStorage.setItem(BY_KEY, by.trim()); } catch { /* private mode */ }
       setDraft(d => { const n = { ...d }; delete n[r.id]; return n; });
       setNotice(L(`${r.chassis} 客户名已改为「${customer}」`, `${r.chassis}: customer is now "${customer}"`)); await load();
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false); }
@@ -55,7 +51,6 @@ export default function DealerCustomersView({ zh }: { zh: boolean }) {
     </div>
 
     <div className="dc-bar">
-      <label className="dc-by">{L('修改人', 'Your name')}<input value={by} maxLength={60} placeholder={L('必填，例如 Perth – Sam', 'Required, e.g. Perth – Sam')} onChange={e => setBy(e.target.value)}/></label>
       <label className="ra-search"><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={L('搜索车架号 / 客户 / 车型', 'Search chassis / customer / model')}/></label>
       <label className="dc-check"><input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)}/>{L('包括已完成订单', 'Include completed orders')}</label>
       <span className="dc-spacer"/>
@@ -76,17 +71,17 @@ export default function DealerCustomersView({ zh }: { zh: boolean }) {
           <td><strong>{r.chassis}</strong></td><td>{r.model}</td><td>{r.status === 'completed' ? L('已完成', 'Completed') : r.productionStatus || L('未开始', 'Not started')}</td>
           <td>{r.slotRow || '—'}</td><td>{day(r.forecastDate)}</td>
           <td className="wide"><form className="dc-edit" onSubmit={e => { e.preventDefault(); if (dirty && !busy) void save(r); }}>
-            <input value={value} maxLength={120} aria-label={`${r.chassis} customer`} onChange={e => setDraft(d => ({ ...d, [r.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Escape') setDraft(d => { const n = { ...d }; delete n[r.id]; return n; }); }}/>
+            <input value={value} maxLength={120} placeholder={L('填写客户名', 'Customer name')} aria-label={`${r.chassis} customer`} onChange={e => setDraft(d => ({ ...d, [r.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Escape') setDraft(d => { const n = { ...d }; delete n[r.id]; return n; }); }}/>
             {dirty && <button type="submit" className="ra-btn small primary" disabled={busy || !value.trim()}>{L('保存', 'Save')}</button>}
           </form></td>
-          <td className="dim">{r.lastEdit ? `${time(r.lastEdit.at)} · ${r.lastEdit.by}` : ''}</td>
+          <td className="dim">{r.lastEdit ? time(r.lastEdit.at) : ''}</td>
         </tr>; })}
         {!rows.length && <tr><td colSpan={7} className="dc-empty">{data ? L('没有订单', 'No orders') : L('正在读取…', 'Loading…')}</td></tr>}</tbody></table></div>
     </div>
 
     <div className="dc-card">
       <div className="dc-title">{L('更改历史', 'Change history')} <span>{history.length}</span></div>
-      <div className="dc-scroll history"><table><thead><tr><th>{L('时间', 'Time')}</th><th>{L('车架号', 'Chassis')}</th><th>{L('车型', 'Model')}</th><th className="wide">{L('客户名', 'Customer')}</th><th>{L('修改人', 'By')}</th></tr></thead>
+      <div className="dc-scroll history"><table><thead><tr><th>{L('时间', 'Time')}</th><th>{L('车架号', 'Chassis')}</th><th>{L('车型', 'Model')}</th><th className="wide">{L('客户名', 'Customer')}</th><th>Dealer</th></tr></thead>
         <tbody>{history.map(h => <tr key={h.id}><td>{time(h.at)}</td><td><strong>{h.display || h.chassis}</strong></td><td>{h.model}</td>
           <td className="wide"><span className="dc-before">{h.before || '—'}</span><ArrowRight size={13}/><strong>{h.after}</strong></td><td>{h.by}</td></tr>)}
           {!history.length && <tr><td colSpan={5} className="dc-empty">{L('还没有修改记录', 'No changes yet')}</td></tr>}</tbody></table></div>

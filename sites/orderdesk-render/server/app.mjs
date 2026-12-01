@@ -185,9 +185,23 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   });
   // ---- 产线顺序 → 排产表 · Orderlist: preview (difference analysis), Excel, overwrite, undo the last overwrite ----
   async function orderlistSyncPlan(force = false) {
-    const { line, state, etag } = await currentLine(force);
-    return { plan: planOrderlistSync(state, sortLineRows(productionLineDisplay(line).rows)), state, etag };
+    const { line, state, etag, sources } = await currentLine(force);
+    return { plan: planOrderlistSync(state, sortLineRows(productionLineDisplay(line).rows)), state, etag, sources };
   }
+  // Planning, 2026-12-01: overwrite once right after this version goes live ("你直接覆盖掉吧"). Only when the Orderlist
+  // was never overwritten before and every production-line source has loaded without error; later overwrites are by hand.
+  // ORDERLIST_SYNC_ON_START=false switches it off.
+  app.runOrderlistSyncOnce = async () => {
+    const { plan, state, etag, sources } = await orderlistSyncPlan(false);
+    if (!state) return { skipped: 'no state' };
+    if (state.orderlistSync?.history?.length) return { skipped: 'done before' };
+    const bad = Object.entries(sources.status || {}).filter(([, v]) => v?.configured !== false && (!v?.at || v?.error)).map(([k]) => k);
+    if (bad.length) return { retry: true, skipped: 'sources not ready: ' + bad.join(', ') };
+    if (!plan.moves.length) return { skipped: 'already in order' };
+    const next = applyOrderlistSync(state, plan, { by: '自动 · 上线后首次按产线覆盖', now: new Date().toISOString() });
+    await store.writeState(next, etag);
+    return { applied: plan.moves.length };
+  };
   const syncLast = state => { const l = state?.orderlistSync?.last; return l ? { ...l, moves: undefined } : null; };
   app.get('/api/orderlist-sync', async c => {
     try {
@@ -233,7 +247,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     try {
       const body = await planningBody(c, 2000), { state, etag } = await store.readState();
       if (!state) throw new Error('订单数据尚未导入');
-      const next = editDealerCustomer(state, { chassis: body.chassis, customer: body.customer, by: body.by || auth.user(c.req.raw)?.name, now: new Date().toISOString() });
+      const next = editDealerCustomer(state, { chassis: body.chassis, customer: body.customer, by: body.by, now: new Date().toISOString() });
       const saved = await store.writeState(next, etag);
       return json({ ok: true, revision: saved.revision });
     } catch (e) { return json({ error: message(e, '保存失败') }, e.status || 400); }

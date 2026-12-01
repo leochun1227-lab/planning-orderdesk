@@ -52,6 +52,14 @@ test('a stale plan is refused; undo is refused once a moved vehicle left its new
 test('difference analysis workbook has the four sheets', async () => {
   const ExcelJS = (await import('exceljs')).default, wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await orderlistSyncWorkbook(planOrderlistSync(make(), line), { generatedAt: '2026-12-01T00:00:00.000Z' }));
-  assert.deepEqual(wb.worksheets.map(w => w.name), ['汇总', '排序明细', '产线有·Orderlist无', 'Orderlist有·产线无']);
+  assert.deepEqual(wb.worksheets.map(w => w.name), ['汇总', '排序明细', '产线有·Orderlist无', '保持原行']);
   assert.equal(wb.getWorksheet('排序明细').rowCount, 4);
+});
+
+test('订单池 / 处理中 / 后续排产 are not re-ordered: they keep their rows', () => {
+  const s0 = make();
+  const plan = planOrderlistSync(s0, [{ chassis: 'SRC000005', group: 'customers' }, { chassis: 'SRC000003', group: 'processing' }, { chassis: 'SRC000001', group: 'au' }]);
+  assert.deepEqual(plan.rows.map(r => [r.chassis, r.from, r.to]), [['SRC000001', 5005, 5005]]);
+  assert.equal(plan.summary.moved, 0);
+  assert.deepEqual(plan.stay.filter(x => x.group).map(x => [x.chassis, x.group]), [['SRC000005', 'customers'], ['SRC000003', 'processing']]);
 });

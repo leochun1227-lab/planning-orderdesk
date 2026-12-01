@@ -6,8 +6,6 @@
 .dc-dealers button:hover{box-shadow:0 2px 8px rgba(31,51,82,.10)}
 .dc-dealers button.selected{border-color:#2f5be0;border-top-color:#2f5be0;box-shadow:0 0 0 2px rgba(47,91,224,.18)}
 .dc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.dc-by{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#1f3352}
-.dc-by input{height:34px;width:220px;border:1px solid #c8d0dd;border-radius:7px;padding:0 10px;font-size:14px}
 .dc-check{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:#4a5872}
 .dc-spacer{flex:1}
 .dc-note{font-size:12.5px;color:#6b7a92}
@@ -27,7 +25,8 @@
 .dc-scroll tr.dirty td{background:#fff9e6}
 .dc-before{color:#7a8699;text-decoration:line-through}
 .dc-edit{display:flex;align-items:center;gap:8px}
-.dc-edit input{flex:1;min-width:180px;height:30px;border:1px solid transparent;border-radius:6px;padding:0 8px;font-size:14px;background:transparent;color:#1d2433}
-.dc-edit input:hover{border-color:#d3d9e3;background:#fff}
+.dc-edit input{flex:1;min-width:180px;height:32px;border:1px solid #c8d0dd;border-radius:6px;padding:0 10px;font-size:14px;background:#fff;color:#1d2433}
+.dc-edit input:hover{border-color:#9aa8bd}
+.dc-edit input::placeholder{color:#a3adbd}
 .dc-edit input:focus{outline:0;border-color:#2f5be0;background:#fff;box-shadow:0 0 0 2px rgba(47,91,224,.15)}
 .dc-empty{padding:28px;text-align:center;color:#61718a}

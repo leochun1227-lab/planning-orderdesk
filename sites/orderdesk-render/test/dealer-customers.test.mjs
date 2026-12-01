@@ -23,10 +23,10 @@ test('a dealership changes its customer name; history is recorded and the SAP im
   assert.equal(s2.orders.SRC000001.customer, 'Sam Smith');
 });
 
-test('other dealers, cancelled orders, empty names and a missing editor are refused', () => {
+test('other dealers, cancelled orders and empty names are refused; no editor name needed', () => {
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000002', customer: 'A', by: 'x' }), /five dealerships/);
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000004', customer: 'A', by: 'x' }), /cancelled/);
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000001', customer: ' ', by: 'x' }), /required/);
-  assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'A', by: '' }), /Your name/);
+  assert.equal(editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'A' }).customerEdits[Object.keys(editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'A' }).customerEdits)[0]].by, 'ST James', 'no name: recorded under the dealership');
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'Stock', by: 'x' }), /No change/);
 });

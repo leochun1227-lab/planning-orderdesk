@@ -9,7 +9,7 @@ type Move = { sequence: number; chassis: string; group: string; stage: string; d
 type Group = { group: string; zh: string; cars: number; moved: number; earlier: number; later: number; sameWeek: number; avgDays: number };
 type Last = { id: string; at: string; by: string; moved: number; undoneAt?: string; undoneBy?: string } | null;
 type Payload = { token: string; revision: number; rows: Move[]; lineOnly: any[]; stay: any[]; last: Last;
-  summary: { lineCars: number; matched: number; moved: number; unchanged: number; earlier: number; later: number; sameWeek: number; firstRow: number; lastRow: number; lineOnly: number; stay: number; groups: Group[] } };
+  summary: { lineCars: number; matched: number; moved: number; unchanged: number; earlier: number; later: number; sameWeek: number; firstRow: number; lastRow: number; lineOnly: number; stay: number; pool: number; groups: Group[] } };
 const EN: Record<string, string> = { transport: 'Transport', au: 'AU production', sea: 'At sea', cn: 'China production', locked: 'Locked line', rolling: 'Rolling line', customers: 'Order pool', processing: 'Processing', later: 'Later' };
 const day = (v?: string) => v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(2, 4)}` : '—';
 const time = (v?: string) => v ? new Date(v).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -40,8 +40,8 @@ export default function OrderlistSync({ zh, onChanged }: { zh: boolean; onChange
       <section className="os-dialog" role="dialog" aria-label={L('产线顺序 → Orderlist', 'Production line → Orderlist')}>
         <header className="os-head">
           <div><h2>{L('产线顺序 → 排产表 · Orderlist', 'Production-line order → Orderlist')}</h2>
-            <p>{L('产线上、有 Orderlist 行的在排 Towable 订单按产线顺序（Transport → 澳洲 → 海运 → 国内 → 锁定线 → 订单池 → 处理中）重新占用它们现在的行；已完成 / 已取消、空 Dealer 位和产线上没有的车不动。行决定预计生产日期。',
-              'Active Towable orders on the production line take the rows they already occupy again, in line order. Completed / cancelled orders, empty dealer slots and vehicles not on the line keep their rows. The row decides the forecast date.')}</p></div>
+            <p>{L('产线上已排产、有 Orderlist 行的在排 Towable 订单按产线顺序（Transport → 澳洲 → 海运 → 国内 → 锁定线 / 滚动线）重新占用它们现在的行；订单池、处理中、后续排产，已完成 / 已取消，空 Dealer 位和产线上没有的车都不动。预计生产 = 新行在 Calendar 里对应的周。',
+              'Scheduled active Towable orders on the line (Transport → locked / rolling) take the rows they already occupy again, in line order. Order pool, processing and later, completed / cancelled orders, empty dealer slots and vehicles not on the line keep their rows. Forecast = the Calendar week of the new row.')}</p></div>
           <button className="icon-button" aria-label="close" onClick={() => setOpen(false)}><X size={18}/></button>
         </header>
         {error && <div role="alert" className="message error"><AlertTriangle size={18}/><span>{error}</span></div>}
@@ -54,7 +54,7 @@ export default function OrderlistSync({ zh, onChanged }: { zh: boolean; onChange
             <div className="bad"><b>{s.later}</b><span>{L('预计生产推后', 'Later')}</span></div>
             <div><b>{s.sameWeek}</b><span>{L('同一周', 'Same week')}</span></div>
             <div className="muted"><b>{s.lineOnly}</b><span>{L('产线有·Orderlist 无', 'Line only')}</span></div>
-            <div className="muted"><b>{s.stay}</b><span>{L('Orderlist 有·产线无', 'Orderlist only')}</span></div>
+            <div className="muted" title={L(`订单池 / 处理中 / 后续 ${s.pool ?? 0} · 产线上没有 ${s.stay - (s.pool ?? 0)}`, '')}><b>{s.stay}</b><span>{L('保持原行', 'Keep their rows')}</span></div>
           </div>
           <div className="os-groups">
             <button className={!group ? 'selected' : ''} onClick={() => setGroup('')}>{L('全部', 'All')} <b>{s.matched}</b></button>
