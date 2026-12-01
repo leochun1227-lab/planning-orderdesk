@@ -1,4 +1,4 @@
-// 直营店客户名: the five dealerships (ST James / Perth, Geelong, Frankston, Launceston, Traralgon) change the customer
+// 更改客户名字: the five dealerships (ST James / Perth, Geelong, Frankston, Launceston, Traralgon) change the customer
 // name of their own orders. One dealer at a time, the orders above, the change history below.
 // Data: GET /api/dealer-customers, POST /api/dealer-customers (one order per save).
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -54,7 +54,7 @@ export default function DealerCustomersView({ zh }: { zh: boolean }) {
       <label className="ra-search"><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={L('搜索车架号 / 客户 / 车型', 'Search chassis / customer / model')}/></label>
       <label className="dc-check"><input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)}/>{L('包括已完成订单', 'Include completed orders')}</label>
       <span className="dc-spacer"/>
-      <span className="dc-note">{L('改过的客户名不会被 SAP 导入覆盖', 'Edited names are not overwritten by the SAP import')}</span>
+      <span className="dc-note">{L('显示原始客户名；保存后产线和排产表自动判断是否 Stock，SAP 导入不会覆盖', 'Original names; 产线 / 排产表 classify Stock after saving; the SAP import keeps them')}</span>
       <button className={busy ? 'icon-button spinning' : 'icon-button'} disabled={busy} onClick={() => void load()}><RefreshCw size={17}/></button>
     </div>
 

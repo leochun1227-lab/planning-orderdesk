@@ -235,7 +235,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       return json({ ok: true, revision: saved.revision });
     } catch (e) { return json({ error: message(e, '撤回失败') }, e.status || 400); }
   });
-  // ---- 直营店客户名: the five dealerships change their own orders' customer names; history below ----
+  // ---- 更改客户名字: the five dealerships change their own orders' customer names; history below ----
   app.get('/api/dealer-customers', async c => {
     try {
       const { state, etag } = await stateView(); if (!state) throw new Error('订单数据尚未导入');
