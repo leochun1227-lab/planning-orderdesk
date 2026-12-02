@@ -119,10 +119,18 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 - **确认 = 改排产**：订单 Dealer 和它在 Orderlist 的那一行一起改成新 Dealer，**行号和预计生产日期不变**（车带着排产位走），写一条变更日志（`reallocation`）。产线 / Dealer 分析 / 库存预测都读订单 Dealer，所以会跟着变；已保存的库存调整确认会因输入变化而失效，需要重新保存确认。
 - **手动添加转配**：只存在 Orderdesk（`blobs/reallocations.manual`），不发邮件、不写 Portal；和 Portal 申请一样走「核对 → 等待确认 → 确认」，确认前可删除。
 - 不写回 Portal、CRM 或 SAP。Portal 申请每 2 分钟最多读一次；SAP Commerce（`COMMERCE_DATABASE_URL`，默认 saleslistforplanning，设为 `off` 关闭）每 30 分钟最多读一次，只作参考显示，不决定分组。
+- **Portal 删除的申请**（2026-12-02）：Portal 的 Reallocation 页（`zyansaber/Donnieschedule`）把 Issue 列换成了 Delete 按钮，标了 Dispatched Status Issue 的申请会自动删除。删除时它把申请从 `/reallocation` 移到 `/reallocationDeleted/<chassis>/<id>`（带 `deletedAt`、`deleteReason`：`manual` 或 `Dispatched Status Issue`）。Orderdesk 只读这个节点：删掉的申请不再参与核对，在 History 里列为「Portal 手动删除 / 自动删除」；如果 Orderdesk 之前已经按那条申请改了排产表，页面顶部红色提示并提供「撤回」。节点不存在或读不到时照常工作。
+- **Portal 改的客户名**（2026-12-02）：Portal 的 Reallocation 页可以改客户名，写在申请上（`customer` + `customerEdit: {name, previous, at, atIso}`）。Orderdesk 每 10 分钟（以及打开转配核对页时）读一次，按「更改客户名字」页同样的规则写进订单（原名进 `customerOriginal`，归类后进 `customer`，`customerManual` 防止被 SAP 导入覆盖），每个修改只应用一次（`order.portalCustomerEdit`）。`PORTAL_CUSTOMER_SYNC=false` 关闭。
 
 ### 产线列：Request Delivery Date
 
-产线每个分组在 Model year 后面单独一列 Request Delivery Date，取 Portal schedule（即上传的排产表）里的值：日期、文字（如 Urgent）和空白都照排产表显示，空白 = 没有要求日期。不在排产表里的 SRM / SRV 用 Orderdesk 订单的日期（ASAP 显示为空）。可排序，CSV 导出也带这一列。
+产线每个分组在 Model year 后面单独一列 Request Delivery Date，所有车都取 Orderdesk 订单自己的需求交付日期（Orderdesk 数据库，由 SAP Commerce 导入维护，和排产表的「需求交付」是同一个值）；ASAP、没有日期或没有订单显示为空。**不读 Dealer Portal schedule（上传的 Excel 排产表）里的 Request Delivery Date**（Planning，2026-12-02），所以 Excel 里手写的文字（如 Urgent）不会出现在这一列，滚动排产读到的也是这个日期。可排序，CSV 导出也带这一列。
+
+### 排产表：变化筛选、需求交付 / 澳洲下线 / 是否接受
+
+- **变化筛选**（2026-12-02）：新订单 / 已签字 / 未签字 / 取消，按所选时间范围统计（`lib/schedule-changes.mjs`）。只看签字、发图、PO、需求交付、车型、年款的变化；只改了客户名的订单，以及 Orderdesk 自己的排位、Forecast、转配记账都不列。已签字 / 未签字按订单现在的状态分，一个订单只会在其中一个里。
+- **需求交付 / 澳洲下线 / 是否接受**三列紧跟车架号。澳洲下线 = 产线页的预计澳洲完工日期（`GET /api/line-dates`，缓存 5 分钟），晚于需求交付时标红。
+- **接受 / 不接受**（`lib/request-decision.mjs`，`POST /api/request-decision`）：只对已签字、有具体需求交付日期、在产线上且还没在澳洲下线的车显示。接受 = 以后按这个日期排；不接受 = 随意排、优先级降低。**目前只记录**在订单（`order.requestDecision`）和变更日志里，不改任何排产时间。决定是针对当时的需求日期做的：SAP 改了日期，这台车回到待决定。「需求交付待决定」筛选列出全部可决定和已决定的车。
 
 ### 滚动排产线
 

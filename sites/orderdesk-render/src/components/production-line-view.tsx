@@ -203,7 +203,7 @@ export default function ProductionLineView({ zh, onOpenOrder }: { zh: boolean; o
       { field: 'dealer', headerName: 'Dealer', width: 116, cellRenderer: (p: any) => p.data?.plannedReallocation ? <span title={`${zh ? '计划转配，原Dealer：' : 'Planned transfer from: '}${p.data.originalDealer}`}>{p.value} ↔</span> : p.value || <span className="pl-missing">{zh ? '待分配 Dealer' : 'No dealer'}</span> },
       { field: 'customer', headerName: 'Customer name', width: 190, tooltipField: 'customer', cellClass: 'pl-clip' },
       { field: 'modelYear', headerName: 'Model year', width: 90 },
-      { field: 'requestDate', headerName: 'Request Delivery Date', headerTooltip: zh ? '排产表的 Request Delivery Date（空 = 没有要求日期）；SRM / SRV 用 Orderdesk 订单的日期' : 'Orderlist Request Delivery Date (blank = none); SRM / SRV from the Orderdesk order', width: 118,
+      { field: 'requestDate', headerName: 'Request Delivery Date', headerTooltip: zh ? 'Orderdesk 订单的需求交付日期（SAP Commerce 导入，和排产表的「需求交付」相同）；空 = ASAP / 没有要求日期。不读 Dealer Portal。' : 'Request date of the Orderdesk order (SAP Commerce import, same as the schedule page); blank = ASAP / none. Not read from the Dealer Portal.', width: 118,
         comparator: (a: string, b: string) => (a || '~').localeCompare(b || '~') },
       { field: 'model', headerName: 'Model / Range', width: 118, cellRenderer: (p: any) => p.data && <Two strong top={p.data.model || (zh ? '未提供车型' : 'No model')} sub={p.data.range} /> },
       { colId: 'orderType', headerName: zh ? '订单类型' : 'Order type', width: 100,

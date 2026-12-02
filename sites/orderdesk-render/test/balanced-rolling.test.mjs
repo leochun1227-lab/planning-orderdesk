@@ -89,7 +89,11 @@ test('old source forecast dates do not force draft requests when real pool order
 });
 
 test('customer delivery requirements survive the source update and urgent customers take priority without bypassing lead time', () => {
-  const f = fixture({ extraRows: [row('SRC96URGENT', { customer: 'Urgent Customer', inSchedule: true, requestDate: 'Urgent', orderRow: 9999 })] });
+  // Planning, 2026-12-02: a line row's request date is the Orderdesk order's, never the Dealer Portal schedule's, so no
+  // source types "Urgent" any more (what the Portal row carries is ignored). The planning step still takes a row marked so.
+  const ignored = fixture({ extraRows: [row('SRC96URGENT', { customer: 'Urgent Customer', inSchedule: true, requestDate: 'Urgent', orderRow: 9999 })] });
+  assert.equal(ignored.line.rows.find(r => r.chassis === 'SRC96URGENT').requestDate, '');
+  const f = fixture({ extraRows: [row('SRC96URGENT', { customer: 'Urgent Customer', orderRow: 9999 })], amendLine: line => { line.rows.find(r => r.chassis === 'SRC96URGENT').requestDate = 'Urgent'; } });
   const p = buildBalancedRolling({ ...f.input, quantity: 20 }), urgent = p.schedule.find(a => a.chassis === 'SRC96URGENT');
   assert.ok(urgent); assert.equal(urgent.requestDate, 'Urgent'); assert.ok(urgent.auEnd >= plus(today, 110));
   const changed = structuredClone(f.input.line); changed.rows.find(r => r.chassis === 'SRC96URGENT').requestDate = '2027-01-10';

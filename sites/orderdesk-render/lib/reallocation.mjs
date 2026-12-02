@@ -11,6 +11,12 @@
 //   Commerce optional: SAP Commerce index (commerceSalesList, /commerce/index) — same dealer store codes,
 //            refreshed by its own job; used as "SAP" only when the order has no store code yet.
 //   Orderdesk state.reallocations = { manual: {id: request}, confirmed: {chassis: confirmation} }.
+//   Portal   /reallocationDeleted/<chassis>/<pushId> — requests deleted on that Reallocation page (2026-12-02: its
+//            Issue column became a Delete button, and requests marked "Dispatched Status Issue" are deleted
+//            automatically). The request itself is gone from /reallocation, so it no longer counts anywhere; the copy
+//            kept here (with deletedAt / deleteReason) lets this page say that it was deleted.
+//   Portal   request.customerEdit = {name, atIso, previous} — a customer name typed on that page; applied to the
+//            Orderdesk order by lib/dealer-customers.mjs (applyPortalCustomerEdits).
 //
 // Buckets (one row per chassis = its latest request; older requests are kept as history).
 // Planning, 2026-12-01: "SAP" = the dealer SAP Commerce gives the order (store code kept by the import, or the
@@ -20,6 +26,8 @@
 //              ready = SAP and API both show the new dealer: applied automatically (order.dealer + Orderlist row).
 //   confirmed  History   order.dealer and its Orderlist row belong to the new dealer (automatic, confirmed, or already so).
 //   done       History   dispatched (Regent Production "Finished" in the Portal or in Orderdesk) — nothing to do.
+//   deleted    History   deleted on the Portal (separate list: view.deleted). applied = Orderdesk had already moved the
+//              order for that very request and it still stands at the new dealer — Planning decides whether to undo.
 import { normalizeChassis } from './order-engine.mjs';
 
 const norm = v => String(v ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -106,6 +114,38 @@ export function collectRequests(portalNode, manual = {}) {
   return list.filter(r => r.chassis && r.to);
 }
 
+/** Flatten the Portal /reallocationDeleted node: requests deleted on the Portal's Reallocation page (newest first). */
+export function collectDeleted(node) {
+  const list = [];
+  for (const [chassis, reqs] of Object.entries(node || {})) {
+    for (const [id, r] of Object.entries(reqs || {})) {
+      if (!r || typeof r !== 'object') continue;
+      list.push({ id, chassis: normalizeChassis(chassis), from: String(r.originalDealer ?? '').trim(), to: String(r.reallocatedTo ?? '').trim(), at: portalTime(r.submitTime), submitTime: r.submitTime || '',
+        deletedAt: portalTime(r.deletedAt) || (r.deletedAtIso ? melbourneTime(r.deletedAtIso) : ''), reason: String(r.deleteReason || 'manual'), issue: r.issue?.type || '',
+        portalStatus: r.status || '', model: r.model || '', customer: r.customer || '' });
+    }
+  }
+  return list.filter(r => r.chassis).sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || '') || (b.at || '').localeCompare(a.at || ''));
+}
+
+/**
+ * Customer names typed on the Portal's Reallocation page: the newest request.customerEdit per chassis.
+ * [{chassis, requestId, name, at (ISO), previous}]
+ */
+export function collectCustomerEdits(portalNode) {
+  const latest = new Map();
+  for (const [chassis, reqs] of Object.entries(portalNode || {})) {
+    for (const [id, r] of Object.entries(reqs || {})) {
+      const e = r?.customerEdit; if (!e || typeof e !== 'object') continue;
+      const name = String(e.name ?? r.customer ?? '').replace(/\s+/g, ' ').trim(), at = String(e.atIso || '');
+      if (!name || !/^\d{4}-\d{2}-\d{2}T/.test(at)) continue;
+      const key = normalizeChassis(chassis), old = latest.get(key);
+      if (key && (!old || at > old.at)) latest.set(key, { chassis: key, requestId: id, name, at, previous: String(e.previous ?? '') });
+    }
+  }
+  return [...latest.values()];
+}
+
 const FINISHED = 'finished';
 const isDispatched = (order, portalRow) => String(portalRow?.['Regent Production'] ?? '').trim().toLowerCase() === FINISHED
   || String(order?.productionStatus ?? '').trim().toLowerCase() === FINISHED || order?.status === 'completed';
@@ -130,7 +170,7 @@ export function commerceIndex(index, refs) {
  * One row per chassis that has a reallocation request.
  * state: Orderdesk state ({orders, refs, schedule, reallocations}); portalSchedule: Map from portalScheduleIndex; commerce: Map or null.
  */
-export function buildReallocations({ requests, state, portalSchedule = new Map(), commerce = null }) {
+export function buildReallocations({ requests, deleted = [], state, portalSchedule = new Map(), commerce = null }) {
   const orders = state?.orders || {}, refs = state?.refs || {}, confirmed = state?.reallocations?.confirmed || {};
   const knownDealers = [...new Set(Object.values(orders).map(o => o.dealer).filter(Boolean))];
   const slotDealer = new Map(); (state?.schedule?.rows || []).forEach((r, i) => { if (r.chassis) slotDealer.set(r.chassis, { dealer: r.dealer, row: i + 2 }); });
@@ -179,9 +219,21 @@ export function buildReallocations({ requests, state, portalSchedule = new Map()
   }
   const order = { checking: 0, awaiting: 1, confirmed: 2, done: 3 };
   rows.sort((a, b) => order[a.bucket] - order[b.bucket] || (b.at || '').localeCompare(a.at || ''));
-  const counts = { checking: 0, awaiting: 0, confirmed: 0, done: 0 };
+  const counts = { checking: 0, awaiting: 0, confirmed: 0, done: 0, deleted: 0, deletedApplied: 0 };
   for (const r of rows) counts[r.bucket]++;
-  return { rows, counts, dealers: knownDealers.sort() };
+  // Requests deleted on the Portal: listed on their own (they are no longer requests). `applied`: Orderdesk had already
+  // moved the order for that very request and it still stands at the new dealer.
+  const gone = deleted.map(d => {
+    const order = orders[d.chassis] || null, conf = confirmed[d.chassis] || null, slot = slotDealer.get(d.chassis) || null, portalRow = portalSchedule.get(d.chassis) || null;
+    const to = canonicalDealer(d.to, knownDealers), from = canonicalDealer(d.from, knownDealers);
+    const applied = Boolean(conf && conf.requestId === d.id && order && sameDealer(order.dealer, to));
+    return { chassis: d.chassis, requestId: d.id, source: 'portal', from, to, at: d.at, submitTime: d.submitTime, deletedAt: d.deletedAt, reason: d.reason, issue: d.issue,
+      model: order ? `${order.modelYear || ''} ${order.model || ''}`.trim() : d.model, customer: order?.customer || d.customer, orderdeskDealer: order?.dealer || '', slotRow: slot?.row ?? null,
+      productionStatus: portalRow?.['Regent Production'] || order?.productionStatus || '', bucket: 'deleted', applied, inOrderdesk: Boolean(order), flags: [], history: [],
+      confirmation: applied ? { at: conf.at, by: conf.by, auto: Boolean(conf.auto), previousDealer: conf.previousDealer, requestId: conf.requestId, current: true } : null };
+  });
+  counts.deleted = gone.length; counts.deletedApplied = gone.filter(r => r.applied).length;
+  return { rows, deleted: gone, counts, dealers: knownDealers.sort() };
 }
 
 const fail = (text, status = 400) => Object.assign(new Error(text), { status });
@@ -193,9 +245,11 @@ export const REALLOCATION_TTL_MS = 2 * 60 * 1000, COMMERCE_TTL_MS = 30 * 60 * 10
  * Read-only copies of the Portal /reallocation node (~0.4 MB, every 2 minutes at most) and the SAP Commerce
  * index (~3 MB, every 30 minutes at most; COMMERCE_DATABASE_URL=off disables it). A failed read keeps the last copy.
  */
-export function createReallocationSource({ portalUrl, commerceUrl = COMMERCE_DATABASE_URL, fetcher = fetch, ttlMs = REALLOCATION_TTL_MS, commerceTtlMs = COMMERCE_TTL_MS, mapCommerce = null } = {}) {
+export function createReallocationSource({ portalUrl, deletedUrl = portalUrl ? portalUrl.replace(/\/+$/, '') + 'Deleted' : '', commerceUrl = COMMERCE_DATABASE_URL, fetcher = fetch, ttlMs = REALLOCATION_TTL_MS, commerceTtlMs = COMMERCE_TTL_MS, mapCommerce = null } = {}) {
   const slot = (url, ttl) => ({ url: url ? url.replace(/\/+$/, '') : '', ttl, data: null, at: '', error: '', inflight: null });
   const portal = slot(portalUrl, ttlMs), commerce = slot(commerceUrl && commerceUrl !== 'off' ? commerceUrl + '/commerce/index' : '', commerceTtlMs);
+  // /reallocationDeleted (same Portal database, read with the requests): small, and empty until something is deleted.
+  const gone = slot(deletedUrl, ttlMs);
   async function refresh(s, force) {
     if (!s.url) return;
     const stale = !s.at || Date.now() - Date.parse(s.at) > s.ttl;
@@ -212,8 +266,9 @@ export function createReallocationSource({ portalUrl, commerceUrl = COMMERCE_DAT
   }
   return {
     async current({ force = false } = {}) {
-      await Promise.all([refresh(portal, force), refresh(commerce, force).catch(() => {})]);
-      return { requests: portal.data || {}, commerce: commerce.data, status: { portal: { at: portal.at, error: portal.error }, commerce: commerce.url ? { at: commerce.at, error: commerce.error } : null } };
+      await Promise.all([refresh(portal, force), refresh(gone, force).catch(() => {}), refresh(commerce, force).catch(() => {})]);
+      return { requests: portal.data || {}, deleted: gone.data || {}, commerce: commerce.data,
+        status: { portal: { at: portal.at, error: portal.error }, deleted: gone.url ? { at: gone.at, error: gone.error } : null, commerce: commerce.url ? { at: commerce.at, error: commerce.error } : null } };
     },
   };
 }

@@ -19,7 +19,7 @@ export const chineseToEnglish: Record<string, string> = {
 };
 
 const englishToChinese = Object.fromEntries(Object.entries(chineseToEnglish).map(([zh,en])=>[en,zh]));
-Object.assign(englishToChinese, {'Status':'状态','Waiting Days':'等待天数','Change Log':'变更日志','Initial reconciliation':'初始对账','Order':'订单','Request date':'需求日期','Order Received Date':'收到订单','Order Sent to Longtree':'发送至 Longtree','PLANNING':'排程','active':'在排','cancelled':'已取消','completed':'已完成'});
+Object.assign(englishToChinese, {'Request date decision':'需求交付 接受 / 不接受','accepted':'已接受','declined':'不接受','Status':'状态','Waiting Days':'等待天数','Change Log':'变更日志','Initial reconciliation':'初始对账','Order':'订单','Request date':'需求日期','Order Received Date':'收到订单','Order Sent to Longtree':'发送至 Longtree','PLANNING':'排程','active':'在排','cancelled':'已取消','completed':'已完成'});
 
 export function translate(text:string,language:Language):string {
  const trimmed=text.trim();

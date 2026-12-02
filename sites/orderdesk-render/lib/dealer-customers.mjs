@@ -4,7 +4,7 @@
 // Saving keeps the original in order.customerOriginal and classifies it like an import does (customerName: a dealer /
 // stock name → "Stock", a person → the name) into order.customer, which the 产线 and 排产表 use. customerManual stops
 // the SAP Commerce import from overwriting it. Each change also goes to the order's events and to state.customerEdits.
-import { normalizeChassis, customerName } from './order-engine.mjs';
+import { normalizeChassis, customerName, dayInSydney } from './order-engine.mjs';
 
 export const OWN_DEALERS = ['ST James', 'Geelong', 'Frankston', 'Launceston', 'Traralgon'];
 const NAME_MAX = 120, BY_MAX = 60;
@@ -44,4 +44,36 @@ export function editDealerCustomer(state, { chassis, customer, by, now = new Dat
   const events = { ...state.events, [id]: { id, orderId: key, chassis: order.chassis, dealer: order.dealer, type: 'changed', date: now.slice(0, 10), at: now, changes: [{ field: 'customer', before: order.customer ?? null, after: classified }], customerEdit: { by: who, before, after: name } } };
   const customerEdits = { ...(state.customerEdits || {}), [id]: { chassis: key, display: order.chassis || key, dealer: order.dealer, model: `${order.modelYear || ''} ${order.model || ''}`.trim(), before, after: name, by: who, at: now } };
   return { ...state, orders, events, customerEdits };
+}
+
+// ---- Customer names typed on the Dealer Portal's Reallocation page (Planning, 2026-12-02) ----
+// That page (zyansaber/Donnieschedule › Reallocation) shows a customer column that can be edited; the edit is kept on
+// the request (request.customerEdit = {name, atIso, previous}) and Orderdesk reads it (read-only) with the requests.
+// It becomes the order's customer exactly like an edit on the 更改客户名字 page, for any dealer's order.
+// An edit is applied once: order.portalCustomerEdit remembers which one, so a later change made in Orderdesk is not
+// overwritten by the same Portal edit again; a newer Portal edit is applied again.
+export const PORTAL_CUSTOMER_BY = 'Dealer Portal · Reallocation';
+const portalMarker = e => `${e.requestId}@${e.at}`;
+const usable = (order, e) => Boolean(order && order.status !== 'cancelled' && clean(e?.name) && clean(e.name).length <= NAME_MAX && e.requestId && e.at);
+
+/** The edits (from reallocation.collectCustomerEdits) that the Orderdesk state has not taken yet. */
+export const pendingPortalCustomerEdits = (state, edits) => (edits || []).filter(e => { const o = state?.orders?.[e.chassis]; return usable(o, e) && o.portalCustomerEdit !== portalMarker(e); });
+
+/** Apply them. Pure. Returns {state, applied: [{chassis, before, after}]}; the same state object when nothing is pending. */
+export function applyPortalCustomerEdits(state, edits, { now = new Date().toISOString(), by = PORTAL_CUSTOMER_BY } = {}) {
+  const pending = pendingPortalCustomerEdits(state, edits);
+  if (!pending.length) return { state, applied: [] };
+  const orders = { ...state.orders }, events = { ...state.events }, customerEdits = { ...(state.customerEdits || {}) }, applied = [];
+  const stamp = now.replace(/\D/g, '').slice(0, 17);
+  for (const e of pending) {
+    const order = orders[e.chassis], name = clean(e.name), before = originalCustomer(order), marker = portalMarker(e);
+    if (before === name) { orders[e.chassis] = { ...order, portalCustomerEdit: marker }; continue; }        // Orderdesk already has this name: only remember the edit
+    const classified = customerName(name, state.refs || {}) || name, id = `customer_${e.chassis}_${stamp}`;
+    orders[e.chassis] = { ...order, customer: classified, customerOriginal: name, customerManual: true, portalCustomerEdit: marker, updatedAt: now };
+    events[id] = { id, orderId: e.chassis, chassis: order.chassis, dealer: order.dealer, type: 'changed', date: dayInSydney(new Date(now)), at: now,
+      changes: [{ field: 'customer', before: order.customer ?? null, after: classified }], customerEdit: { by, before, after: name, source: 'portal-reallocation', requestId: e.requestId, editedAt: e.at } };
+    customerEdits[id] = { chassis: e.chassis, display: order.chassis || e.chassis, dealer: order.dealer, model: `${order.modelYear || ''} ${order.model || ''}`.trim(), before, after: name, by, at: now, source: 'portal-reallocation' };
+    applied.push({ chassis: e.chassis, before, after: name });
+  }
+  return { state: { ...state, orders, events, customerEdits }, applied };
 }

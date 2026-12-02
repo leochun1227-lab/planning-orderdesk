@@ -8,13 +8,14 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyReport, dayInSydney, reportFingerprint, importProductionSources } from '../lib/order-engine.mjs';
+import { applyReport, dayInSydney, reportFingerprint, importProductionSources, normalizeChassis } from '../lib/order-engine.mjs';
 import { buildOrderlist } from '../lib/orderlist-export.mjs';
 import { forecastResolver } from '../lib/schedule.mjs';
 import { createCampervanPlanSource } from '../lib/campervan-plan.mjs';
 import { createProductionLineSource, buildProductionLine, loadRollingPlan, STAGES, BOARD_GROUPS, sortLineRows } from '../lib/production-line.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
-import { dealerCustomerView, editDealerCustomer } from '../lib/dealer-customers.mjs';
+import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits } from '../lib/dealer-customers.mjs';
+import { decideRequestDate } from '../lib/request-decision.mjs';
 import { buildDealerLogistics } from '../lib/dealer-logistics.mjs';
 import { forecastMultiplier, DISPLAY_MODELS, NOT_ON_YARD, validateStockModelLists } from '../lib/stock-forecast.mjs';
 import { effectiveSimulationCapacity } from '../lib/stock-production-plan.mjs';
@@ -29,7 +30,7 @@ import { createPortalSource } from '../lib/portal-source.mjs';
 import { PORTAL_DATABASE_URL } from '../lib/campervan-plan.mjs';
 import { createCommerceImportSource, commerceRecords, runDay, REQUIRED_FIELDS } from '../lib/commerce-import.mjs';
 import { COMMERCE_DATABASE_URL } from '../lib/reallocation.mjs';
-import { createReallocationSource, collectRequests, buildReallocations, portalScheduleIndex, commerceIndex, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation } from '../lib/reallocation.mjs';
+import { createReallocationSource, collectRequests, collectDeleted, collectCustomerEdits, buildReallocations, portalScheduleIndex, commerceIndex, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation } from '../lib/reallocation.mjs';
 import { createSapSource, SAP_MAX_BYTES } from '../lib/sap-grgi.mjs';
 import { agentAuthorized } from '../lib/planning-agent.mjs';
 import { handlePlanningAgent, planningAgentStatus } from '../lib/planning-agent.mjs';
@@ -252,6 +253,37 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       return json({ ok: true, revision: saved.revision });
     } catch (e) { return json({ error: message(e, '保存失败') }, e.status || 400); }
   });
+  // ---- 排产表: 澳洲下线 (the production line's AU finish) per chassis, next to the request date. Small, cached 5 minutes. ----
+  let lineDates = { at: 0, body: '' }, lineDatesRun = null;
+  app.get('/api/line-dates', async c => {
+    try {
+      if (!lineDates.body || Date.now() - lineDates.at > 5 * 60 * 1000 || c.req.query('refresh') === '1') {
+        lineDatesRun ??= (async () => {
+          const { line } = await currentLine(false), dates = {};
+          for (const r of productionLineDisplay(line).rows) {
+            if (r.empty || !r.chassis) continue;
+            const id = normalizeChassis(r.chassis); if (id && !dates[id]) dates[id] = [r.auEnd || '', r.group || ''];
+          }
+          lineDates = { at: Date.now(), body: JSON.stringify({ at: new Date().toISOString(), dates }) };
+        })().finally(() => { lineDatesRun = null; });
+        await lineDatesRun;
+      }
+      return new Response(lineDates.body, { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } });
+    } catch (e) { return json({ error: message(e, '产线数据暂时读取不到') }, 502); }
+  });
+  // ---- 需求交付日期 接受 / 不接受: recorded on the order and in its change log; nothing is rescheduled ----
+  app.post('/api/request-decision', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      const body = await planningBody(c, 2000), { state, etag } = await store.readState();
+      if (!state) throw new Error('订单数据尚未导入');
+      const key = normalizeChassis(body.chassis), now = new Date().toISOString();
+      const next = decideRequestDate(state, { chassis: key, decision: body.decision, by: auth.user(c.req.raw)?.name || 'Planning', now });
+      const saved = next === state ? { revision: Number(etag) } : await store.writeState(next, etag);
+      // The page patches this one order (and its log entry) in place instead of reloading every order.
+      return json({ ok: true, revision: saved.revision, order: next.orders[key], event: next.events[`requestDecision_${key}_${now.replace(/\D/g, '').slice(0, 17)}`] || null });
+    } catch (e) { return json({ error: message(e, '保存失败') }, e.status || 400); }
+  });
   // Dealer analysis (our five dealerships): the same computation, only the dealership part.
   app.get('/api/dealer-analysis', async c => {
     try {
@@ -273,9 +305,9 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     if (!state) throw new Error('订单数据尚未导入');
     latestRefs = state.refs || null;
     const [src, copy] = await Promise.all([reallocationSource.current({ force }), portal.current({ force }).catch(e => ({ raw: {}, error: message(e, 'Portal') }))]);
-    const key = [etag, src.status.portal.at, src.status.commerce?.at || '', copy.at || '', copy.error || ''].join('|');
+    const key = [etag, src.status.portal.at, src.status.deleted?.at || '', src.status.commerce?.at || '', copy.at || '', copy.error || ''].join('|');
     if (viewCache.key === key) return viewCache.view;
-    const result = buildReallocations({ requests: collectRequests(src.requests, state.reallocations?.manual), state, portalSchedule: portalScheduleIndex(copy.raw?.schedule), commerce: src.commerce });
+    const result = buildReallocations({ requests: collectRequests(src.requests, state.reallocations?.manual), deleted: collectDeleted(src.deleted), state, portalSchedule: portalScheduleIndex(copy.raw?.schedule), commerce: src.commerce });
     const view = { ...result, revision: Number(etag), crmReportDate: state.meta?.lastReportDate || '', crmImportedAt: state.meta?.lastImport?.processedAt || '',
       sources: { ...src.status, schedule: { at: copy.at || '', error: copy.error || '' } } };
     // The page only lists dispatched vehicles in a compact, collapsed list: send them without the per-row detail.
@@ -308,9 +340,31 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     })().finally(() => { autoRun = null; });
     return autoRun;
   };
+  // A customer name typed on the Portal's Reallocation page (request.customerEdit) becomes the Orderdesk order's customer,
+  // with the same rules as the 更改客户名字 page. Read with the requests; each edit is applied once. PORTAL_CUSTOMER_SYNC=false stops it.
+  const portalCustomerSync = env.PORTAL_CUSTOMER_SYNC !== 'false';
+  let customerRun = null;
+  app.runPortalCustomerSync = ({ force = false } = {}) => {
+    if (!portalCustomerSync) return Promise.resolve({ applied: 0, disabled: true });
+    customerRun ??= (async () => {
+      const src = await reallocationSource.current({ force }), edits = collectCustomerEdits(src.requests);
+      if (!edits.length) return { applied: 0 };
+      const seen = await stateView();                                   // no copy of the state unless something is pending
+      if (!seen.state || !pendingPortalCustomerEdits(seen.state, edits).length) return { applied: 0 };
+      const { state, etag } = await store.readState(), result = applyPortalCustomerEdits(state, edits, { now: new Date().toISOString() });
+      if (result.state === state) return { applied: 0 };
+      await store.writeState(result.state, etag);
+      viewCache.key = '';
+      if (result.applied.length) console.log(`Portal customer names applied ${result.applied.length}: ${result.applied.map(a => a.chassis).join(', ')}`);
+      return { applied: result.applied.length, chassis: result.applied.map(a => a.chassis), written: true };
+    })().finally(() => { customerRun = null; });
+    return customerRun;
+  };
   app.get('/api/reallocations', async c => {
     try {
-      const view = await reallocationView(c.req.query('refresh') === '1');
+      let view = await reallocationView(c.req.query('refresh') === '1');
+      // A write changes the revision this page sends back with its own actions: build the view again after one.
+      try { const r = await app.runPortalCustomerSync(); if (r.written) view = await reallocationView(false); } catch (e) { console.error('Portal customer sync failed:', message(e, '')); }
       if (view.rows.some(r => r.ready)) { try { const r = await app.runReallocationAuto(); if (r.applied) await reallocationView(false); } catch (e) { console.error('Reallocation auto-apply failed:', message(e, '')); } }
       return new Response(viewCache.body, { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } });
     }

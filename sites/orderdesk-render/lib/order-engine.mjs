@@ -1,5 +1,5 @@
 import {parseProductionSources,createProductionResolver} from './production-rules.mjs';
-export const FIELD_LABELS = {modelYear:'Model Year',model:'Model',dealer:'Dealer',customer:'Customer',requestDate:'Request date',specAt:'Plans Sent to Dealer',signedAt:'Signed Plans Received',purchaseAt:'Purchase Order Sent',status:'状态',productionStatus:'Regent Production',receivedAt:'Order Received Date',sentLongtreeAt:'Order Sent to Longtree'};
+export const FIELD_LABELS = {modelYear:'Model Year',model:'Model',dealer:'Dealer',customer:'Customer',requestDate:'Request date',specAt:'Plans Sent to Dealer',signedAt:'Signed Plans Received',purchaseAt:'Purchase Order Sent',status:'状态',productionStatus:'Regent Production',receivedAt:'Order Received Date',sentLongtreeAt:'Order Sent to Longtree',requestDecision:'Request date decision'};
 export const statusFromProduction = (productionStatus,status='active') => status==='cancelled'?'cancelled':String(productionStatus??'').trim().toLowerCase()==='finished'?'completed':status;
 export const normalizeChassis = v => String(v ?? '').replace(/[-\s]/g,'').toUpperCase();
 export const displayChassis = v => {const k=normalizeChassis(v);return k.length>3?k.slice(0,3)+'-'+k.slice(3):k;};

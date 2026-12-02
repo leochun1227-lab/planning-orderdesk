@@ -6,7 +6,7 @@ import { buildStockForecast } from '../lib/stock-forecast.mjs';
 import { recommendPoolStock, stockInputFingerprint, saveStockOpinion } from '../lib/stock-rolling.mjs';
 import { confirmStockAdjustments } from '../lib/stock-plan-confirmation.mjs';
 import { buildRollingReport } from '../lib/rolling-report.mjs';
-import { today, plus, row, fixture } from './helpers/rolling-fixture.mjs';
+import { today, plus, row, fixture, requested } from './helpers/rolling-fixture.mjs';
 
 function refresh(f) {
   f.input.fingerprint = stockInputFingerprint({ line: f.line, dealers: f.dealers, capacity: f.capacity, settings: f.sources.settings });
@@ -42,13 +42,17 @@ test('quantity wins over mix: use ready signed customers when safe real Stock is
   assert.equal(q.customerCount, 7); assert.equal(q.stockCount, 13); assert.equal(q.scheduled, 20);
 });
 test('customer receipt date is FIFO; later request dates gate AU finish without losing earlier signatures', () => {
+  // Request dates: the Orderdesk orders' (never the Dealer Portal schedule's). Text that is not a date has no source any
+  // more; the planning step still holds a row carrying it.
   const f = fixture({ customerCount: 0, stockCount: 60, extraRows: [
-    row('SRCFIFO1', { customer: 'Old', signedAt: plus(today, -25), inSchedule: true, requestDate: plus(today, 128) }),
-    row('SRCFIFO2', { customer: 'Second', signedAt: plus(today, -20), inSchedule: true, requestDate: plus(today, 111) }),
-    row('SRCFIFO3', { customer: 'Third', signedAt: plus(today, -10), inSchedule: true, requestDate: plus(today, 111) }),
+    row('SRCFIFO1', { customer: 'Old', signedAt: plus(today, -25) }),
+    row('SRCFIFO2', { customer: 'Second', signedAt: plus(today, -20) }),
+    row('SRCFIFO3', { customer: 'Third', signedAt: plus(today, -10) }),
     row('SRCUNSIGNED', { customer: 'Unsigned', signedAt: '' }),
-    row('SRCBADDATE', { customer: 'Bad date', signedAt: today, inSchedule: true, requestDate: '(fixed in August)' }),
-  ] });
+    row('SRCBADDATE', { customer: 'Bad date', signedAt: today }),
+  ], orders: { SRCFIFO1: requested('SRCFIFO1', plus(today, 128)), SRCFIFO2: requested('SRCFIFO2', plus(today, 111)), SRCFIFO3: requested('SRCFIFO3', plus(today, 111)) },
+    amendLine: line => { line.rows.find(r => r.chassis === 'SRCBADDATE').requestDate = '(fixed in August)'; } });
+  assert.deepEqual(['SRCFIFO1', 'SRCFIFO2', 'SRCFIFO3'].map(c => f.line.rows.find(r => r.chassis === c).requestDate), [plus(today, 128), plus(today, 111), plus(today, 111)]);
   const p = buildBalancedRolling({ ...f.input, quantity: 60, customerPercent: 100 });
   assert.equal(p.customerCount, 3);
   assert.equal(p.stockCount, 57);
@@ -89,7 +93,7 @@ test('physical customers, cancelled orders and duplicate chassis cannot fill qua
   assert.throws(() => buildBalancedRolling({ ...f.input, quantity: 5, customerPercent: 100 }), /Cannot save an incomplete/);
 });
 test('future-only customers cannot move the entire rolling window past empty earlier capacity', () => {
-  const ready = plus(today, 180), f = fixture({ stockCount: 0, customerCount: 0, weeks: 16, extraRows: [row('SRCLATER', { customer: 'Later', inSchedule: true, requestDate: ready })] });
+  const ready = plus(today, 180), f = fixture({ stockCount: 0, customerCount: 0, weeks: 16, extraRows: [row('SRCLATER', { customer: 'Later' })], orders: { SRCLATER: requested('SRCLATER', ready) } });
   assert.throws(() => buildBalancedRolling({ ...f.input, quantity: 1, customerPercent: 100 }), /连续产能窗口/);
 });
 

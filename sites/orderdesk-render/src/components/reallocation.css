@@ -64,3 +64,8 @@
 /* History: dispatched rows quieter; auto-applied hint */
 .ra-scroll tr.dim td{color:#7a8699}
 .ra-flag.ok{background:#e6f6ea;color:#2b8a3e;border-color:#b2e2bf}
+/* Requests deleted on the Portal's Reallocation page */
+.ra-scroll tr.gone td{background:#fafbfc}
+.ra-scroll tr.gone.bad td{background:#fff5f5}
+.ra-scroll tr.gone td .ra-flag{margin-left:6px;margin-right:0}
+.ra-deleted-note .ra-btn{margin-left:auto}

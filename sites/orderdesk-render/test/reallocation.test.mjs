@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { portalTime, melbourneTime, collectRequests, buildReallocations, crmDealer, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation, portalScheduleIndex, commerceIndex } from '../lib/reallocation.mjs';
+import { portalTime, melbourneTime, collectRequests, collectDeleted, collectCustomerEdits, createReallocationSource, buildReallocations, crmDealer, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation, portalScheduleIndex, commerceIndex } from '../lib/reallocation.mjs';
 import { applyReport } from '../lib/order-engine.mjs';
 import { reconcileSchedule } from '../lib/schedule.mjs';
 
@@ -52,7 +52,7 @@ test('buckets: checking / awaiting / confirmed / done, latest request per chassi
   assert.equal(row(v, 'SRC000004').bucket, 'confirmed'); assert.equal(row(v, 'SRC000004').autoConfirmed, true);
   const r5 = row(v, 'SRC000005');
   assert.equal(r5.to, 'Marsden Point', 'Portal "Vanari" is Orderdesk "Marsden Point"'); assert.equal(r5.bucket, 'awaiting'); assert.equal(r5.crmVia, 'code');
-  assert.deepEqual(v.counts, { checking: 1, awaiting: 2, confirmed: 1, done: 1 });
+  assert.deepEqual(v.counts, { checking: 1, awaiting: 2, confirmed: 1, done: 1, deleted: 0, deletedApplied: 0 });
   assert.equal(v.rows[0].bucket, 'checking', 'checking rows come first');
 });
 
@@ -140,4 +140,61 @@ test('without a store code the SAP Commerce index stands in for SAP', () => {
   const r = row(view(s, { commerce: com }), 'SRC000005');
   assert.equal(r.sapDealer, 'Marsden Point'); assert.equal(r.bucket, 'awaiting');
   assert.equal(row(view(s), 'SRC000005').bucket, 'checking', 'no SAP information at all: 待确认');
+});
+
+// ---- Requests deleted on the Portal's Reallocation page (Delete button / Dispatched Status Issue), 2026-12-02 ----
+const without = (node, chassis, id) => { const copy = structuredClone(node); delete copy[chassis][id]; if (!Object.keys(copy[chassis]).length) delete copy[chassis]; return copy; };
+const tombstone = (chassis, id, extra = {}) => ({ [chassis]: { [id]: { ...portal[chassis][id], deletedAt: '02/12/2026, 10:15:00 am', deletedAtIso: '2026-12-01T23:15:00.000Z', deleteReason: 'manual', ...extra } } });
+
+test('a request deleted on the Portal leaves the lists and is shown as deleted', () => {
+  const state = baseState();
+  const live = without(portal, 'SRC000001', 'a'), gone = collectDeleted(tombstone('SRC000001', 'a'));
+  assert.deepEqual(gone.map(d => [d.chassis, d.id, d.to, d.deletedAt, d.reason]), [['SRC000001', 'a', 'Marsden Point', '2026-12-02T10:15:00', 'manual']]);
+  const v = buildReallocations({ requests: collectRequests(live), deleted: gone, state });
+  assert.equal(row(v, 'SRC000001'), undefined, 'no longer a request to check');
+  assert.equal(v.counts.checking, 0); assert.equal(v.counts.deleted, 1); assert.equal(v.counts.deletedApplied, 0);
+  const d = v.deleted[0];
+  assert.equal(d.bucket, 'deleted'); assert.equal(d.chassis, 'SRC000001'); assert.equal(d.to, 'Marsden Point'); assert.equal(d.orderdeskDealer, 'Geelong'); assert.equal(d.applied, false);
+});
+
+test('when the latest request is deleted the chassis falls back to its earlier request', () => {
+  const live = without(portal, 'SRC000002', 'b'), gone = collectDeleted(tombstone('SRC000002', 'b', { deleteReason: 'Dispatched Status Issue', issue: { type: 'Dispatched Status Issue' } }));
+  const v = buildReallocations({ requests: collectRequests(live), deleted: gone, state: baseState() });
+  const r = row(v, 'SRC000002');
+  assert.equal(r.requestId, 'a'); assert.equal(r.to, 'Heatherbrae'); assert.equal(r.bucket, 'confirmed', 'the order already is at Heatherbrae');
+  assert.equal(v.deleted[0].reason, 'Dispatched Status Issue'); assert.equal(v.deleted[0].issue, 'Dispatched Status Issue');
+});
+
+test('deleted after Orderdesk had applied it: flagged, and the undo still works', () => {
+  const s1 = confirmReallocation(baseState(), { chassis: 'SRC000002', requestId: 'b', to: 'ST James', by: 'auto', auto: true, now: '2026-12-01T03:00:00.000Z' });
+  const live = without(portal, 'SRC000002', 'b'), gone = collectDeleted(tombstone('SRC000002', 'b'));
+  const v = buildReallocations({ requests: collectRequests(live), deleted: gone, state: s1 });
+  assert.equal(v.counts.deletedApplied, 1);
+  assert.equal(v.deleted[0].applied, true); assert.equal(v.deleted[0].confirmation.previousDealer, 'Heatherbrae'); assert.equal(v.deleted[0].orderdeskDealer, 'ST James');
+  const s2 = revertReallocation(s1, { chassis: 'SRC000002', now: '2026-12-02T00:00:00.000Z' });
+  assert.equal(s2.orders.SRC000002.dealer, 'Heatherbrae'); assert.equal(s2.schedule.rows[0].dealer, 'Heatherbrae');
+  assert.equal(buildReallocations({ requests: collectRequests(live), deleted: gone, state: s2 }).counts.deletedApplied, 0);
+});
+
+test('the source reads /reallocationDeleted next to /reallocation and survives its absence', async () => {
+  const calls = [];
+  const fetcher = async url => { calls.push(url); if (url.endsWith('/reallocation.json')) return { ok: true, json: async () => portal }; if (url.endsWith('/reallocationDeleted.json')) return { ok: true, json: async () => null }; return { ok: false, status: 404, json: async () => null }; };
+  const src = createReallocationSource({ portalUrl: 'https://portal.example/reallocation', commerceUrl: 'off', fetcher });
+  const got = await src.current();
+  assert.deepEqual(calls.sort(), ['https://portal.example/reallocation.json', 'https://portal.example/reallocationDeleted.json']);
+  assert.deepEqual(got.deleted, {}); assert.equal(Object.keys(got.requests).length, 5); assert.equal(got.status.deleted.error, '');
+  const failing = createReallocationSource({ portalUrl: 'https://portal.example/reallocation', commerceUrl: 'off', fetcher: async url => url.endsWith('Deleted.json') ? { ok: false, status: 401, json: async () => null } : { ok: true, json: async () => portal } });
+  const second = await failing.current();
+  assert.deepEqual(second.deleted, {}); assert.equal(second.status.deleted.error, 'HTTP 401'); assert.equal(Object.keys(second.requests).length, 5, 'requests still served');
+});
+
+test('customer names typed on the Portal page: the newest edit per chassis, snapshots are not edits', () => {
+  const node = {
+    'src-000001': { a: { reallocatedTo: 'Marsden Point', customer: 'Stock' },                                                             // snapshot at submit time only
+                    b: { reallocatedTo: 'Geelong', customer: 'Old Name', customerEdit: { name: 'Old Name', atIso: '2026-12-01T01:00:00.000Z', previous: 'Stock' } } },
+    SRC000001: { c: { reallocatedTo: 'Geelong', customer: 'Sam  Smith ', customerEdit: { name: 'Sam  Smith ', atIso: '2026-12-02T01:00:00.000Z', previous: 'Old Name' } } },
+    SRC000002: { a: { reallocatedTo: 'ST James', customer: 'X', customerEdit: { name: '', atIso: '2026-12-02T01:00:00.000Z' } }, b: { customer: 'Y', customerEdit: { name: 'Y', at: '02/12/2026, 10:00:00 am' } } },
+  };
+  assert.deepEqual(collectCustomerEdits(node), [{ chassis: 'SRC000001', requestId: 'c', name: 'Sam Smith', at: '2026-12-02T01:00:00.000Z', previous: 'Old Name' }]);
+  assert.deepEqual(collectCustomerEdits(portal), []);
 });

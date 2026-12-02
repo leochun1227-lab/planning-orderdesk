@@ -35,10 +35,12 @@ if (app.commerceEnabled) {
   console.log('SAP Commerce import scheduled (every 10 minutes, one import per commerce run)');
 }
 
-// Reallocation: every 10 minutes apply the requests that SAP and the Portal schedule (API) both already show
-// (the page applies them too whenever it refreshes). Production only; REALLOCATION_AUTO_APPLY=false switches it off.
-if (env.NODE_ENV === 'production' && env.REALLOCATION_AUTO_APPLY !== 'false') {
-  const tick = () => app.runReallocationAuto().catch(e => console.error('Reallocation auto-apply failed:', e.message));
+// Reallocation, every 10 minutes (the page does both too whenever it refreshes). Production only.
+//   - apply the requests that SAP and the Portal schedule (API) both already show   (REALLOCATION_AUTO_APPLY=false switches it off)
+//   - take the customer names typed on the Portal's Reallocation page                (PORTAL_CUSTOMER_SYNC=false switches it off)
+if (env.NODE_ENV === 'production') {
+  const tick = () => app.runReallocationAuto().catch(e => console.error('Reallocation auto-apply failed:', e.message))
+    .then(() => app.runPortalCustomerSync()).catch(e => console.error('Portal customer sync failed:', e.message));
   setTimeout(tick, 120000).unref(); setInterval(tick, 10 * 60000).unref();
 }
 
