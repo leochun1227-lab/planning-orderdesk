@@ -204,6 +204,41 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     await store.writeState(next, etag);
     return { applied: plan.moves.length };
   };
+  // Planning, 2026-12-03: "得自动覆盖", then "早上7点更新一次，晚上10点更新一次" — the Orderlist follows the production line by itself, twice
+  // a day: from each scheduled hour the production tick (every 10 minutes) tries until one run has gone through in
+  // that slot (sources not loaded → it tries again at the next tick). It overwrites only when
+  // the line order differs and every production-line source has loaded without error. SRV / SRM never enter the Orderlist
+  // (planOrderlistSync). The button on 排产表 still works any time, and 撤回上次覆盖 undoes the last overwrite.
+  // ORDERLIST_AUTO_SYNC=false switches it off.
+  const AUTO_BY = '自动 · 按产线覆盖';
+  // Two runs a day (Planning, 2026-12-03): 07:00 and 22:00 Sydney time (AEST / AEDT) by default; ORDERLIST_AUTO_HOURS="7,22".
+  const autoHours = [...new Set(String(env.ORDERLIST_AUTO_HOURS || '7,22').split(',').map(h => Number(h.trim())).filter(h => Number.isInteger(h) && h >= 0 && h <= 23))].sort((a, b) => a - b);
+  const sydneyHour = d => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Australia/Sydney', hour: '2-digit', hourCycle: 'h23' }).format(d));
+  // The run a moment belongs to: '<day>@<hour>' of the latest scheduled hour already reached today, '' before the first.
+  const slotOf = d => { const h = sydneyHour(d), hour = autoHours.filter(x => x <= h).pop(); return hour === undefined ? '' : `${dayInSydney(d)}@${hour}`; };
+  let orderlistAutoSlot = '', orderlistAutoRun = null;
+  app.runOrderlistSyncAuto = ({ force = false, now = new Date() } = {}) => {
+    if (env.ORDERLIST_AUTO_SYNC === 'false') return Promise.resolve({ skipped: 'disabled' });
+    const slot = slotOf(now);
+    if (!force && (!slot || orderlistAutoSlot === slot)) return Promise.resolve({ skipped: 'not now' });
+    orderlistAutoRun ??= (async () => {
+      const { plan, state, etag, sources } = await orderlistSyncPlan(false);
+      if (!state) return { skipped: 'no state' };
+      const last = state.orderlistSync?.last;
+      // one run per slot, also across a restart: an automatic run (or an undo of one) already in this slot counts
+      if (!force && last?.by === AUTO_BY && slotOf(new Date(last.at)) === slot) { orderlistAutoSlot = slot; return { skipped: 'done in this slot' }; }
+      const bad = Object.entries(sources.status || {}).filter(([, v]) => v?.configured !== false && (!v?.at || v?.error)).map(([k]) => k);
+      if (bad.length) return { skipped: 'sources not ready: ' + bad.join(', ') };
+      if (!plan.moves.length) { orderlistAutoSlot = slot; return { skipped: 'already in order' }; }
+      const next = applyOrderlistSync(state, plan, { by: AUTO_BY, now: new Date().toISOString(), migration: true });
+      await store.writeState(next, etag);
+      orderlistAutoSlot = slot;
+      viewCache.key = ''; lineDates = { at: 0, body: '' };
+      console.log(`Orderlist auto overwrite: ${plan.moves.length} moved`);
+      return { applied: plan.moves.length };
+    })().finally(() => { orderlistAutoRun = null; });
+    return orderlistAutoRun;
+  };
   const syncLast = state => { const l = state?.orderlistSync?.last; return l ? { ...l, moves: undefined } : null; };
   app.get('/api/orderlist-sync', async c => {
     try {

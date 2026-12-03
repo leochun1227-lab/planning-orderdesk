@@ -63,3 +63,14 @@ test('订单池 / 处理中 / 后续排产 are not re-ordered: they keep their r
   assert.equal(plan.summary.moved, 0);
   assert.deepEqual(plan.stay.filter(x => x.group).map(x => [x.chassis, x.group]), [['SRC000005', 'customers'], ['SRC000003', 'processing']]);
 });
+
+test('automatic overwrite (2026-12-03): same moves, events marked as bookkeeping; SRV / SRM stay out of the Orderlist', () => {
+  const s0 = make(), plan = planOrderlistSync(s0, line);
+  const manual = applyOrderlistSync(s0, plan, { now: '2026-12-03T00:00:00.000Z' }), auto = applyOrderlistSync(s0, plan, { now: '2026-12-03T00:00:00.000Z', by: '自动 · 按产线覆盖', migration: true });
+  assert.deepEqual(auto.schedule.rows, manual.schedule.rows); assert.deepEqual(auto.orders, manual.orders);
+  assert.ok(Object.values(auto.events).every(e => e.migration === true && e.scheduleAction === 'lineSync'));
+  assert.ok(Object.values(manual.events).every(e => !('migration' in e)));
+  assert.equal(auto.orderlistSync.last.by, '自动 · 按产线覆盖');
+  assert.ok(!auto.schedule.rows.some(r => /^SR[VM]/.test(String(r.chassis || ''))));
+  assert.equal(planOrderlistSync(auto, line).moves.length, 0, 'the next run finds nothing to move');
+});

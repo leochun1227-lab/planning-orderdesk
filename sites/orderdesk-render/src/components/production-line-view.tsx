@@ -3,6 +3,8 @@ import { readApiResponse } from '../../lib/api-response.mjs';
 // Portal Production & dispatch plan), plus live facts per vehicle: Longtree node dates, AU factory station, SAP GR/GI.
 // Data: /api/production-line (read-only).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { exportProductionLine } from './excel-export';
 import { AgGridReact } from 'ag-grid-react';
 import { themeQuartz, type ColDef, type ColGroupDef } from 'ag-grid-community';
 import { Button } from '@/components/ui/button';
@@ -111,7 +113,9 @@ function viewOf(r: Row, zh: boolean, today: string, stageName: (id?: string) => 
   };
 }
 
-export default function ProductionLineView({ zh, onOpenOrder }: { zh: boolean; onOpenOrder: (id: string) => void }) {
+export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh: boolean; onOpenOrder: (id: string) => void; exportSlot?: HTMLElement | null }) {
+  const [exporting, setExporting] = useState(false);
+  async function exportAll() { setExporting(true); try { await exportProductionLine(data as any); } finally { setExporting(false); } }
   const [data, setData] = useState<Payload | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [applying, setApplying] = useState(false);
   const [group, setGroup] = useState('au'), [line, setLine] = useState('All'), [chip, setChip] = useState(''), [sort, setSort] = useState<SortKey>('status');
@@ -299,7 +303,8 @@ export default function ProductionLineView({ zh, onOpenOrder }: { zh: boolean; o
       <div className="pl-sources">
         {Object.entries(srcLabel).map(([k, l]) => <span key={k} className={src[k]?.error ? 'bad' : 'ok'} title={`${l} · ${srcText(k)}`}>{l}{src[k]?.error ? ` · ${src[k]?.error === 'not configured' ? (zh ? '未配置' : 'not configured') : (zh ? '有问题' : 'issue')}` : ''}</span>)}
       </div>
-      <button className="pl-export" onClick={exportCsv} disabled={!visible.length}><ArrowDownToLine size={13} />CSV</button>
+      <button className="pl-export" onClick={exportCsv} disabled={!visible.length} title={zh ? '只导出当前页签' : 'Current tab only'}><ArrowDownToLine size={13} />CSV</button>
+      {exportSlot && createPortal(<Button className="action primary export-main" disabled={exporting || !data} onClick={() => void exportAll()} title={zh ? '全部页签：页签数量 + 每个页签一张明细表（含 Regent 生产）+ 全部车辆' : 'All tabs: counts, one sheet per tab, all vehicles'}><ArrowDownToLine size={18} />{exporting ? (zh ? '正在导出' : 'Exporting') : (zh ? '导出 Excel' : 'Export Excel')}</Button>, exportSlot)}
       <button aria-label={zh ? '刷新' : 'Refresh'} title={zh ? '刷新' : 'Refresh'} className={busy || data?.refreshing ? 'icon-button spinning' : 'icon-button'} disabled={busy} onClick={() => void load(true)}><RefreshCw size={14} /></button>
     </div>
     {group === 'dealership' && !searching && dl && <p className="pl-dealer-note">{zh ? `五家店里 new stock ${dl.dealers.reduce((n, d) => n + d.yard.stock, 0)} 台、在途 ${dl.dealers.reduce((n, d) => n + d.transit.total - (d.transit.transportStock || 0) - (d.transit.transportCustomer || 0), 0)} 台；交付、目标库存、还缺多少见左侧「Dealer 分析」页。` : 'Handovers, targets and stock needs: see the Dealer analysis page.'}</p>}

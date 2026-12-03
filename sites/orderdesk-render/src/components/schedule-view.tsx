@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { exportGrid } from './excel-export';
 import { AgGridReact } from 'ag-grid-react';
 import { themeQuartz, type ColDef, type CellStyle } from 'ag-grid-community';
 import { ArrowDownToLine, Search, X, ListFilter, CalendarRange, Clock3, RefreshCw, Check, Undo2 } from 'lucide-react';
@@ -47,13 +49,18 @@ const gridTheme = themeQuartz.withParams({
 });
 const DATE_FIELDS = ['requestDate', 'receivedAt', 'sentLongtreeAt', 'specAt', 'signedAt', 'purchaseAt'];
 
-export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOpen, counts, date, setDate, today, dayEvents, reportDate, busy, onRefresh, campervanSource, period, setPeriod, onDecide }: {
+export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOpen, counts, date, setDate, today, dayEvents, reportDate, busy, onRefresh, campervanSource, period, setPeriod, onDecide, exportSlot }: {
   rows: ScheduleRow[]; extras: ScheduleRow[]; zh: boolean; filter: ScheduleFilter; setFilter: (f: ScheduleFilter) => void; onOpen: (o: Order) => void;
   counts: Record<string, number>; date: string; setDate: (d: string) => void; today: string; dayEvents: any[]; reportDate?: string; busy: boolean; onRefresh: () => void; period: Period; setPeriod: (p: Period) => void;
-  campervanSource?: string | null; onDecide: (order: Order, decision: Decision) => Promise<void>;
+  campervanSource?: string | null; onDecide: (order: Order, decision: Decision) => Promise<void>; exportSlot?: HTMLElement | null;
 }) {
   const grid = useRef<AgGridReact<ScheduleRow>>(null);
-  const [exporting, setExporting] = useState(false), [error, setError] = useState('');
+  const [exporting, setExporting] = useState(false), [error, setError] = useState(''), [exportingAll, setExportingAll] = useState(false);
+  async function exportAll() {
+    setExportingAll(true); setError('');
+    try { await exportGrid(grid.current?.api, { sheet: zh ? '排产表' : 'Schedule', fileName: `${zh ? '排产表' : 'Schedule'}-${new Date().toISOString().slice(0, 10)}.xlsx` }); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Export failed'); } finally { setExportingAll(false); }
+  }
   // 澳洲下线 comes from the production line (first load can take a minute on a cold server); re-read every 10 minutes.
   const [lineDates, setLineDates] = useState<LineDates | null>(null), [lineError, setLineError] = useState('');
   useEffect(() => {
@@ -218,7 +225,8 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
       <div className="seg period-seg" role="group" aria-label={zh ? '时间范围' : 'Period'}>{([['day', date === today ? (zh ? '今天' : 'Today') : (zh ? '当天' : 'Day')], ['week', zh ? '本周' : 'Week'], ['month', zh ? '本月' : 'Month'], ['all', zh ? '全部' : 'All']] as [Period, string][]).map(([k, l]) => <button key={k} aria-pressed={period === k} onClick={() => setPeriod(k)} title={k === 'week' || k === 'month' ? periodRangeTitle(k, date, zh) : undefined}>{l}</button>)}</div>
       <div className="day-chips">{dayChips.map(([k, l, tip]) => <button key={k} title={tip} className={`day-chip ${k} ${filter.day === k ? 'on' : ''} ${day.ids[k].size ? '' : 'zero'}`} onClick={() => set({ day: filter.day === k ? null : k, alert: null })}><b>{day.ids[k].size}</b>{l}</button>)}</div>
       <span className="count-chip sv-count"><CalendarRange size={14} /> {shown != null && <>{shown.toLocaleString()} / </>}{visible.length.toLocaleString()} {zh ? '行' : 'rows'}</span>
-      <Button variant="outline" className="action slim sv-export" disabled={exporting} onClick={() => void exportExcel()}><ArrowDownToLine size={15} />{exporting ? (zh ? '导出中' : 'Exporting') : (zh ? '导出 Excel' : 'Export Excel')}</Button>
+      <Button variant="outline" className="action slim sv-export" disabled={exporting} onClick={() => void exportExcel()} title={zh ? '按 Planning Schedule 的 Orderlist 格式导出当前列出的行' : 'The listed rows in the Planning Schedule Orderlist layout'}><ArrowDownToLine size={15} />{exporting ? (zh ? '导出中' : 'Exporting') : (zh ? 'Orderlist 格式' : 'Orderlist layout')}</Button>
+      {exportSlot && createPortal(<Button className="action primary export-main" disabled={exportingAll || !visible.length} onClick={() => void exportAll()} title={zh ? '导出表格里的所有列，当前列出的所有行（按现在的筛选和排序）' : 'Every column, every listed row (current filters and sort)'}><ArrowDownToLine size={18} />{exportingAll ? (zh ? '正在导出' : 'Exporting') : (zh ? '导出 Excel' : 'Export Excel')}</Button>, exportSlot)}
       <span className="report-stamp small">{zh ? '最新报告' : 'Latest report'} <strong>{fmt(reportDate) || '—'}</strong><button aria-label={zh ? '刷新' : 'Refresh'} className={busy ? 'icon-button spinning' : 'icon-button'} disabled={busy} onClick={onRefresh}><RefreshCw size={15} /></button></span>
     </div>
     <div className="schedule-toolbar">

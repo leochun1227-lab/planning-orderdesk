@@ -132,6 +132,10 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 - **需求交付 / 澳洲下线 / 是否接受**三列紧跟车架号。澳洲下线 = 产线页的预计澳洲完工日期（`GET /api/line-dates`，缓存 5 分钟），晚于需求交付时标红。
 - **接受 / 不接受**（`lib/request-decision.mjs`，`POST /api/request-decision`）：只对已签字、有具体需求交付日期、在产线上且还没在澳洲下线的车显示。接受 = 以后按这个日期排；不接受 = 随意排、优先级降低。**目前只记录**在订单（`order.requestDecision`）和变更日志里，不改任何排产时间。决定是针对当时的需求日期做的：SAP 改了日期，这台车回到待决定。「需求交付待决定」筛选列出全部可决定和已决定的车。
 
+### 排产表按产线顺序自动覆盖（2026-12-03）
+
+排产表（Orderlist）自动跟着产线排序：生产环境每天覆盖两次：悉尼时间（澳洲东部时间，含夏令时）早上 07:00、晚上 22:00（`ORDERLIST_AUTO_HOURS="7,22"` 可改），每个时间点之后第一次成功读到全部产线数据时，产线顺序和 Orderlist 不一致就按「产线顺序 → 排产表」同样的规则覆盖（只动在排的 Towable 订单；SRV / SRM 不进 Orderlist；订单池、处理中、后续排产保持原行）。任何一个产线数据源没读到就不覆盖。自动覆盖的变更记在每台车自己的历史里（`migration: true`），不进「当日变更」。排产表上的「覆盖 Orderlist」按钮和「撤回上次覆盖」照常可用；撤回后，这个时间段不会再自动覆盖，到下一个时间点再按产线覆盖。`ORDERLIST_AUTO_SYNC=false` 关闭。
+
 ### 排产表：Regent 生产（实时状态）
 
 排产表的「Regent 生产」（`order.productionStatus`）原来是建库时（2026-11-04）从 Planning Schedule Excel 的 Orderlist D 列导入的快照，之后没有更新过。2026-12-03 起由 `lib/live-production-status.mjs` 用产线页已经在读的实时数据维护，规则和 Excel 的公式相同：

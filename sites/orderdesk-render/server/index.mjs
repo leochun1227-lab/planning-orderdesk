@@ -39,15 +39,17 @@ if (app.commerceEnabled) {
 //   - apply the requests that SAP and the Portal schedule (API) both already show   (REALLOCATION_AUTO_APPLY=false switches it off)
 //   - take the customer names typed on the Portal's Reallocation page                (PORTAL_CUSTOMER_SYNC=false switches it off)
 //   - Regent 生产 from the live 产线 sources, at most every 30 minutes                  (PRODUCTION_STATUS_SYNC=false switches it off)
+//   - 排产表 Orderlist overwritten in production-line order, 07:00 / 22:00 Sydney (ORDERLIST_AUTO_SYNC=false / ORDERLIST_AUTO_HOURS)
 if (env.NODE_ENV === 'production') {
   const tick = () => app.runReallocationAuto().catch(e => console.error('Reallocation auto-apply failed:', e.message))
     .then(() => app.runPortalCustomerSync()).catch(e => console.error('Portal customer sync failed:', e.message))
-    .then(() => app.runProductionStatusSync()).catch(e => console.error('Production status sync failed:', e.message));
+    .then(() => app.runProductionStatusSync()).catch(e => console.error('Production status sync failed:', e.message))
+    .then(() => app.runOrderlistSyncAuto()).catch(e => console.error('Orderlist auto overwrite failed:', e.message));
   setTimeout(tick, 120000).unref(); setInterval(tick, 10 * 60000).unref();
 }
 
 // 产线顺序 → Orderlist: overwrite once after this version goes live (retries every 10 minutes, at most 12 times, until
-// the production-line sources are loaded). Never again automatically: later overwrites are the button on 排产表.
+// the production-line sources are loaded). Since 2026-12-03 later overwrites are automatic too (runOrderlistSyncAuto, below).
 if (env.NODE_ENV === 'production' && env.ORDERLIST_SYNC_ON_START !== 'false') {
   let tries = 0, timer = null;
   const tick = () => app.runOrderlistSyncOnce().then(r => {

@@ -74,7 +74,9 @@ export function planOrderlistSync(state, lineRows) {
 }
 
 /** Apply a plan made by planOrderlistSync on this same state. Pure. */
-export function applyOrderlistSync(state, plan, { by = 'Planning', now = new Date().toISOString() } = {}) {
+// migration: true for the automatic overwrites (Planning, 2026-12-03) — bookkeeping events, kept in each order's own
+// history but left out of 当日变更.
+export function applyOrderlistSync(state, plan, { by = 'Planning', now = new Date().toISOString(), migration = false } = {}) {
   if (!plan?.moves?.length) throw fail('Orderlist 已经和产线顺序一致 / Already in production-line order');
   const rows = state.schedule.rows.map(r => ({ ...r })), old = state.schedule.rows;
   for (const m of plan.moves) if (old[m.from - 2]?.chassis !== m.chassis) throw fail(`${m.chassis}：排产表已变化，请重新生成预览 / Orderlist changed, preview again`, 409);
@@ -87,7 +89,7 @@ export function applyOrderlistSync(state, plan, { by = 'Planning', now = new Dat
     const o = orders[m.chassis], date = forecast(m.to);
     orders[m.chassis] = { ...o, slotRow: m.to, forecastDate: date, updatedAt: now };
     const eid = `schedule_lineSync_${m.chassis}_${stamp}`;
-    events[eid] = { id: eid, orderId: m.chassis, chassis: o.chassis, dealer: o.dealer, type: 'changed', date: now.slice(0, 10), at: now, scheduleAction: 'lineSync', syncId: id,
+    events[eid] = { id: eid, orderId: m.chassis, chassis: o.chassis, dealer: o.dealer, type: 'changed', date: now.slice(0, 10), at: now, scheduleAction: 'lineSync', syncId: id, ...(migration ? { migration: true } : {}),
       changes: [{ field: 'slotRow', before: m.from, after: m.to }, ...(o.forecastDate !== date ? [{ field: 'forecastDate', before: o.forecastDate ?? null, after: date }] : [])] };
   }
   const s = plan.summary || {};
