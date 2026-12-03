@@ -163,7 +163,9 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
       tooltipValueGetter: p => p.data?.order?.crmCustomer ? `CRM: ${p.data.order.crmCustomer}` : '' },
     { headerName: zh ? '车型' : 'Model', colId: 'model', width: 82, valueGetter: p => p.data?.order?.model || '' },
     { headerName: zh ? '年款' : 'MY', colId: 'modelYear', width: 58, valueGetter: p => p.data?.order?.modelYear || '', cellStyle: p => dueStyle(p) },
-    { headerName: zh ? 'Regent 生产' : 'Regent Production', colId: 'productionStatus', width: 150, valueGetter: p => p.data?.order?.productionStatus || '', cellClass: p => (p.value === 'Finished' ? 'xl-finished' : '') },
+    { headerName: zh ? 'Regent 生产' : 'Regent Production', colId: 'productionStatus', width: 150, valueGetter: p => p.data?.order?.productionStatus || '', cellClass: p => (p.value === 'Finished' ? 'xl-finished' : ''),
+      headerTooltip: zh ? '实时状态，约每 30 分钟更新一次（不再用 Excel）。SAP 已出库 → Finished；澳洲生产库位 transport → Ready for Dispatch，production / qc → Production Commenced Regent，received / pre-assembly / caravan-store → Van Arrived；Longtree 已发运 → Van on the sea，已上线 → Production Commenced Longtree。SRV / SRM 不在此更新。'
+        : 'Live, refreshed about every 30 minutes (no longer from the workbook). SAP goods issue → Finished; AU production location transport → Ready for Dispatch, production / qc → Production Commenced Regent, received / pre-assembly / caravan-store → Van Arrived; Longtree shipped → Van on the sea, on the line → Production Commenced Longtree. SRV / SRM are not updated here.' },
     { headerName: zh ? '签字等待' : 'Waiting', colId: 'waiting', width: 78, valueGetter: p => { const o = p.data?.order; if (!o?.specAt || o.signedAt) return null; return Math.max(0, Math.round((Date.parse(today) - Date.parse(o.specAt)) / 86400000)); },
       valueFormatter: p => p.value == null ? '' : `${p.value} ${zh ? '天' : 'd'}`, cellStyle: p => (p.data?.order && isOverdue(p.data.order, today) ? { background: '#d9480f', color: '#fff', fontWeight: 700 } : null) as CellStyle | null },
     dateCol('receivedAt', zh ? '收到订单' : 'Order Received'),

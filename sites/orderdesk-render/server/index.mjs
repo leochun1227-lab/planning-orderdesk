@@ -38,9 +38,11 @@ if (app.commerceEnabled) {
 // Reallocation, every 10 minutes (the page does both too whenever it refreshes). Production only.
 //   - apply the requests that SAP and the Portal schedule (API) both already show   (REALLOCATION_AUTO_APPLY=false switches it off)
 //   - take the customer names typed on the Portal's Reallocation page                (PORTAL_CUSTOMER_SYNC=false switches it off)
+//   - Regent 生产 from the live 产线 sources, at most every 30 minutes                  (PRODUCTION_STATUS_SYNC=false switches it off)
 if (env.NODE_ENV === 'production') {
   const tick = () => app.runReallocationAuto().catch(e => console.error('Reallocation auto-apply failed:', e.message))
-    .then(() => app.runPortalCustomerSync()).catch(e => console.error('Portal customer sync failed:', e.message));
+    .then(() => app.runPortalCustomerSync()).catch(e => console.error('Portal customer sync failed:', e.message))
+    .then(() => app.runProductionStatusSync()).catch(e => console.error('Production status sync failed:', e.message));
   setTimeout(tick, 120000).unref(); setInterval(tick, 10 * 60000).unref();
 }
 

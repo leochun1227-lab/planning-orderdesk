@@ -16,6 +16,7 @@ import { createProductionLineSource, buildProductionLine, loadRollingPlan, STAGE
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits } from '../lib/dealer-customers.mjs';
 import { decideRequestDate } from '../lib/request-decision.mjs';
+import { planLiveProductionStatus, applyLiveProductionStatus, statusSourceProblems } from '../lib/live-production-status.mjs';
 import { buildDealerLogistics } from '../lib/dealer-logistics.mjs';
 import { forecastMultiplier, DISPLAY_MODELS, NOT_ON_YARD, validateStockModelLists } from '../lib/stock-forecast.mjs';
 import { effectiveSimulationCapacity } from '../lib/stock-production-plan.mjs';
@@ -359,6 +360,31 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       return { applied: result.applied.length, chassis: result.applied.map(a => a.chassis), written: true };
     })().finally(() => { customerRun = null; });
     return customerRun;
+  };
+
+  // Regent 生产 (order.productionStatus) from the live sources of the 产线 — SAP goods issue, the AU production location,
+  // Longtree — instead of the workbook value of 4 Nov (lib/live-production-status.mjs). At most every 30 minutes; nothing is
+  // written unless a status changed, and nothing at all while a source has not loaded. PRODUCTION_STATUS_SYNC=false: off.
+  const STATUS_SYNC_MS = 30 * 60000;
+  let statusSyncAt = 0, statusSyncRun = null;
+  app.runProductionStatusSync = ({ force = false } = {}) => {
+    if (env.PRODUCTION_STATUS_SYNC === 'false') return Promise.resolve({ changed: 0, disabled: true });
+    if (!force && Date.now() - statusSyncAt < STATUS_SYNC_MS) return Promise.resolve({ changed: 0, skipped: 'recent' });
+    statusSyncRun ??= (async () => {
+      const { line, sources, state, etag } = await currentLine(false);
+      const blocked = statusSourceProblems(sources.status);
+      if (!state || blocked.length) return { changed: 0, skipped: 'sources', blocked };
+      const now = new Date();
+      const plan = planLiveProductionStatus(state, { rows: line.rows, sap: sources.portal, prod: sources.prod, today: dayInSydney(now) });
+      const result = applyLiveProductionStatus(state, plan, { now: now.toISOString() });
+      statusSyncAt = Date.now();
+      if (result.state === state) return { changed: 0 };
+      await store.writeState(result.state, etag);
+      viewCache.key = ''; lineDates = { at: 0, body: '' };
+      console.log(`Production status sync: ${result.changed} updated, ${result.finished} finished`);
+      return { changed: result.changed, finished: result.finished };
+    })().finally(() => { statusSyncRun = null; });
+    return statusSyncRun;
   };
   app.get('/api/reallocations', async c => {
     try {

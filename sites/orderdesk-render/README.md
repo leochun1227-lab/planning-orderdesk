@@ -132,6 +132,25 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 - **需求交付 / 澳洲下线 / 是否接受**三列紧跟车架号。澳洲下线 = 产线页的预计澳洲完工日期（`GET /api/line-dates`，缓存 5 分钟），晚于需求交付时标红。
 - **接受 / 不接受**（`lib/request-decision.mjs`，`POST /api/request-decision`）：只对已签字、有具体需求交付日期、在产线上且还没在澳洲下线的车显示。接受 = 以后按这个日期排；不接受 = 随意排、优先级降低。**目前只记录**在订单（`order.requestDecision`）和变更日志里，不改任何排产时间。决定是针对当时的需求日期做的：SAP 改了日期，这台车回到待决定。「需求交付待决定」筛选列出全部可决定和已决定的车。
 
+### 排产表：Regent 生产（实时状态）
+
+排产表的「Regent 生产」（`order.productionStatus`）原来是建库时（2026-11-04）从 Planning Schedule Excel 的 Orderlist D 列导入的快照，之后没有更新过。2026-12-03 起由 `lib/live-production-status.mjs` 用产线页已经在读的实时数据维护，规则和 Excel 的公式相同：
+
+| 状态 | 依据 | 来源 |
+|---|---|---|
+| Finished | SAP 出库（PGI / GI）日期 | Planning 电脑推送的 SAP GR/GI |
+| Ready for Dispatch | 澳洲生产库位 `transport` | 澳洲生产系统 API |
+| Production Commenced Regent | 库位 `production`、`qc` | 澳洲生产系统 API |
+| Van Arrived | 库位 `received`、`pre-assembly`、`caravan-store`；或 SAP 已收货（GR）但生产系统还没有库位 | 澳洲生产系统 API / SAP |
+| Van on the sea | 产线把车放在「海运」 | Longtree 飞书、Shipment |
+| Production Commenced Longtree | 产线把车放在「国内生产」 | Longtree 飞书 |
+
+- 优先级：SAP 出库 → 澳洲库位 → 其余（和 Excel 一致）。库位对应表是 Planning 给的（即 Excel 的 Reference 表）。
+- **只有证据才改状态，缺数据不改**：Finished 不会被改回（Excel 里手工维护的 Dispatch Special 名单没有数据源，已有的 Finished 保留）；有库位时状态跟库位走（从 Transport 退回 QC 会变回 Production Commenced Regent）；GR、海运、国内生产只会让状态往前，不会往回，也不会清空。
+- Finished 会让订单变成 `completed`，从「在排」里出去；SAP Commerce 导入不再改已完成的订单；「更改客户名字」页默认不列已完成的订单（勾「包括已完成订单」可见）；转配核对算作已发运。
+- 服务器最多每 30 分钟跑一次（生产环境），四个数据源（SAP、澳洲生产系统、Longtree、Portal 看板）有任何一个没读到就整轮跳过；没有变化不写库。每次改动写一条事件（`sourceKind: production-live`，`migration: true` = 记账，不进「当日变更」和排产表的变化筛选，订单自己的历史里能看到），最近一次在 `meta.productionStatusSync`。`PRODUCTION_STATUS_SYNC=false` 关闭。
+- SRV / SRM 不更新（它们的生产在 Dealer Portal 的 Campervan / Motorhome 排产里）。
+
 ### 滚动排产线
 
 先在「库存调整预测 · 直营 / JV / Independent」点击 **保存库存调整计划**，再点击 **确认调整计划作为排产前提**。确认全部取消、延期和Reallocation动作，复合动作按车架号只计一次总数；**库存订单池暂不生产不纳入确认范围，池内订单仍可被自动排产选中**。保存与确认是两个明确步骤；只保存而未确认时，自动排产按钮不可用，服务端也拒绝生成。
