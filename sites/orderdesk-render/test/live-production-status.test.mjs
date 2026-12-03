@@ -44,7 +44,8 @@ test('a run: only evidence changes a status, and only forwards unless the AU sys
     order('SRC11', ''),                               // locked line → stays blank
     order('SRC12', 'Finished', { status: 'completed' }),
     order('SRC13', 'Van Arrived', { status: 'cancelled' }),
-    order('SRV14', ''), order('SRM15', 'Van Arrived'),
+    order('SRV14', ''), order('SRM15', 'Van Arrived'),    // SRV / SRM: SAP / AU data is not used; SRM15 has a status → kept
+    order('SRV18', ''), order('SRM19', ''), order('SRM20', 'Van Arrived'),   // blank SRV / SRM filled from Longtree only
     order('SRC16', 'Production Commenced Regent'),    // same as live → nothing
     order('SRC17', 'finished'),                       // Finished, however it is written, stays
   );
@@ -53,7 +54,7 @@ test('a run: only evidence changes a status, and only forwards unless the AU sys
     ['SRC12', { giAt: '2026-10-01' }], ['SRC13', { giAt: '2026-10-01' }], ['SRC16', { grAt: '2026-11-01', giAt: '' }], ['SRC17', { grAt: '2026-11-01', giAt: '' }]]);
   const prod = new Map([['SRC2', { location: 'transport' }], ['SRC3', { location: 'qc' }], ['SRC16', { location: 'production' }], ['SRC17', { location: 'qc' }]]);
   const rows = [row('SRC-2', 'transport'), row('SRC-3', 'au'), row('SRC-5', 'au'), row('SRC-6', 'sea'), row('SRC-7', 'sea'), row('SRC-8', 'cn'), row('SRC-9', 'cn'), row('SRC-11', 'locked'),
-    row('SRV-14', 'au'), row('SRC-16', 'au'), { chassis: '', group: 'cn', empty: true }];
+    row('SRV-14', 'au'), row('SRC-16', 'au'), row('SRV-18', 'cn'), row('SRM-19', 'sea'), row('SRM-20', 'cn'), { chassis: '', group: 'cn', empty: true }];
   const plan = planProductionStatus(state, { rows, sap, prod, today });
   assert.deepEqual(plan.map(p => [p.id, p.before, p.after, p.from, p.completes]), [
     ['SRC1', 'Ready for Dispatch', 'Finished', 'sapGi', true],
@@ -62,6 +63,8 @@ test('a run: only evidence changes a status, and only forwards unless the AU sys
     ['SRC5', '', 'Van Arrived', 'sapGr', false],
     ['SRC7', '', 'Van on the sea', 'line', false],
     ['SRC8', '', 'Production Commenced Longtree', 'line', false],
+    ['SRV18', '', 'Production Commenced Longtree', 'line', false],
+    ['SRM19', '', 'Van on the sea', 'line', false],
   ]);
   assert.deepEqual(planProductionStatus(state, { rows: [], sap: new Map(), prod: new Map(), today }), [], 'no source data: nothing changes, nothing is blanked');
   assert.ok(statusRank('Finished') > statusRank('ready for dispatch') && statusRank('') === 0 && statusRank('PO sent to LT') === 0);

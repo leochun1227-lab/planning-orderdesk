@@ -20,7 +20,8 @@
 //   - an AU location sets its status exactly (a van sent back from Transport to QC reads Production Commenced Regent again);
 //   - a goods receipt / 海运 / 国内生产 only moves a status forward, never back, and nothing blanks one.
 // Finished makes the order completed (statusFromProduction), which is what takes it out of 在排.
-// SRV / SRM are not touched: their production is in the Dealer Portal's campervan / motorhome schedules.
+// SRV / SRM (Planning, 2026-12-03): only a blank is filled, and only from Longtree (国内生产 / 海运 on the 产线); every
+// other SRV / SRM status is left as it is.
 import { normalizeChassis, statusFromProduction, dayInSydney } from './order-engine.mjs';
 
 export const LOCATION_STATUS = {
@@ -60,10 +61,12 @@ export function planLiveProductionStatus(state, { rows = [], sap = new Map(), pr
   for (const r of rows) { const id = r && !r.empty ? normalizeChassis(r.chassis) : ''; if (id && !groups.has(id)) groups.set(id, r.group); }
   const out = [];
   for (const [id, order] of Object.entries(state?.orders || {})) {
-    if (!order || order.status !== 'active' || isCamper(id)) continue;
+    if (!order || order.status !== 'active') continue;
     const before = String(order.productionStatus ?? '').trim();
     if (before.toLowerCase() === FINISHED.toLowerCase()) continue;
-    const live = liveProductionStatus({ sap: sap.get(id), au: prod.get(id), group: groups.get(id), today });
+    const camper = isCamper(id);
+    if (camper && before) continue;
+    const live = camper ? liveProductionStatus({ group: groups.get(id) }) : liveProductionStatus({ sap: sap.get(id), au: prod.get(id), group: groups.get(id), today });
     if (!live || live.status === before) continue;
     if (!live.exact && statusRank(live.status) <= statusRank(before)) continue;
     out.push({ id, chassis: order.chassis || id, before, after: live.status, from: live.from, completes: live.status === FINISHED });

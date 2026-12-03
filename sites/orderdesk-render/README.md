@@ -149,7 +149,7 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 - **只有证据才改状态，缺数据不改**：Finished 不会被改回（Excel 里手工维护的 Dispatch Special 名单没有数据源，已有的 Finished 保留）；有库位时状态跟库位走（从 Transport 退回 QC 会变回 Production Commenced Regent）；GR、海运、国内生产只会让状态往前，不会往回，也不会清空。
 - Finished 会让订单变成 `completed`，从「在排」里出去；SAP Commerce 导入不再改已完成的订单；「更改客户名字」页默认不列已完成的订单（勾「包括已完成订单」可见）；转配核对算作已发运。
 - 服务器最多每 30 分钟跑一次（生产环境），四个数据源（SAP、澳洲生产系统、Longtree、Portal 看板）有任何一个没读到就整轮跳过；没有变化不写库。每次改动写一条事件（`sourceKind: production-live`，`migration: true` = 记账，不进「当日变更」和排产表的变化筛选，订单自己的历史里能看到），最近一次在 `meta.productionStatusSync`。`PRODUCTION_STATUS_SYNC=false` 关闭。
-- SRV / SRM 不更新（它们的生产在 Dealer Portal 的 Campervan / Motorhome 排产里）。
+- SRV / SRM：只填空白，而且只用 Longtree（产线上在「国内生产」→ Production Commenced Longtree，「海运」→ Van on the sea）；已有状态的 SRV / SRM 不改，也不用 SAP 和澳洲库位。
 
 ### 滚动排产线
 
