@@ -5,6 +5,7 @@ import { readApiResponse } from '../../lib/api-response.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { exportProductionLine } from './excel-export';
+import { useFitHeight } from './use-fit-height';
 import { AgGridReact } from 'ag-grid-react';
 import { themeQuartz, type ColDef, type ColGroupDef } from 'ag-grid-community';
 import { Button } from '@/components/ui/button';
@@ -28,8 +29,10 @@ type Row = { returnedToPool?: boolean;
   today?: string; signedAt?: string; orderRow: number | null; forecast: string;
   cnEnd: string; cnEndActual: boolean; auEnd: string; auEndActual: boolean; auForecast?: AuForecast; build?: { month: string; seq: number; day: number; perDay: number };
   planStart: string; planEnd: string; expectedEnd: string; delay: number | null; cnMrp: string; auMrp: string; overdue: boolean; locked: boolean; warnings: string[]; live: Live | null;
+  sapOrder?: SapOrder | null; port?: { code: string; zh: string; en: string; eta?: string };
   rollingOrder?: number; rollingKind?: 'customer' | 'stock'; stockRecommendation?: { admitted: boolean; cnStart: string; auEnd: string; arrival: string; reason: string }; dealerSite?: { slug: string; where: 'yard' | 'transit'; via?: 'pgi' | 'transport'; category: 'stock' | 'customer' | 'second'; since: string; days: number | null; arrive?: string; target: number };
 };
+type SapOrder = { type: 'plan' | 'production' | string; typeText: string; number: string; material: string; mrpStart: string; mrpFinish: string; delivery: string; salesOrder: string; status: string };
 type AuForecast = { beforeArrival?: string; kind?: 'towable' | 'srm' | 'srv'; seq?: number; order?: number; perDay?: number; stage?: string; note?: string };
 type AuForecastSummary = { towable: number; srm: number; srv: number; overflow: number; today: { date: string; towable: number; srm: number; srv: number } | null; last: string };
 const KIND_NAME: Record<string, string> = { towable: 'Towable', srm: 'SRM', srv: 'SRV' };
@@ -38,7 +41,7 @@ type SortKey = 'status' | 'date' | 'eta' | 'au';
 /** Same as the server's etaKey: only the Dealer Portal Shipment page ETA; nothing filled in from Longtree or estimates. */
 const etaOf = (r: Row) => r.live?.ship?.eta || '';
 const NO_AU_FINISH = new Set(['transport']);
-const KEY_ORDER: Record<string, string[]> = { transport: ['transportSince', 'cnEnd'], au: ['auEnd', 'cnEnd'], sea: ['eta', 'auEnd', 'cnEnd'], cn: ['cnEnd', 'auEnd'], locked: ['plan', 'cnEnd', 'auEnd'], rolling: ['rollingRef', 'stockAdmission', 'auEnd', 'cnEnd'], customers: ['stockAdmission', 'cnEnd', 'auEnd'], processing: ['cnEnd', 'auEnd'], dealership: [], later: ['cnEnd', 'auEnd'] };
+const KEY_ORDER: Record<string, string[]> = { transport: ['transportSince', 'cnEnd'], au: ['auEnd', 'cnEnd'], sea: ['eta', 'port', 'auEnd', 'cnEnd'], cn: ['cnEnd', 'auEnd'], locked: ['plan', 'cnEnd', 'auEnd'], rolling: ['rollingRef', 'stockAdmission', 'auEnd', 'cnEnd'], customers: ['stockAdmission', 'cnEnd', 'auEnd'], processing: ['cnEnd', 'auEnd'], dealership: [], later: ['cnEnd', 'auEnd'] };
 type HandoverMonth = { month: string; stock: number; customer: number; second: number };
 type DealerSummary = { slug: string; name: string; target: number; yard: { stock: number; customer: number; second: number; total: number }; transit: { stock: number; customer: number; second: number; total: number; transportStock?: number; transportCustomer?: number };
   handover: { months: HandoverMonth[]; thisMonth: HandoverMonth; avgStock: number; avgCustomer: number; avgSecond: number }; months: number; deliveredBy: string; pipeline: Record<string, number>; pipelineStock: number; pipelineCustomer: number;
@@ -122,6 +125,7 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
   const [query, setQuery] = useState(''), [dealer, setDealer] = useState(''), [detail, setDetail] = useState<Row | null>(null);
   const [orderType, setOrderType] = useState<'all' | 'stock' | 'customer'>('all');
   const grid = useRef<AgGridReact<Row>>(null);
+  const fit = useFitHeight<HTMLDivElement>();
   const [shown, setShown] = useState<number | null>(null), [colFilters, setColFilters] = useState(0);
   const syncShown = () => { const api = grid.current?.api; if (!api) return; const n = Object.keys(api.getFilterModel() || {}).length; setColFilters(n); setShown(n ? api.getDisplayedRowCount() : null); };
   const clearColFilters = () => { grid.current?.api.setFilterModel(null); };
@@ -219,15 +223,25 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
         valueGetter: (p: any) => !p.data ? '' : p.data.empty ? (p.data.dealer ? (zh ? '等待车架号' : 'Waiting for chassis') : (zh ? '待分配 Dealer / 车架号' : 'Needs dealer / chassis')) : p.data.group === 'processing' ? (zh ? '未签字' : 'Awaiting signed plans') : group === 'customers' ? (zh ? '待匹配 slot' : 'Needs slot') : group === 'later' ? (p.data.cnPlanStart ? (zh ? '60 天以外' : 'Beyond 60 days') : (zh ? '计划日期待补' : 'Plan date missing')) : p.data.locked ? (zh ? '已确认锁定' : 'Locked') : (zh ? '待确认' : 'To confirm'),
         cellRenderer: (p: any) => p.data && <div className="pl-two"><span className={`pl-tag ${p.data.overdue ? 'overdue' : 'neutral'}`}>{p.value}</span>{p.data.overdue && <small className="pl-delay">{zh ? '已过国内计划上线日' : 'Past CN plan start'}</small>}</div> } as ColDef<Row>] : []),
     ] },
-    { headerName: zh ? '实时 · 四个来源' : 'Live · four sources', children: [
+    { headerName: zh ? 'SAP 订单（MRP）' : 'SAP order (MRP)', children: [
+      { colId: 'sapType', headerName: zh ? 'Plan / Production order' : 'Plan / Production order', width: 150, headerTooltip: zh ? 'SAP 里这台车现在是 Plan order（计划订单）还是 Production order（生产订单）；Planning 电脑从 SAP 推送' : 'Whether SAP holds a planned order or a production order for this van (pushed from the Planning computer)',
+        valueGetter: p => p.data?.sapOrder?.typeText || '',
+        cellRenderer: (p: any) => { if (!p.data || p.data.empty) return null; const o: SapOrder | null | undefined = p.data.sapOrder; if (!o) return <span className="pl-missing">{zh ? 'SAP 无订单' : 'None in SAP'}</span>;
+          return <Two strong top={<span className={`pl-tag ${o.type === 'production' ? 'au' : 'neutral'}`}>{o.typeText}</span>} sub={`${o.number}${o.status ? ` · ${o.status}` : ''}`} />; } },
+      { colId: 'mrp', headerName: zh ? 'MRP 日期' : 'MRP date', width: 130, headerTooltip: zh ? 'SAP MRP 按销售订单的交付日期（Delivery date）倒推出来的订单开始日期；下面一行是交付日期' : 'Order start date that SAP MRP works out backwards from the sales order delivery date; delivery date below',
+        valueGetter: p => p.data?.sapOrder?.mrpStart || '', comparator: (a: string, b: string) => (a || '~').localeCompare(b || '~'),
+        tooltipValueGetter: p => { const o = p.data?.sapOrder; return o ? [`${zh ? '开始' : 'Start'} ${o.mrpStart || '—'}`, `${zh ? '完成' : 'Finish'} ${o.mrpFinish || '—'}`, `${zh ? '交付日期' : 'Delivery'} ${o.delivery || '—'}`, o.salesOrder ? `SO ${o.salesOrder}` : ''].filter(Boolean).join(' · ') : undefined; },
+        cellRenderer: (p: any) => { const o: SapOrder | null | undefined = p.data?.sapOrder; return o ? <Two strong top={o.mrpStart || '—'} sub={o.delivery ? `${zh ? '交付' : 'Delivery'} ${o.delivery}` : ''} /> : null; } },
+      ...(['au', 'rolling'].includes(group) || searching ? [{ colId: 'bom', headerName: zh ? 'BOM 物料号' : 'BOM material', width: 150, headerTooltip: zh ? 'SAP Plan / Production order 上的物料号（BOM 表头物料）' : 'Material of the SAP planned / production order (BOM header)',
+        valueGetter: (p: any) => p.data?.sapOrder?.material || '', cellRenderer: (p: any) => p.data && !p.data.empty ? (p.data.sapOrder?.material || <span className="pl-missing">—</span>) : null } as ColDef<Row>] : []),
+    ] },
+    { headerName: zh ? '实时来源' : 'Live sources', children: [
       { colId: 'longtree', headerName: zh ? '飞书 Longtree' : 'Longtree (Feishu)', width: 176, valueGetter: p => p.data?.v?.ltText || '', tooltipValueGetter: p => p.data?.v?.ltSub || undefined, cellRenderer: (p: any) => p.data?.v && <Two top={p.data.v.ltText} sub={p.data.v.ltSub} /> },
       { colId: 'ship', headerName: zh ? '集装箱 · 船 · ETA' : 'Container · vessel · ETA', width: 250, valueGetter: p => p.data?.live?.ship?.voyage || '',
         tooltipValueGetter: p => { const x = p.data?.live?.ship; return x ? [`${zh ? '集装箱' : 'Container'} ${x.container}`, x.voyage, `${zh ? '船状态' : 'Vessel'}：${x.vesselStatus || '—'}`, `${zh ? '发船' : 'Shipping'}：${x.shippingText || '—'}`, `ETA：${x.etaText || '—'}`, `${x.classification || ''} ${x.confidence || ''}`.trim(), x.containerGr ? `${zh ? '集装箱 GR' : 'Container GR'} ${x.containerGr}` : ''].filter(Boolean).join(' · ') : undefined; },
         cellRenderer: (p: any) => { const x = p.data?.live?.ship; if (!p.data?.live) return null; if (!x) return <span className="pl-missing">{zh ? '船运页没有' : 'Not in shipping'}</span>;
           const eta = x.arrived ? (zh ? '已到港' : 'Arrived') : x.eta ? `ETA ${x.eta}` : (x.etaText || (zh ? 'ETA 待定' : 'ETA TBC'));
           return <Two top={<><b className={x.arrived ? 'pl-ontime' : ''}>{eta}</b>{x.confidence && !x.arrived ? <span className={`pl-conf ${x.confidence.toLowerCase()}`}>{x.confidence}</span> : null}</>} sub={<span className="pl-clip" title={`${x.container} · ${x.voyage}`}>{x.container} · {x.voyage}</span>} />; } },
-      { colId: 'production', headerName: zh ? 'Production API（Rafael）' : 'Production API (Rafael)', width: 262, valueGetter: p => p.data?.v?.prodText || '',
-        cellRenderer: (p: any) => p.data?.v && <div className="pl-two"><span>{p.data.v.prodText}</span><small>{p.data.v.prodSub}{(p.data.live.flags || []).length > 0 && <span className="pl-flags" style={{ marginLeft: 6 }}>{p.data.live.flags.map((f: string, i: number) => <i key={i} style={{ background: FLAG_COLORS[f]?.[0] || '#868e96', color: FLAG_COLORS[f]?.[1] || '#fff' }}>{f}</i>)}</span>}</small></div> },
       { colId: 'gr', headerName: 'GR', width: 190, tooltipValueGetter: p => p.data?.live?.po ? `PO ${p.data.live.po} · ${p.data.live.grDoc}` : undefined, valueGetter: p => p.data?.v?.grSub || p.data?.v?.grText || '', cellRenderer: (p: any) => p.data?.v && <div className="pl-two"><span className={`pl-yes ${p.data.live.grAt ? 'on' : ''}`}>{p.data.v.grText}</span><small>{p.data.v.grSub}</small></div> },
       { colId: 'gi', headerName: 'GI', width: 150, valueGetter: p => p.data?.v?.giSub || p.data?.v?.giText || '', cellRenderer: (p: any) => p.data?.v && <div className="pl-two"><span className={`pl-yes ${p.data.live.giAt ? 'on' : ''}`}>{p.data.v.giText}</span><small>{p.data.v.giSub}</small></div> },
       { colId: 'judge', headerName: zh ? '初步判断' : 'First reading', width: 140, valueGetter: p => p.data?.v?.judge || '',
@@ -258,8 +272,12 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
       for (const g of rest) { const plan = g.children.find((c: any) => c.colId === 'plan'); if (plan) { pool.set('plan', { ...plan, pinned: 'left' }); g.children = g.children.filter((c: any) => c.colId !== 'plan'); } }
       pool.set('eta', { colId: 'eta', headerName: zh ? '到港 ETA' : 'Port ETA', pinned: 'left', width: 140, valueGetter: (p: any) => p.data ? etaOf(p.data) : '',
         cellRenderer: (p: any) => { if (!p.data) return null; const v = etaOf(p.data), ship = p.data.live?.ship, arrived = Boolean(ship?.arrived);
-          return v ? <div className="pl-two" title={zh ? '取自 Dealer Portal 船运页（Shipment）' : 'From the Dealer Portal Shipment page'}><strong>{v}</strong><small><span className={`pl-kind ${arrived ? 'actual' : ''}`}>{arrived ? (zh ? '已到港' : 'Arrived') : (zh ? '船期 ETA' : 'Vessel ETA')}</span>{!arrived && ship?.confidence ? ` ${ship.confidence}` : ''}</small></div>
+          return v ? <div className="pl-two" title={zh ? '取自 Dealer Portal 船运页（Shipment）' : 'From the Dealer Portal Shipment page'}><strong>{v}</strong><small><span className={`pl-kind ${arrived ? 'actual' : ''}`}>{arrived ? (zh ? '已到墨尔本港' : 'At Melbourne') : (zh ? '船期 ETA' : 'Vessel ETA')}</span>{!arrived && ship?.confidence ? ` ${ship.confidence}` : ''}</small></div>
             : <span className="pl-missing" title={zh ? 'Dealer Portal 船运页（Shipment）里还没有这台车的 ETA；不用飞书或估算补' : 'Not on the Dealer Portal Shipment page yet; not filled in'}>{ship ? (zh ? 'Shipment 没有 ETA' : 'No Shipment ETA') : (zh ? 'Shipment 没有这台车' : 'Not on Shipment')}</span>; } });
+      pool.set('port', { colId: 'port', headerName: zh ? '墨尔本港' : 'Melbourne port', pinned: 'left', width: 170, headerTooltip: zh ? '是不是已经到了墨尔本港：只看 Dealer Portal 船运页（Shipment）的船状态和集装箱收货；飞书的到港日期不说是哪个港，不用' : 'Arrived in Melbourne? Only from the Dealer Portal Shipment page (vessel status, container GR); Longtree arrival is not used',
+        valueGetter: (p: any) => p.data?.port ? (zh ? p.data.port.zh : p.data.port.en) : '',
+        cellRenderer: (p: any) => { const x = p.data?.port; if (!x) return null; const tone = x.code === 'melbourne' || x.code === 'received' ? 'au' : x.code === 'overdue' ? 'overdue' : x.code === 'onWater' ? 'sea' : 'neutral';
+          return <span className={`pl-tag ${tone} pl-clip`} style={{ maxWidth: '100%' }} title={zh ? x.zh : x.en}>{zh ? x.zh : x.en}</span>; } });
       pool.set('transportSince', { colId: 'transportSince', headerName: zh ? '进入 Transport' : 'At Transport since', pinned: 'left', width: 140, valueGetter: (p: any) => String(p.data?.live?.stationSince || p.data?.live?.enteredAt || '').slice(0, 10),
         cellRenderer: (p: any) => { const d = String(p.data?.live?.stationSince || p.data?.live?.enteredAt || '').slice(0, 10); return p.data && (d ? <div className="pl-two"><strong>{d}</strong><small>{p.data.live.daysAtStation != null ? (zh ? `已 ${p.data.live.daysAtStation} 天` : `${p.data.live.daysAtStation} days`) : ''}</small></div> : <span className="pl-missing">—</span>); } });
       pool.set('rollingRef', { colId: 'rollingRef', headerName: zh ? '滚动排产' : 'Rolling line', pinned: 'left', width: 150, valueGetter: (p: any) => p.data?.rollingOrder ?? null,
@@ -323,7 +341,7 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
     </div>
     {error && <div className="message error compact-msg"><AlertTriangle size={16} />{error}</div>}
     {!data && !error && <div className="pl-loading">{zh ? '正在读取 Dealer Portal、Longtree 和澳洲生产系统…第一次大约需要 30–40 秒' : 'Loading Dealer Portal, Longtree and AU production… the first load takes ~30–40 s'}</div>}
-    <div className="schedule-grid">
+    <div className="schedule-grid" ref={fit.ref} style={fit.style}>
       <AgGridReact<Row> ref={grid} theme={gridTheme} rowData={visible} columnDefs={columns} getRowId={p => p.data.id}
         defaultColDef={defaultColDef} onFilterChanged={syncShown} onModelUpdated={syncShown}
         rowHeight={42} headerHeight={34} groupHeaderHeight={24} tooltipShowDelay={250} enableCellTextSelection

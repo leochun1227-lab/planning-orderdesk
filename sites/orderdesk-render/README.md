@@ -132,6 +132,13 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 - **需求交付 / 澳洲下线 / 是否接受**三列紧跟车架号。澳洲下线 = 产线页的预计澳洲完工日期（`GET /api/line-dates`，缓存 5 分钟），晚于需求交付时标红。
 - **接受 / 不接受**（`lib/request-decision.mjs`，`POST /api/request-decision`）：只对已签字、有具体需求交付日期、在产线上且还没在澳洲下线的车显示。接受 = 以后按这个日期排；不接受 = 随意排、优先级降低。**目前只记录**在订单（`order.requestDecision`）和变更日志里，不改任何排产时间。决定是针对当时的需求日期做的：SAP 改了日期，这台车回到待决定。「需求交付待决定」筛选列出全部可决定和已决定的车。
 
+### 产线页：SAP Plan / Production order、MRP 日期、BOM 物料号、墨尔本港（2026-12-08）
+
+- **Plan / Production order**、**MRP 日期**（所有页签）、**BOM 物料号**（澳洲生产、滚动排产线）：来自 SAP（`lib/sap-orders.mjs`），由 Planning 电脑的 `planning-pc/Sync-SapGrGi.ps1` 在推送 GR / GI 之后另外推送到 `POST /api/sap-orders`（同一个 token），存在 `orderdesk/sap-orders`。SQL：3111 工厂的计划订单 PLAF、生产订单 AFPO + AFKO + AUFK（删除标记的不要），通过销售订单行 10 的序列号（SER02 + OBJK，和 PGI 一样）或生产订单自己的序列号（SER05）对到车架号；同一台车有生产订单就显示生产订单。MRP 日期 = 订单开始日期（PSTTR / GSTRP，SAP MRP 按销售订单交付日期 VBAK.VDATU 倒推），交付日期显示在下一行。BOM 物料号 = 订单的物料号（MATNR）。这一步失败不影响 GR / GI。在 Planning 电脑上先跑 `Sync-SapGrGi.ps1 -VerifyOnly` 看 `plannedRows` / `productionRows` 和样例。
+- **墨尔本港**（海运页签）：只看 Dealer Portal 船运页（tmssystem）——船状态 Arrived = 已到墨尔本港、等收货；集装箱有 3111 GR = 已收货；ETA 已过但船还没显示到港 = 未确认；其余 = 海上。飞书 Longtree 的到港日期不说是哪个港，不用（`lib/port-status.mjs`）。
+- 去掉了「Production API（Rafael）」列。
+- 表格高度跟着窗口：表格底部（含横向滚动条）一直在屏幕里，行在表格里面滚动（`src/components/use-fit-height.ts`，产线页和排产表）。
+
 ### 排产表按产线顺序自动覆盖（2026-12-03）
 
 排产表（Orderlist）自动跟着产线排序：生产环境每天覆盖两次：悉尼时间（澳洲东部时间，含夏令时）早上 07:00、晚上 22:00（`ORDERLIST_AUTO_HOURS="7,22"` 可改），每个时间点之后第一次成功读到全部产线数据时，产线顺序和 Orderlist 不一致就按「产线顺序 → 排产表」同样的规则覆盖（只动在排的 Towable 订单；SRV / SRM 不进 Orderlist；订单池、处理中、后续排产保持原行）。任何一个产线数据源没读到就不覆盖。自动覆盖的变更记在每台车自己的历史里（`migration: true`），不进「当日变更」。排产表上的「覆盖 Orderlist」按钮和「撤回上次覆盖」照常可用；撤回后，这个时间段不会再自动覆盖，到下一个时间点再按产线覆盖。`ORDERLIST_AUTO_SYNC=false` 关闭。

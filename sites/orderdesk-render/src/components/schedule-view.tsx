@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { exportGrid } from './excel-export';
+import { useFitHeight } from './use-fit-height';
 import { AgGridReact } from 'ag-grid-react';
 import { themeQuartz, type ColDef, type CellStyle } from 'ag-grid-community';
 import { ArrowDownToLine, Search, X, ListFilter, CalendarRange, Clock3, RefreshCw, Check, Undo2 } from 'lucide-react';
@@ -55,6 +56,7 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
   campervanSource?: string | null; onDecide: (order: Order, decision: Decision) => Promise<void>; exportSlot?: HTMLElement | null;
 }) {
   const grid = useRef<AgGridReact<ScheduleRow>>(null);
+  const fit = useFitHeight<HTMLDivElement>();
   const [exporting, setExporting] = useState(false), [error, setError] = useState(''), [exportingAll, setExportingAll] = useState(false);
   async function exportAll() {
     setExportingAll(true); setError('');
@@ -250,7 +252,7 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
         : (zh ? '经销商没有空位、或不在排产表里的在排订单。' : 'Active orders without a dealer slot / not in the schedule.')}
       <button onClick={() => set({ day: null, alert: null, scope: 'open', query: '' })}>{zh ? '回到在排' : 'Back to open'}</button></div>}
     {error && <div className="message error compact-msg">{error}</div>}
-    <div className="schedule-grid">
+    <div className="schedule-grid" ref={fit.ref} style={fit.style}>
       <AgGridReact<ScheduleRow> ref={grid} theme={gridTheme} rowData={visible} columnDefs={columns} getRowId={p => p.data.id}
         defaultColDef={defaultColDef} onFilterChanged={syncShown} onModelUpdated={syncShown}
         rowHeight={26} headerHeight={34} tooltipShowDelay={250}

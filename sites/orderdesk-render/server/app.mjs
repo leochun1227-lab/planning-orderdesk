@@ -33,6 +33,8 @@ import { createCommerceImportSource, commerceRecords, runDay, REQUIRED_FIELDS } 
 import { COMMERCE_DATABASE_URL } from '../lib/reallocation.mjs';
 import { createReallocationSource, collectRequests, collectDeleted, collectCustomerEdits, buildReallocations, portalScheduleIndex, commerceIndex, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation } from '../lib/reallocation.mjs';
 import { createSapSource, SAP_MAX_BYTES } from '../lib/sap-grgi.mjs';
+import { createSapOrdersSource, sapOrderView, SAP_ORDERS_MAX_BYTES } from '../lib/sap-orders.mjs';
+import { portStatus } from '../lib/port-status.mjs';
 import { agentAuthorized } from '../lib/planning-agent.mjs';
 import { handlePlanningAgent, planningAgentStatus } from '../lib/planning-agent.mjs';
 import { syncMail, mailConfig, mailStatus } from '../lib/mail-sync.mjs';
@@ -87,6 +89,18 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       if (text.length > SAP_MAX_BYTES) return json({ error: 'Upload too large' }, 413);
       return json({ ok: true, ...(await sap.save(JSON.parse(text))) });
     } catch (e) { return json({ error: message(e, 'SAP 数据保存失败') }, 400); }
+  });
+  // SAP planned / production orders (Plan order or Production order, MRP dates, BOM material), same computer and token.
+  const sapOrders = createSapOrdersSource(firebase);
+  app.post('/api/sap-orders', async c => {
+    if (!await agentAuthorized(c.req.raw, env.PLANNING_AGENT_TOKEN)) return json({ error: 'Agent authorization required' }, 401);
+    if (env.PLANNING_AGENT_ENABLED !== 'true') return json({ error: 'Planning computer import is not enabled' }, 409);
+    if (Number(c.req.header('content-length')) > SAP_ORDERS_MAX_BYTES) return json({ error: 'Upload too large' }, 413);
+    try {
+      const text = await c.req.text();
+      if (text.length > SAP_ORDERS_MAX_BYTES) return json({ error: 'Upload too large' }, 413);
+      return json({ ok: true, ...(await sapOrders.save(JSON.parse(text))) });
+    } catch (e) { return json({ error: message(e, 'SAP 订单数据保存失败') }, 400); }
   });
 
 
@@ -182,7 +196,10 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   app.get('/api/production-line', async c => {
     try {
       const { sources, line, rolling, balanced, stockAdjustments } = await currentLine(c.req.query('refresh') === '1');
-      return json({ ...productionLineDisplay(line), balanced, stockAdjustments, stockRolling: { ...rolling, items: undefined, monthly: undefined }, groups: BOARD_GROUPS, stages: STAGES, sources: sources.status, refreshing: sources.refreshing });
+      // Display-only additions (after every plan fingerprint is taken): SAP Plan / Production order and the Melbourne-port reading.
+      const display = productionLineDisplay(line), orders = await sapOrders.current(), today = dayInSydney(new Date());
+      display.rows = display.rows.map(r => r.empty || !r.chassis ? r : { ...r, sapOrder: sapOrderView(orders.rows.get(normalizeChassis(r.chassis))), port: r.group === 'sea' ? portStatus(r.live?.ship, today) : undefined });
+      return json({ ...display, sapOrders: { at: orders.at, count: orders.count, error: orders.error }, balanced, stockAdjustments, stockRolling: { ...rolling, items: undefined, monthly: undefined }, groups: BOARD_GROUPS, stages: STAGES, sources: sources.status, refreshing: sources.refreshing });
     } catch (e) { return json({ error: message(e, '产线数据暂时读取不到') }, 502); }
   });
   // ---- 产线顺序 → 排产表 · Orderlist: preview (difference analysis), Excel, overwrite, undo the last overwrite ----

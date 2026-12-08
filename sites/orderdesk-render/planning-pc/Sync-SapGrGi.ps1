@@ -4,6 +4,7 @@ param([switch]$VerifyOnly)
 #   GR : goods receipt 101 at plant 3111 by the chassis serial number (SER03/OBJK), with a PO
 #   FG : the same without a PO = AU production finished
 #   PGI: NSDM_V_MSEG plant 3111, movement 601, sales order item 10, not reversed -> posting date + document
+#   Plan / Production order (PLAF / AFPO+AFKO+AUFK at plant 3111): order number, BOM material, MRP start / finish, delivery date
 # Read-only in SAP. -VerifyOnly runs the queries and shows counts without sending anything.
 $ErrorActionPreference='Stop'
 $mutex=New-Object Threading.Mutex($false,'Local\OrderDeskSapGrGi')
@@ -65,7 +66,38 @@ INNER JOIN (
   WHERE SER02.POSNR = 10
 ) AS obj ON mseg.KDAUF = obj.VBELN
 '@
-$result=[ordered]@{ok=$false;at=(Get-Date).ToString('o');verifyOnly=[bool]$VerifyOnly;grRows=0;fgRows=0;giRows=0;uploaded=$false;message=''}
+# Planning, 2026-12-08: Plan order or Production order per chassis, its MRP dates (SAP MRP plans them backwards from the
+# sales order delivery date) and its BOM material. Plant 3111; linked to the chassis through the sales order serial number
+# (SER02 item 10 + OBJK, as the PGI query) and, for production orders, also the order's own serial numbers (SER05).
+# Sent to /api/sap-orders after GR / GI; a failure here never stops the GR / GI upload.
+$plannedSql=@'
+SELECT DISTINCT o.SERNR AS CHASSIS, p.PLNUM AS ORDER_NO, p.MATNR AS MATERIAL, p.PSTTR AS START_DATE, p.PEDTR AS FINISH_DATE, v.VDATU AS DELIVERY_DATE, p.KDAUF AS SALES_ORDER
+FROM "SAPHANADB"."PLAF" AS p
+JOIN "SAPHANADB"."SER02" AS s ON s.SDAUFNR = p.KDAUF AND s.POSNR = 10
+JOIN "SAPHANADB"."OBJK" AS o ON o.OBKNR = s.OBKNR
+LEFT JOIN "SAPHANADB"."VBAK" AS v ON v.VBELN = p.KDAUF
+WHERE p.PLWRK = '3111' AND o.SERNR IS NOT NULL AND p.KDAUF <> ''
+'@
+$productionSql=@'
+SELECT DISTINCT o.SERNR AS CHASSIS, a.AUFNR AS ORDER_NO, a.MATNR AS MATERIAL, k.GSTRP AS START_DATE, k.GLTRP AS FINISH_DATE, v.VDATU AS DELIVERY_DATE, a.KDAUF AS SALES_ORDER, u.AUART AS ORDER_TYPE
+FROM "SAPHANADB"."AFPO" AS a
+JOIN "SAPHANADB"."AFKO" AS k ON k.AUFNR = a.AUFNR
+JOIN "SAPHANADB"."AUFK" AS u ON u.AUFNR = a.AUFNR
+JOIN "SAPHANADB"."SER02" AS s ON s.SDAUFNR = a.KDAUF AND s.POSNR = 10
+JOIN "SAPHANADB"."OBJK" AS o ON o.OBKNR = s.OBKNR
+LEFT JOIN "SAPHANADB"."VBAK" AS v ON v.VBELN = a.KDAUF
+WHERE a.PWERK = '3111' AND o.SERNR IS NOT NULL AND a.KDAUF <> '' AND COALESCE(u.LOEKZ, '') <> 'X'
+UNION
+SELECT DISTINCT o.SERNR AS CHASSIS, a.AUFNR AS ORDER_NO, a.MATNR AS MATERIAL, k.GSTRP AS START_DATE, k.GLTRP AS FINISH_DATE, v.VDATU AS DELIVERY_DATE, a.KDAUF AS SALES_ORDER, u.AUART AS ORDER_TYPE
+FROM "SAPHANADB"."AFPO" AS a
+JOIN "SAPHANADB"."AFKO" AS k ON k.AUFNR = a.AUFNR
+JOIN "SAPHANADB"."AUFK" AS u ON u.AUFNR = a.AUFNR
+JOIN "SAPHANADB"."SER05" AS s5 ON s5.PPAUFNR = a.AUFNR
+JOIN "SAPHANADB"."OBJK" AS o ON o.OBKNR = s5.OBKNR
+LEFT JOIN "SAPHANADB"."VBAK" AS v ON v.VBELN = a.KDAUF
+WHERE a.PWERK = '3111' AND o.SERNR IS NOT NULL AND COALESCE(u.LOEKZ, '') <> 'X'
+'@
+$result=[ordered]@{ok=$false;at=(Get-Date).ToString('o');verifyOnly=[bool]$VerifyOnly;grRows=0;fgRows=0;giRows=0;uploaded=$false;message='';plannedRows=0;productionRows=0;ordersUploaded=$false;ordersMessage=''}
 $connection=$null
 try{
   $sap=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'sap-settings.json') -Raw|ConvertFrom-Json
@@ -89,6 +121,25 @@ try{
     $response=Invoke-RestMethod -Method Post -Uri $uri -Headers @{Authorization='Bearer '+$token} -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 180
     $token=$null
     $result.ok=$true;$result.uploaded=$true;$result.message="Website saved $($response.chassis) chassis (GR $($response.gr), production finished $($response.fg), PGI $($response.gi))."
+  }
+  # Plan / Production orders: separate step, its own message; GR / GI above are already saved.
+  try{
+    $planned=Read-Rows $connection $plannedSql @(3,4,5)
+    $production=Read-Rows $connection $productionSql @(3,4,5)
+    $result.plannedRows=$planned.Count; $result.productionRows=$production.Count
+    $result.samplePlanned=@($planned|Select-Object -First 3); $result.sampleProduction=@($production|Select-Object -First 3)
+    if($planned.Count -lt 1 -and $production.Count -lt 1){throw 'SAP returned no planned or production orders for plant 3111 linked to a chassis; nothing was sent.'}
+    if($VerifyOnly){$result.ordersMessage='Read-only check finished; nothing was sent.'}
+    else{
+      $body='{"source":"SAP HANA '+$sap.server+'","planned":['+($planned -join ',')+'],"production":['+($production -join ',')+']}'
+      $token=Unprotect-Value $agent.agentTokenProtected
+      $uri=([Uri]$agent.siteUrl).GetLeftPart([UriPartial]::Authority)+'/api/sap-orders'
+      $response=Invoke-RestMethod -Method Post -Uri $uri -Headers @{Authorization='Bearer '+$token} -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 180
+      $token=$null
+      $result.ordersUploaded=$true;$result.ordersMessage="Website saved $($response.chassis) chassis (plan orders $($response.planned), production orders $($response.production))."
+    }
+  }catch{
+    $result.ordersMessage='Plan / Production orders: '+$_.Exception.Message
   }
 }catch{
   $result.message=$_.Exception.Message
