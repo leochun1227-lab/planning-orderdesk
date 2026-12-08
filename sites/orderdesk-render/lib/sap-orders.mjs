@@ -11,7 +11,8 @@ import { normalizeChassis } from './order-engine.mjs';
 
 export const SAP_ORDERS_PATH = 'orderdesk/sap-orders';
 export const SAP_ORDERS_MAX_BYTES = 20 * 1024 * 1024;
-const day = v => { const s = String(v ?? '').trim(); const m = s.match(/^(\d{4})-?(\d{2})-?(\d{2})/); return m && m[1] > '1971' ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
+// SAP keeps 2050-12-31 (and similar far-future dates) as "no date yet" on planned orders and sales orders: shown as 未定.
+const day = v => { const s = String(v ?? '').trim(); const m = s.match(/^(\d{4})-?(\d{2})-?(\d{2})/); return m && m[1] > '1971' && m[1] < '2049' ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
 const clean = (v, n = 40) => String(v ?? '').replace(/[|\s]+/g, ' ').trim().replace(/^0+(?=\d)/, '').slice(0, n);
 export const ORDER_TYPES = { plan: 'Plan order', production: 'Production order' };
 const FIELDS = ['type', 'number', 'material', 'start', 'finish', 'delivery', 'salesOrder', 'status'];

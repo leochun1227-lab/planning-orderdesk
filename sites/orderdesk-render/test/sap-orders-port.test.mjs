@@ -15,6 +15,8 @@ test('SAP orders: one per chassis, a production order wins over a plan order, nu
   assert.deepEqual(decodeSapOrders(encodeSapOrders(rows)), rows);
   assert.deepEqual(sapOrderView(rows.get('SRC264002')), { type: 'plan', typeText: 'Plan order', number: '123458', material: 'SRC19', mrpStart: '2026-12-05', mrpFinish: '2027-01-15', delivery: '', salesOrder: '', status: '' });
   assert.equal(sapOrderView(undefined), null);
+  const placeholder = foldSapOrders({ planned: [['SRC265194', '0001207180', 'Z12112401', '2050-12-22', '2050-12-31', '2050-12-31', '0010060436']], production: [] }).rows.get('SRC265194');
+  assert.deepEqual([placeholder.number, placeholder.material, placeholder.start, placeholder.finish, placeholder.delivery], ['1207180', 'Z12112401', '', '', ''], 'SAP 2050 placeholder dates = no date yet');
   assert.throws(() => foldSapOrders({ planned: [] }), /required/);
 });
 
