@@ -22,7 +22,7 @@ import { forecastMultiplier, DISPLAY_MODELS, NOT_ON_YARD, validateStockModelList
 import { effectiveSimulationCapacity } from '../lib/stock-production-plan.mjs';
 import { buildStockSimulation, normalizeSimulationAssumptions } from '../lib/stock-simulator.mjs';
 import { stockInputFingerprint, forecastPreviewToken, sourceBlockers, saveStockOpinion, recommendPoolStock, productionLineDisplay, dealerSettingsToken } from '../lib/stock-rolling.mjs';
-import { configureDealers, validateDealerSettings } from '../lib/dealership.mjs';
+import { configureDealers, isStockCustomer, validateDealerSettings } from '../lib/dealership.mjs';
 import { stockPlanConfirmation, confirmStockAdjustments } from '../lib/stock-plan-confirmation.mjs';
 import { replayInventoryBasis } from '../lib/inventory-basis-replay.mjs';
 import { runBalancedRolling } from './balanced-runner.mjs';
@@ -193,6 +193,31 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     for (const row of line.rows) { const a = recommendations.get(String(row.chassis).replace(/[-\s]/g, '').toUpperCase()); if (a) row.stockRecommendation = a; }
     return { sources, sourceCapacity, line, baseLine, state, etag, fingerprint, rolling, balanced, stockAdjustments };
   }
+  app.get('/api/production-line/longtree-counts', async c => {
+    const headers = { ...noStore, Vary: 'Origin' };
+    const origin = c.req.header('origin');
+    if (['https://dealerportal.onrender.com', 'https://dealertest2.onrender.com'].includes(origin)) {
+      headers['Access-Control-Allow-Origin'] = origin;
+    }
+    try {
+      const { line } = await currentLine();
+      const counts = {
+        all: { sea: 0, transport: 0, au: 0 },
+        customer: { sea: 0, transport: 0, au: 0 },
+        stock: { sea: 0, transport: 0, au: 0 },
+      };
+      for (const row of productionLineDisplay(line).rows) {
+        const group = row.group;
+        if (!Object.hasOwn(counts.all, group) || row.planningRequest) continue;
+        counts.all[group]++;
+        // The Orderdesk order-type filter excludes empty slots and build rows.
+        if (!row.empty && !row.build) counts[isStockCustomer(row.customer) ? 'stock' : 'customer'][group]++;
+      }
+      return json(counts, 200, headers);
+    } catch {
+      return json({ error: 'Orderdesk production line unavailable' }, 503, headers);
+    }
+  });
   app.get('/api/production-line', async c => {
     try {
       const { sources, line, rolling, balanced, stockAdjustments } = await currentLine(c.req.query('refresh') === '1');
