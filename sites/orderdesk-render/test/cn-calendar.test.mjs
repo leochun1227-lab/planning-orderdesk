@@ -80,9 +80,35 @@ test('产线 row: the worked-out day is extra (cnPlanCalc); the sheet values, th
   assert.deepEqual(sortLineRows(after.rows).map(r => r.chassis), sortLineRows(before.rows).map(r => r.chassis));
 });
 
+test('hand corrections: a day under off is not worked, a day under on is; only real changes inside the calendar count', () => {
+  const doc = { from: cal.from, to: cal.to, workdays: cal.workdays };
+  const c = indexCnCalendar(doc, {
+    off: { '2027-01-28': '先不排', '2027-01-29': '先不排', '2027-02-10': 'already a day off: no change', '2027-03-20': 'outside the calendar', 'soon': 'not a day' },
+    on: { '2027-02-06': '补班', '2027-02-27': 'already worked: no change', '2027-01-28': 'also under off: off wins' } });
+  assert.deepEqual(c.adjusted, { off: { '2027-01-28': '先不排', '2027-01-29': '先不排' }, on: { '2027-02-06': '补班' } });
+  assert.ok(!c.days.has('2027-01-28') && !c.days.has('2027-01-29') && c.days.has('2027-02-06'));
+  assert.equal(c.list.length, cal.list.length - 2 + 1); assert.deepEqual(c.list, [...c.list].sort(), 'still sorted');
+  assert.deepEqual(c.workdays, cal.workdays, 'the workbook days are kept as they were');
+  assert.equal(addWorkdays(c, '2027-01-27', 1), '2027-02-01', 'counting jumps the days taken off');
+  assert.equal(addWorkdays(c, '2027-01-28', 1), '2027-02-01', 'a start on a day taken off counts from the next working day');
+  assert.equal(addWorkdays(c, '2027-02-04', 1), '2027-02-06', 'and stops on a day put on');
+  for (const none of [null, undefined, {}, { off: null, on: 'x' }, { off: [] }]) {
+    const same = indexCnCalendar(doc, none);
+    assert.deepEqual(same.list, cal.list); assert.deepEqual(same.adjusted, { off: {}, on: {} });
+  }
+  assert.deepEqual(cal.adjusted, { off: {}, on: {} });
+  // the worked-out day names the corrected days it passed, so the page can say why it moved
+  const rows = [p({ chassis: 'A', weldPlan: '2027-01-26', assemblyEndMonth: '2027-02' }), p({ chassis: 'B', assemblyPlan: '2027-02-18' }), p({ chassis: 'C', assemblyPlan: '2027-02-01' })];
+  const out = Object.fromEntries(deriveCnFinish(rows, c).map(r => [r.chassis, r.finishCalc]));
+  assert.deepEqual(out.A, { date: '2027-02-27', from: 'weld', start: '2027-01-26', days: 14, adjusted: { off: ['2027-01-28', '2027-01-29'], on: ['2027-02-06'] } });
+  assert.deepEqual(out.B, { date: '2027-03-03', from: 'assembly', start: '2027-02-18', days: 10 }, 'no corrected day on the way: nothing added');
+  assert.deepEqual(out.C, { date: '2027-02-25', from: 'assembly', start: '2027-02-01', days: 10, adjusted: { off: [], on: ['2027-02-06'] } });
+  assert.equal(deriveCnFinish(rows, cal).find(r => r.chassis === 'A').finishCalc.date, '2027-02-26', 'one working day earlier on the workbook alone');
+});
+
 // ---- the real files ---------------------------------------------------------------------------------------------------
 test('国内工厂 calendar file: consistent, and the months add up to the 目标工作日 it was built for', () => {
-  const c = loadCnCalendar();
+  const c = loadCnCalendar(undefined, null); // the workbook alone, without the hand corrections
   assert.ok(c, 'data/cn-work-calendar.json loads');
   assert.deepEqual(c.list, c.workdays, 'working days are sorted and unique');
   assert.ok(c.list[0] >= c.from && c.list.at(-1) <= c.to);
@@ -96,10 +122,30 @@ test('国内工厂 calendar file: consistent, and the months add up to the 目�
   for (const [month, target] of Object.entries(c.targets)) assert.equal(c.list.filter(d => d.startsWith(month)).length, target, `${month} working days`);
   for (const holiday of ['2027-01-01', '2027-02-06', '2027-10-01']) assert.ok(!c.days.has(holiday));
 });
+test('国内工厂 calendar hand corrections file: well-formed, and the calendar the site works on honours every entry', () => {
+  const file = JSON.parse(readFileSync(new URL('../data/cn-work-calendar-adjust.json', import.meta.url), 'utf8'));
+  const base = loadCnCalendar(undefined, null), c = loadCnCalendar();
+  assert.deepEqual(Object.keys(file).sort(), ['note', 'off', 'on']);
+  for (const list of [file.off, file.on]) {
+    assert.ok(list && typeof list === 'object' && !Array.isArray(list));
+    for (const [day, reason] of Object.entries(list)) {
+      assert.match(day, /^\d{4}-\d{2}-\d{2}$/); assert.equal(new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10), day, `${day} is a real day`);
+      assert.ok(day >= base.from && day <= base.to, `${day} is inside the calendar`);
+      assert.ok(typeof reason === 'string' && reason.trim(), `${day} says why`);
+    }
+  }
+  assert.deepEqual(Object.keys(file.off).filter(d => d in file.on), [], 'no day is both off and on');
+  for (const day of Object.keys(file.off)) assert.ok(!c.days.has(day), `${day} is not worked`);
+  for (const day of Object.keys(file.on)) assert.ok(c.days.has(day), `${day} is worked`);
+  const changed = new Set([...Object.keys(c.adjusted.off), ...Object.keys(c.adjusted.on)]);
+  for (const day of new Set([...base.list, ...c.list])) assert.equal(c.days.has(day) !== base.days.has(day), changed.has(day), `${day}: differs from the workbook only where corrected`);
+  // (Nothing here names particular days: the file is edited by hand whenever the calendar changes.)
+});
 test('the Longtree plan sheets follow weld +4 → assembly +6 → assembly end +4 → delivery on this calendar', () => {
   // The worked-out days rest on this. If it fails after a new month is added, Longtree has changed its rhythm (or the
   // calendar is not the one it works to): look at CN_FINISH_AFTER in lib/cn-calendar.mjs again.
-  const c = loadCnCalendar(), { rows } = JSON.parse(readFileSync(new URL('../data/longtree-plan-2026-11-12.json', import.meta.url), 'utf8'));
+  // On the workbook alone: the plan sheets were drawn up on that calendar (their January still plans cars on 01-28).
+  const c = loadCnCalendar(undefined, null), { rows } = JSON.parse(readFileSync(new URL('../data/longtree-plan-2026-11-12.json', import.meta.url), 'utf8'));
   const at = new Map(c.list.map((d, i) => [d, i]));
   for (const [a, z, days] of [['weldPlan', 'assemblyPlan', 4], ['assemblyPlan', 'assemblyEndPlan', 6], ['assemblyEndPlan', 'finishPlan', 4]]) {
     const pairs = rows.filter(r => r[a] >= c.from && r[z] && r[z] <= c.to);

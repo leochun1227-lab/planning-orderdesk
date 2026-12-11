@@ -111,6 +111,7 @@ test('an explicit pool finish override gates eligibility; zero monthly capacity 
 test('API preview, save and production-line apply retain the reviewed pool/locked swaps and monthly capacity; disabling restores sources', async () => {
   const lockedId = loadRollingPlan().rows.find(r => !isCancellationProtected(r.chassis)).chassis;
   const f = apiSources({ customerCount: 0, stockCount: 0, extraRows: [apiRow(lockedId, { group: 'locked' }), apiRow('SRC000002', { dealer: 'Geelong' })] });
+  f.sources.longtree.set(lockedId, { chassis: lockedId, notes: {}, weldPlan: '2027-01-11' }); // on the locked line: Longtree (Feishu) has a 钣焊计划上线 date
   const a = f.dealers.find(d => d.slug === 'frankston'); a.yard.stock = 1;
   a.vehicles = [{ chassis: 'YARD', category: 'stock', where: 'yard', model: 'SRC21', modelYear: '2027' }];
   const store = createStore(createMemoryFirebase()); await store.writeState({ orders: {}, events: {}, imports: {}, meta: {}, refs: {} }, '0');

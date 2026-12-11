@@ -329,6 +329,7 @@ test('previous non-contiguous scheduling versions are held until regenerated usi
 test('checkbox applies all changes before generation, rebuilds the cancelled pool, and restores the source when unticked', async () => {
   const ids = loadRollingPlan().rows.filter(r => !isCancellationProtected(r.chassis)).slice(0,7).map(r => r.chassis);
   const f = await apiFixture({ customerCount: 30, stockCount: 0, extraRows: ids.map((chassis,i) => row(chassis, { group: 'locked', signedAt: i === 6 ? '' : today })) });
+  ids.forEach((chassis, i) => f.sources.longtree.set(chassis, { chassis, notes: {}, weldPlan: `2027-01-${11 + i}` })); // locked line = a 钣焊计划上线 date in Longtree (Feishu), in that order
   const own = f.dealers.find(d => d.slug === 'frankston');
   own.vehicles.push({ chassis: 'SRCYARD', model: 'SRC21', category: 'stock', where: 'yard', since: today }); own.yard.stock++;
   const sourceRows = structuredClone(f.sources.board.rows);

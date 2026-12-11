@@ -12,7 +12,8 @@ import { applyReport, dayInSydney, reportFingerprint, importProductionSources, n
 import { buildOrderlist } from '../lib/orderlist-export.mjs';
 import { forecastResolver } from '../lib/schedule.mjs';
 import { createCampervanPlanSource } from '../lib/campervan-plan.mjs';
-import { createProductionLineSource, buildProductionLine, loadRollingPlan, STAGES, BOARD_GROUPS, sortLineRows } from '../lib/production-line.mjs';
+import { createProductionLineSource, buildProductionLine, loadRollingPlan, longtreePlan, STAGES, BOARD_GROUPS, sortLineRows } from '../lib/production-line.mjs';
+import { loadCnCalendar } from '../lib/cn-calendar.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits } from '../lib/dealer-customers.mjs';
 import { decideRequestDate } from '../lib/request-decision.mjs';
@@ -146,7 +147,16 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
 
   // Production line (产线): Longtree + AU production API + Portal GR/GI, read-only, cached 15 minutes.
   const productionLine = productionSource || createProductionLineSource(env, { portal, sap });
-  const rollingPlan = loadRollingPlan();
+  // Longtree's plan (which cars are on the locked line, in which order, planned CN finish) is read from the Feishu table
+  // itself: a car with a 钣焊计划上线日期 is in the plan (Planning, 2026-12-10). It is rebuilt whenever the Longtree copy
+  // is re-read. The plan-workbook snapshot is no longer the plan; see `legacyPlan` in buildProductionLine.
+  const legacyPlan = loadRollingPlan(), cnCalendar = loadCnCalendar(), livePlans = new WeakMap();
+  const livePlan = longtree => { if (!(longtree instanceof Map)) return longtreePlan(null, cnCalendar); if (!livePlans.has(longtree)) livePlans.set(longtree, longtreePlan(longtree, cnCalendar)); return livePlans.get(longtree); };
+  // Safety net: while Feishu gives no 钣焊计划上线 date for any car (table not read yet after a start, or the plan fields are
+  // not visible to this Feishu app), the workbook plan stays in force for as long as it is active, so the line stays as
+  // it was instead of emptying the locked line. The page says which plan is in force (plan.source / plan.fallback).
+  const workbookFallback = legacyPlan ? { ...legacyPlan, fallback: true } : null;
+  const planFor = (longtree, today) => { const live = livePlan(longtree); return live.rows.length || !workbookFallback || (workbookFallback.activeUntil && today > workbookFallback.activeUntil) ? live : workbookFallback; };
   if (env.NODE_ENV === 'production') {
     productionLine.current({ today: dayInSydney(new Date()) }).catch(() => {}); // warm up at start
     // Keep the copies fresh without anyone opening the page or pressing refresh: every source is re-read when its own
@@ -157,7 +167,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     const today = dayInSydney(new Date());
     const [rawSources, { state, etag }] = await Promise.all([productionLine.current({ force, today }), store.readState()]);
     const sources = { ...rawSources, dealers: configureDealers(rawSources.dealers, state?.stockDealerSettings, today), forecastDealers: configureDealers(rawSources.forecastDealers, state?.stockDealerSettings, today) };
-    const args = { orders: state?.orders || {}, ...sources, today, plan: rollingPlan };
+    const args = { orders: state?.orders || {}, ...sources, today, plan: planFor(sources.longtree, today), legacyPlan };
     args.displayModels = state?.stockDisplayModels ?? DISPLAY_MODELS;
     args.notOnYardModels = state?.stockNotOnYardModels ?? NOT_ON_YARD;
     const baseLine = buildProductionLine(args);

@@ -19,14 +19,16 @@ type Live = { stage: string; since: string; days: number | null; inLongtree: boo
   ship: null | { container: string; voyage: string; vesselStatus: string; arrived: boolean; shippingDate: string; shippingText: string; eta: string; etaText: string; confidence: string; classification: string; containerGr: string; containerStatus: string };
   inSap: boolean; grAt: string; po: string; grDoc: string; giAt: string; giDoc: string; inProduction: boolean; location: string; station: string; flags: string[]; enteredAt: string; stationSince: string; daysAtStation: number | null; history: { stage: string; location: string; at: string }[] };
 type View = { grText: string; grSub: string; giText: string; giSub: string; ltText: string; ltSub: string; prodText: string; prodSub: string; judge: string; judgeSub: string; judgeTone: string; differs: boolean };
-type CnPlanCalc = { date: string; from: 'assembly' | 'weld'; start: string; days: number };
+type CnPlanCalc = { date: string; from: 'assembly' | 'weld'; start: string; days: number; adjusted?: { off: string[]; on: string[] } };
+/** Longtree's hand-typed expected finish and the Feishu column it was read from. */
+type CnForecast = { date: string; field: string };
 type Row = { returnedToPool?: boolean;
   originalDealer?: string; plannedReallocation?: boolean; planningRequest?: RollingRequest; liveStageName?: string; liveTone?: string; v?: View;
   id: string; chassis: string; empty: boolean; line: string; source: string; group: string; portalGroup: string; status: string;
   planOrder: number | null; planRef: string; planWeld: string; planAssembly: string;
   regent: string; regentRank: number; regentDerived: boolean; ltRank: number; ltField: string; ltDate: string; issues: Issue[]; dealer: string; model: string; modelYear?: string; requestDate?: string; range: string; customer: string; orderId: string;
   production: null | { status: string; stage: string; location: string };
-  cnActual: string; cnStart: string; cnPlanStart: string; cnPlanEnd: string; cnPlanMonth?: string; cnPlanCalc?: CnPlanCalc | null; auActual: string; auStart: string; auPlanStart: string; auPlanEnd: string;
+  cnActual: string; cnStart: string; cnPlanStart: string; cnPlanEnd: string; cnPlanMonth?: string; cnPlanCalc?: CnPlanCalc | null; cnForecast?: CnForecast | null; auActual: string; auStart: string; auPlanStart: string; auPlanEnd: string;
   today?: string; signedAt?: string; orderRow: number | null; forecast: string;
   cnEnd: string; cnEndActual: boolean; auEnd: string; auEndActual: boolean; auForecast?: AuForecast; build?: { month: string; seq: number; day: number; perDay: number };
   planStart: string; planEnd: string; expectedEnd: string; delay: number | null; cnMrp: string; auMrp: string; overdue: boolean; locked: boolean; warnings: string[]; live: Live | null;
@@ -49,7 +51,7 @@ type DealerSummary = { slug: string; name: string; target: number; yard: { stock
   sold: number; projected: number; need: number; stockPicked: number; stockAvailable: number; customerPicked: number };
 type Dealership = { deliveredBy: string; lockedLast: string; size: number; picked: number; customers: number; offsetDays: number; months: number; targetSource: string; dealers: DealerSummary[] };
 type AdjustmentApplication = { enabled: boolean; requested: boolean; status: string; id: string | null; inputToken: string; planId: string | null; canApply: boolean; summary: { cancellations: number; delays: number; reallocations: number } | null; basis: { cancelled: number; shifted: number; reallocated: number; rollingBoundary: string } | null };
-type Payload = { stockAdjustments?: AdjustmentApplication; balanced?: BalancedRolling; stockRolling?: { status: string; admitted: string[]; requested: string[] }; dealership?: Dealership | null; crmDone?: string[]; auForecast?: AuForecastSummary | null; plan?: { name: string; files: string[]; activeUntil: string; count: number } | null; today: string; counts: Record<string, number>; completed: number; averages: Record<string, { days: number | null; count: number }>; rows: Row[]; groups: Group[]; stages: { id: string; zh: string; en: string; group: string }[]; refreshing?: boolean; sources: Record<string, { at: string; error: string; count: number; configured: boolean }> };
+type Payload = { stockAdjustments?: AdjustmentApplication; balanced?: BalancedRolling; stockRolling?: { status: string; admitted: string[]; requested: string[] }; dealership?: Dealership | null; crmDone?: string[]; auForecast?: AuForecastSummary | null; cnForecast?: { field: string; count: number }; plan?: { name: string; source?: string; fallback?: boolean; files: string[]; activeUntil: string; count: number } | null; today: string; counts: Record<string, number>; completed: number; averages: Record<string, { days: number | null; count: number }>; rows: Row[]; groups: Group[]; stages: { id: string; zh: string; en: string; group: string }[]; refreshing?: boolean; sources: Record<string, { at: string; error: string; count: number; configured: boolean }> };
 
 const EXEC = ['transport', 'au', 'sea', 'cn'];
 const STAGE_TONE: Record<string, string> = { cn: '#b35c00', sea: '#1971c2', au: '#2b8a3e', done: '#5c677d' };
@@ -80,42 +82,65 @@ function OnlineDate({ actual, expected, baseline, zh }: { actual: string; expect
 
 /** CN finish: the actual date once finished; otherwise "未下线" with the plan, red when the plan has passed. The plan is the
  *  day in the Longtree plan sheets. When the sheets give no day, the server works one out from the sheet's own start date
- *  on the 国内工厂 work calendar (cnPlanCalc: 总装计划上线 + 10 working days, else 钣焊计划上线 + 14); it is shown as 推算. */
+ *  on the 国内工厂 work calendar (cnPlanCalc: 总装计划上线 + 10 working days, else 钣焊计划上线 + 14); it is shown as 推算.
+ *  A day Longtree typed into its 预计发布 column (cnForecast) goes before both: it is shown as 预计. */
 const PAST_CN = new Set(['transport', 'au', 'sea']);
 const daysSince = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
-type CnPlan = { cnPlanEnd?: string; cnPlanMonth?: string; cnPlanCalc?: CnPlanCalc | null };
-const cnCalc = (r: CnPlan) => (r.cnPlanEnd ? null : r.cnPlanCalc || null);
-const cnPlanDay = (r: CnPlan) => r.cnPlanEnd || r.cnPlanCalc?.date || '';
+type CnPlan = { cnForecast?: CnForecast | null; cnPlanEnd?: string; cnPlanMonth?: string; cnPlanCalc?: CnPlanCalc | null };
+const cnCalc = (r: CnPlan) => (r.cnForecast || r.cnPlanEnd ? null : r.cnPlanCalc || null);
+const cnPlanDay = (r: CnPlan) => r.cnForecast?.date || r.cnPlanEnd || r.cnPlanCalc?.date || '';
 const monthOf = (r: CnPlan, zh: boolean) => (zh ? `${Number((r.cnPlanMonth || '').slice(5))} 月` : r.cnPlanMonth || '');
 /** The sheet names another month than the worked-out day falls in (e.g. 「总装2月计划」 for a car worked out to 01-29). */
 const otherMonth = (r: CnPlan) => { const c = cnCalc(r); return Boolean(c && r.cnPlanMonth && c.date.slice(0, 7) !== r.cnPlanMonth); };
 function CnFinish({ r, zh }: { r: Row; zh: boolean }) {
   if (r.cnEndActual) return <OnlineDate zh={zh} actual={r.cnEnd} expected={r.cnEnd} baseline={r.cnPlanEnd} />;
   const today = r.today || new Date().toISOString().slice(0, 10), day = cnPlanDay(r), late = day && day < today ? daysSince(day, today) : 0;
-  const calc = cnCalc(r), plan = calc ? <><span className="pl-kind">{zh ? '推算' : 'Est.'}</span> {calc.date}{otherMonth(r) && !late ? (zh ? ` · 表上 ${monthOf(r, zh)}` : ` · sheet ${monthOf(r, zh)}`) : ''}</> : planText(r, zh);
+  const calc = cnCalc(r), plan = r.cnForecast ? <><span className="pl-kind">{zh ? '预计' : 'Fcst'}</span> {r.cnForecast.date}</>
+    : calc ? <><span className="pl-kind">{zh ? '推算' : 'Est.'}</span> {calc.date}{otherMonth(r) && !late ? (zh ? ` · 表上 ${monthOf(r, zh)}` : ` · sheet ${monthOf(r, zh)}`) : ''}</> : planText(r, zh);
   if (PAST_CN.has(r.group)) return <div className="pl-two" title={zh ? '已离开 Longtree，但飞书没有总装入库日期' : 'Left Longtree, but no finish date in Longtree'}><strong className="pl-quiet">{zh ? '没有下线记录' : 'No finish record'}</strong><small>{plan}</small></div>;
-  return <div className="pl-two" title={planBasis(r, zh) || (zh ? '还没有总装入库日期（飞书）；计划取自 Longtree 排产计划表的总装计划交付 / 下线日期' : 'No finish date yet (Longtree); plan from the Longtree plan sheets')}><strong className="pl-quiet">{zh ? '未下线' : 'Not finished'}</strong>
+  return <div className="pl-two" title={planBasis(r, zh) || (zh ? '还没有总装入库日期（飞书）；计划 = 飞书的「总装计划入库日期」。12-10 前已上线、飞书没有计划日期的车，沿用原 Excel 排产计划表的日期' : 'No finish date yet (Longtree); plan = 总装计划入库日期 in Feishu (cars already on the line before 12-10 without plan dates in Feishu keep the day of the old plan workbook)')}><strong className="pl-quiet">{zh ? '未下线' : 'Not finished'}</strong>
     <small>{plan}{late > 0 && <span className="pl-late">{zh ? ` 已超期 ${late} 天` : ` ${late} d overdue`}</span>}</small></div>;
 }
-/** Plan as text: the sheet's day; else the worked-out day (推算); else only a month (「总装1月计划」 → 计划 1 月); else nothing. */
+/** Plan as text: Longtree's hand-typed day (预计); else the sheet's day; else the worked-out day (推算); else only a month
+ *  (「总装1月计划」 → 计划 1 月); else nothing. */
 function planText(r: Row, zh: boolean) {
+  if (r.cnForecast) return `${zh ? '预计' : 'Forecast'} ${r.cnForecast.date}`;
   if (r.cnPlanEnd) return `${zh ? '计划' : 'Plan'} ${r.cnPlanEnd}`;
   if (r.cnPlanCalc) return `${zh ? '推算' : 'Est.'} ${r.cnPlanCalc.date}${otherMonth(r) ? (zh ? `（表上 ${monthOf(r, zh)}）` : ` (sheet ${monthOf(r, zh)})`) : ''}`;
   if (r.cnPlanMonth) return zh ? `计划 ${monthOf(r, zh)}` : `Plan ${r.cnPlanMonth}`;
   return '';
 }
-/** Drawer: the plan text plus, for a 推算 day, the start date it was worked out from. */
+/** What our own figures say for a car whose day is Longtree's hand-typed one: the plan day, the worked-out day or the month. */
+function replaced(r: Row, zh: boolean) {
+  if (r.cnPlanEnd) return zh ? `计划 ${r.cnPlanEnd}（总装计划入库日期）` : `plan ${r.cnPlanEnd}`;
+  if (r.cnPlanCalc) return zh ? `推算 ${r.cnPlanCalc.date}` : `estimate ${r.cnPlanCalc.date}`;
+  return r.cnPlanMonth ? (zh ? `计划 ${monthOf(r, zh)}` : `plan ${r.cnPlanMonth}`) : '';
+}
+const forecastField = (r: Row) => r.cnForecast?.field || '预计发布';
+/** Drawer: the plan text plus, for a 推算 day, the start date it was worked out from; for a 预计 day, where it comes from. */
 function planDetail(r: Row, zh: boolean) {
+  if (r.cnForecast) { const under = replaced(r, zh); return `${planText(r, zh)} · ${zh ? `飞书「${forecastField(r)}」手填` : `typed by Longtree in Feishu (${forecastField(r)})`}${under ? (zh ? `，原来是${under}` : `; was ${under}`) : ''}`; }
   const c = cnCalc(r), text = planText(r, zh); if (!c) return text;
   return `${text} · ${c.from === 'assembly' ? (zh ? '总装计划上线' : 'assembly start') : (zh ? '钣焊计划上线' : 'welding start')} ${c.start} + ${c.days} ${zh ? '个工作日' : 'working days'}`;
 }
-/** Why a day is 推算: what the sheet says, and the start date and working days it was worked out from. '' for a sheet day. */
+/** Hand corrections of the factory calendar that a worked-out day passed (2027-01-28 不排产 …). */
+function calendarNote(c: CnPlanCalc, zh: boolean) {
+  const off = c.adjusted?.off || [], on = c.adjusted?.on || [];
+  if (!off.length && !on.length) return '';
+  return zh ? `；日历手工调整：${[off.length ? `${off.join('、')} 不排产` : '', on.length ? `${on.join('、')} 排产` : ''].filter(Boolean).join('，')}`
+    : `; calendar corrections: ${[off.length ? `${off.join(', ')} not worked` : '', on.length ? `${on.join(', ')} worked` : ''].filter(Boolean).join('; ')}`;
+}
+/** Why a day is 预计 or 推算: who typed it, or what the sheet says and the start date and working days it was worked out
+ *  from. '' for a sheet day. */
 function planBasis(r: Row, zh: boolean) {
+  if (r.cnForecast) { const under = replaced(r, zh);
+    return zh ? `预计：Longtree 在飞书「${forecastField(r)}」手填的日期，优先于网站排出来的日期${under ? `（原来是${under}）` : ''}`
+      : `Forecast: typed by Longtree in Feishu (${forecastField(r)}); it goes before our own date${under ? ` (was ${under})` : ''}`; }
   const c = cnCalc(r); if (!c) return '';
   const node = c.from === 'assembly' ? (zh ? '总装计划上线' : 'assembly plan start') : (zh ? '钣焊计划上线' : 'welding plan start');
-  const sheet = r.cnPlanMonth ? (zh ? `只写了「总装 ${monthOf(r, zh)}计划」` : `only gives the month (${r.cnPlanMonth})`) : (zh ? '还没有下线日期' : 'has no finish day yet');
-  return zh ? `推算：Longtree 排产计划表${sheet}；按表里的${node} ${c.start} + ${c.days} 个工作日算出（国内工厂工作日历：周末、假期、工厂停排不算，周六增班算）`
-    : `Estimated: the Longtree plan sheet ${sheet}; ${node} ${c.start} + ${c.days} factory working days (China factory work calendar)`;
+  const sheet = r.cnPlanMonth ? (zh ? `只写了「总装 ${monthOf(r, zh)}计划」` : `only gives the month (${r.cnPlanMonth})`) : (zh ? '还没有总装计划入库日期' : 'has no planned finish day yet');
+  return zh ? `推算：Longtree（飞书）${sheet}；按${node} ${c.start} + ${c.days} 个工作日算出（国内工厂工作日历：周末、假期、工厂停排不算，周六增班算${calendarNote(c, zh)}）`
+    : `Estimated: Longtree (Feishu) ${sheet}; ${node} ${c.start} + ${c.days} factory working days (China factory work calendar${calendarNote(c, zh)})`;
 }
 /** Sorting on this page uses the worked-out day too. (The server's own order does not: see cnFinishKey in production-line.mjs.) */
 export const cnFinishKey = (r: CnPlan & { cnEndActual?: boolean; cnEnd?: string }) => (r.cnEndActual ? r.cnEnd : cnPlanDay(r) || (r.cnPlanMonth ? `${r.cnPlanMonth}-32` : '')) || '';
@@ -212,7 +237,7 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
   const columns = useMemo<(ColDef<Row> | ColGroupDef<Row>)[]>(() => { const cols: (ColDef<Row> | ColGroupDef<Row>)[] = [
     { headerName: zh ? '下线时间 / 车辆' : 'Finish dates / vehicle', children: [
       { colId: 'cnEnd', headerName: zh ? '国内下线时间' : 'CN finish', pinned: 'left', width: 176, cellClass: 'pl-fit',
-        headerTooltip: zh ? '已下线：飞书的总装入库日期。未下线：Longtree 排产计划表的计划日期；表里没有具体日期的，按表里的总装计划上线 + 10 个工作日（没有就按钣焊计划上线 + 14 个工作日）在国内工厂工作日历上推算，标「推算」。' : 'Finished: the Longtree (Feishu) finish date. Not finished: the plan day in the Longtree plan sheets; when the sheets give no day it is estimated on the China factory work calendar (assembly plan start + 10 working days, else welding plan start + 14).',
+        headerTooltip: zh ? `已下线：飞书的总装入库日期。未下线：飞书的「总装计划入库日期」；还没有日期的，按总装计划上线 + 10 个工作日（只写了「总装N月计划」的按钣焊计划上线 + 14 个工作日）在国内工厂工作日历上推算，标「推算」。Longtree 在飞书「预计发布」列手填了日期的，优先用手填的，标「预计」${data?.cnForecast?.count ? `（现在 ${data.cnForecast.count} 台，列名「${data.cnForecast.field}」）` : '（现在还没有读到手填日期）'}。` : `Finished: the Longtree (Feishu) finish date. Not finished: 总装计划入库日期 in Feishu; without a day it is estimated on the China factory work calendar (assembly plan start + 10 working days; welding plan start + 14 when only a month is given). A day Longtree types into its 预计发布 column goes first (${data?.cnForecast?.count || 0} now).`,
         valueGetter: p => !p.data ? '' : p.data.build ? '' : p.data.cnEndActual ? p.data.cnEnd : (zh ? '未下线' : 'Not finished'),
         comparator: (_a: any, _b: any, na: any, nb: any) => cnFinishKey(na?.data || {}).localeCompare(cnFinishKey(nb?.data || {})),
         cellRenderer: (p: any) => p.data && (p.data.build ? <span className="pl-missing">{zh ? '待定' : 'TBC'}</span> : <CnFinish r={p.data} zh={zh} />) },
@@ -233,7 +258,17 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
         valueGetter: p => p.data?.planningRequest ? (p.data.planningRequest.status === 'newOrder' ? (zh ? '需新建Stock订单' : 'New stock order needed') : (zh ? '库存约束 · 暂不生产' : 'Inventory constraint · held')) : p.data?.stockRecommendation ? (p.data.stockRecommendation.admitted ? (zh ? '已确认Stock入线' : 'Confirmed stock admission') : (zh ? '推荐加入滚动线' : 'Recommended for rolling')) : '',
         cellRenderer: (p: any) => p.data?.planningRequest ? <Two strong top={p.value} sub={`${zh ? '目标AU完工' : 'Target AU finish'} ${p.data.planningRequest.requestedAu}`} /> : p.data?.stockRecommendation ? <Two strong top={p.value} sub={`${zh ? 'AU完工' : 'AU finish'} ${p.data.stockRecommendation.auEnd} · ${zh ? '到店' : 'arrival'} ${p.data.stockRecommendation.arrival}`} /> : <span className="pl-quiet">—</span> } as ColDef<Row>] : []),
       ...(group === 'locked' && !searching ? [{ colId: 'plan', headerName: zh ? 'Longtree 排产计划' : 'Longtree plan', width: 192, cellClass: 'pl-fit', valueGetter: (p: any) => p.data?.planOrder ? `#${p.data.planOrder}` : '',
-        cellRenderer: (p: any) => p.data && (p.data.planOrder ? <Two strong top={`#${p.data.planOrder} · ${p.data.planRef.replace(/20\d\d-(\d+)#/g, (_: string, m: string) => `${Number(m)}${zh ? '月' : '/'}#`)}`} sub={[p.data.planWeld && `${zh ? '钣焊' : 'Weld'} ${p.data.planWeld}`, p.data.planAssembly && `${zh ? '总装' : 'Assy'} ${p.data.planAssembly}`].filter(Boolean).join(' · ')} /> : <span className="pl-missing">{zh ? '不在计划' : 'Not in plan'}</span>) }] : []),
+        cellRenderer: (p: any) => {
+          if (!p.data) return null;
+          if (!p.data.planOrder) return <span className="pl-missing">{zh ? '不在计划' : 'Not in plan'}</span>;
+          const weld = p.data.planWeld && `${zh ? '钣焊' : 'Weld'} ${p.data.planWeld}`;
+          // 总装计划上线: a day, or only a month (飞书写「总装2月计划」→ '2027-02')
+          const assy = p.data.planAssembly && `${zh ? '总装' : 'Assy'} ${/^\d{4}-\d{2}$/.test(p.data.planAssembly) && zh ? `${Number(p.data.planAssembly.slice(5))} 月计划` : p.data.planAssembly}`;
+          // a plan workbook also has sheet rows (12月#63 / 1月#102); the Feishu plan is just the two plan dates
+          return p.data.planRef
+            ? <Two strong top={`#${p.data.planOrder} · ${p.data.planRef.replace(/20\d\d-(\d+)#/g, (_: string, m: string) => `${Number(m)}${zh ? '月' : '/'}#`)}`} sub={[weld, assy].filter(Boolean).join(' · ')} />
+            : <Two strong top={[`#${p.data.planOrder}`, weld].filter(Boolean).join(' · ')} sub={assy || ''} />;
+        } }] : []),
       { field: 'dealer', headerName: 'Dealer', width: 116, cellRenderer: (p: any) => p.data?.plannedReallocation ? <span title={`${zh ? '计划转配，原Dealer：' : 'Planned transfer from: '}${p.data.originalDealer}`}>{p.value} ↔</span> : p.value || <span className="pl-missing">{zh ? '待分配 Dealer' : 'No dealer'}</span> },
       { field: 'customer', headerName: 'Customer name', width: 190, tooltipField: 'customer', cellClass: 'pl-clip' },
       { field: 'modelYear', headerName: 'Model year', width: 90 },
@@ -324,7 +359,11 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
   const srcText = (k: string) => src[k]?.error === 'not configured' ? (zh ? '未配置' : 'not configured') : src[k]?.error === 'no upload yet' ? (zh ? '内网电脑还没有推送' : 'no upload from the in-network PC yet') : src[k]?.error ? `${zh ? '读取失败，显示上次数据' : 'failed, showing last copy'}：${src[k].error}` : time(src[k]?.at);
   const card = (ids: string[], Icon: any, step: string, sub: string, target: string) =>
     <button className={`pl-band ${ids.includes(group) && !searching ? 'on' : ''}`} onClick={() => pick(target)}><Icon size={20} /><div><span>{step}</span><strong>{band(ids).toLocaleString()} <small>{zh ? '辆' : ''}</small></strong><p>{sub}</p></div></button>;
-  const planNote = data?.plan && group === 'locked' ? (zh ? `按 ${data.plan.files.join('、')} 的顺序排（一次性，${data.plan.activeUntil} 后恢复 Portal 规则）` : `Ordered by the Longtree Nov / Dec plan (one-off, until ${data.plan.activeUntil})`) : '';
+  const planNote = !data?.plan || group !== 'locked' ? ''
+    : data.plan.source === 'longtree' && !data.plan.count ? (zh ? '⚠ 飞书里没有读到任何「钣焊计划上线日期」，所以排产锁定线是空的（Excel 排产计划表已过期，不再沿用）' : '⚠ No 钣焊计划上线 date could be read from Feishu, so the locked line is empty (the plan workbooks have expired)')
+    : data.plan.source === 'longtree' ? (zh ? `按飞书「钣焊计划上线日期」：有日期的 ${data.plan.count} 台里还没上线的在这里，按这个日期排；没有日期的留在订单池` : `By the Longtree (Feishu) 钣焊计划上线 date: of the ${data.plan.count} cars that have one, those not started yet are here, in that order; cars without one stay in the order pool`)
+      : data.plan.fallback ? (zh ? `⚠ 飞书里没有读到任何「钣焊计划上线日期」，暂时沿用 Excel 排产计划表的顺序（${data.plan.files.join('、')}，到 ${data.plan.activeUntil}）` : `⚠ No 钣焊计划上线 date could be read from Feishu: still ordered by the plan workbooks (until ${data.plan.activeUntil})`)
+      : (zh ? `按 ${data.plan.files.join('、')} 的顺序排（一次性，${data.plan.activeUntil} 后恢复 Portal 规则）` : `Ordered by the Longtree Nov / Dec plan (one-off, until ${data.plan.activeUntil})`);
   const dl = data?.dealership;
   const fc = data?.auForecast, fcNote = fc && group === 'au' ? (zh ? `${fc.today ? `${fc.today.date} 预计下线 ${fc.today.towable + fc.today.srm + fc.today.srv} 台（Towable ${fc.today.towable} · SRM ${fc.today.srm} · SRV ${fc.today.srv}）` : ''}${fc.last ? `，排到 ${fc.last}` : ''}${fc.overflow ? `，${fc.overflow} 台超出计划产能` : ''}` : `${fc.today ? `${fc.today.date}: ${fc.today.towable + fc.today.srm + fc.today.srv} expected (Towable ${fc.today.towable} · SRM ${fc.today.srm} · SRV ${fc.today.srv})` : ''}${fc.last ? `, last ${fc.last}` : ''}`) : '';
   const note = searching ? (zh ? '在所有分组里搜索' : 'Searching every group') : [planNote, fcNote, g?.note].filter(Boolean).join(' · ');

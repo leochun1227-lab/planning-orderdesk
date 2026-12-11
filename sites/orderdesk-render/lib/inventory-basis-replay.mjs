@@ -58,7 +58,7 @@ export function replayInventoryBasis({ line, report, capacity, dealers = [], inc
       if (a?.action === 'cancel') {
         r.group = 'customers'; r.returnedToPool = true; r.locked = false; r.inventoryAdjustment = 'returnToPool';
         for (const key of ['auEnd', 'auStart', 'auPlanStart', 'auPlanEnd', 'cnStart', 'cnPlanStart', 'cnPlanEnd', 'cnPlanMonth', 'planStart', 'planEnd', 'expectedEnd', 'planRef', 'planWeld', 'planAssembly', 'rollingNotBefore']) r[key] = '';
-        r.cnPlanCalc = null;
+        r.cnPlanCalc = null; r.cnForecast = null;
         r.planOrder = null; r.auForecast = undefined; cancelled.push(r.chassis);
       }
       else locked.push({ r, a });
@@ -101,7 +101,7 @@ function replayStockSlots({ line, report, capacity, dealers, includeRolling }) {
   const used = new Map(), cancelled = [], released = [], admitted = [], changed = [];
   const clearDates = r => {
     for (const key of ['auEnd', 'auStart', 'auPlanStart', 'auPlanEnd', 'cnStart', 'cnPlanStart', 'cnPlanEnd', 'cnPlanMonth', 'planStart', 'planEnd', 'expectedEnd', 'planRef', 'planWeld', 'planAssembly', 'rollingNotBefore']) r[key] = '';
-    r.cnPlanCalc = null;
+    r.cnPlanCalc = null; r.cnForecast = null;
     r.auForecast = undefined; r.planOrder = null; r.locked = false;
   };
   const mixed = report.auProduction.customerPlan;

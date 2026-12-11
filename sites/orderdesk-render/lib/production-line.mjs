@@ -1,6 +1,7 @@
 // Production line (产线): where each order physically is, from Longtree (China) through the sea
 // leg to the Australian factory and GI. Read-only from every source:
-//   Longtree      Feishu Bitable "车辆生产发运进度 / 生产海运总表" (China production + shipping dates)
+//   Longtree      Feishu Bitable "车辆生产发运进度 / 生产海运总表" (China production + shipping dates, and Longtree's plan:
+//                 钣焊计划上线 / 总装计划上线 / 总装计划入库 — a car with a 钣焊计划上线 date is on the locked line)
 //   prodReport    Regent production API (AU factory location, station, flags, station history)
 //   SAP           GR / GI per chassis, pushed by an in-network computer (sap-grgi.mjs)
 // Vehicle SAP GR takes precedence. A displayed Shipment record without vehicle GR means shipping.
@@ -17,10 +18,11 @@ import { DISPLAY_MODELS, NOT_ON_YARD, modelPolicy } from './stock-forecast.mjs';
 import { loadWorkCalendar, towableQuantities, planQuantities, dailyCapacity, capacityKind, buildPlanSlots } from './build-plan.mjs';
 import { loadCnCalendar, deriveCnFinish } from './cn-calendar.mjs';
 
-// Longtree plan snapshot (Nov + Dec 2026 + Jan 2027 sheets): the locked line follows its order exactly while it is
-// active. Add a month with scripts/add-longtree-plan-month.py; delete the json to go back to Portal rules.
-// A car without a finish day in the sheets also carries `finishCalc`: the day worked out from its plan start date on the
-// 国内工厂 work calendar (cn-calendar.mjs). Pass `calendar = null` to load the sheets as they are.
+// Longtree plan snapshot (Nov + Dec 2026 + Jan 2027 workbooks). Since 2026-12-10 the line reads Longtree's plan from the
+// Feishu table itself (longtreePlan below) and no workbook has to be loaded any more. The snapshot is only still read
+// for the planned finish of cars that were already being built on that day (LEGACY_PLAN_DAY); it can be deleted once
+// they are finished. A car without a finish day in the sheets also carries `finishCalc`: the day worked out from its plan
+// start date on the 国内工厂 work calendar (cn-calendar.mjs). Pass `calendar = null` to load the sheets as they are.
 export function loadRollingPlan(url = new URL('../data/longtree-plan-2026-11-12.json', import.meta.url), calendar = loadCnCalendar()) {
   try { const doc = JSON.parse(readFileSync(url, 'utf8')), rows = deriveCnFinish(doc.rows, calendar); return { ...doc, rows, byChassis: new Map(rows.map(r => [normalizeChassis(r.chassis), r])) }; } catch { return null; }
 }
@@ -81,9 +83,67 @@ const LONGTREE_FIELDS = {
   orderAt: '订单接收日期', weldAt: '钣焊上线日期', furnitureAt: '家具上线日期', assemblyAt: '总装上线日期', finishedAt: '总装入库日期',
   shippedAt: '发运日期', etd: '预计离港日期', atd: '实际离港日期', eta: '预计到港日期', ata: '实际到港日期',
 };
-/** Feishu records → Map chassis → dates. Duplicate chassis rows merge; a later row (higher 序号) wins per field. */
-export function parseLongtree(records) {
-  const out = new Map();
+// Longtree's own plan for the car, in the same table. A plan cell holds a day or, for the two 总装 fields, only a month:
+// 「总装2月计划」 (also 「2027年总装2月计划」, 「总装二月计划」).
+const LONGTREE_PLAN_FIELDS = { weldPlan: '钣焊计划上线日期', assemblyPlan: '总装计划上线日期', finishPlan: '总装计划入库日期' };
+const PLAN_MONTH = /^(?:(20\d{2})年)?总装(?:(20\d{2})年)?(0?[1-9]|1[0-2]|十[一二]?|[一二三四五六七八九])月计划$/;
+const CN_MONTHS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+/** A Longtree plan cell → { date, label }: a day, or a month-only label { year (0 = not written), month }. A day wins. */
+export function longtreePlanCell(value) {
+  const whole = longtreeDate(value);
+  if (whole.date) return { date: whole.date, label: null };
+  let label = null;
+  for (const part of cellText(value).split(/[;；]/)) {
+    const day = longtreeDate(part).date;
+    if (day) return { date: day, label: null };
+    const m = part.replace(/\s+/g, '').match(PLAN_MONTH);
+    if (m && !label) label = { year: Number(m[1] || m[2]) || 0, month: /^\d+$/.test(m[3]) ? Number(m[3]) : CN_MONTHS.indexOf(m[3]) + 1 };
+  }
+  return { date: '', label };
+}
+/** 「总装2月计划」 → '2027-02': the year written in the label, else the first such month on or after the month of `from`. */
+function planMonth(label, from) {
+  if (!label) return '';
+  if (label.year) return `${label.year}-${pad(label.month)}`;
+  const year = Number(from.slice(0, 4)), month = Number(from.slice(5, 7));
+  return `${label.month >= month ? year : year + 1}-${pad(label.month)}`;
+}
+// Longtree's own expected finish for a car, typed in by hand (Planning, 2026-12-11: 「他们会有个预计发布列，如果他们手填写入了，
+// 就覆盖我们排出来的，没写就继续用我们排出来的」). The column was not in the table yet when this was written, so it is found by
+// name: the column named in LONGTREE_FORECAST_FIELD when that is set, else every column whose name contains 预计发布
+// (预计发布, 预计发布日期 …; the shortest name first). Only a day counts; any other text is kept as a note.
+export const LONGTREE_FORECAST_HINT = '预计发布';
+const realDay = day => Boolean(day) && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
+const shiftDay = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+/** A hand-typed day → { date, note }. Besides the Longtree date forms: 2027年1月20日, 20270120 typed as a number, and a day
+ *  typed as text without a year (1月20日, 1/20, 1.20, 01-20), read as its first occurrence from 90 days before `today` on. */
+export function longtreeForecastCell(value, today = dayIn(Date.now(), 'Asia/Shanghai')) {
+  const first = Array.isArray(value) ? value[0] : value;
+  // A small number is not an instant. Only 20270120 is read from it: 1.2 could have been typed as 1.20 or as 1.2.
+  if (typeof first === 'number' && first < 1e11) { const day = Number.isInteger(first) ? longtreeDate(String(first)).date : ''; return realDay(day) ? { date: day, note: '' } : { date: '', note: String(first) }; }
+  const whole = longtreeDate(value);
+  if (whole.date) return realDay(whole.date) ? whole : { date: '', note: cellText(value).trim() };
+  for (const part of whole.note.split(/[;；]/).map(s => s.trim()).filter(Boolean)) {
+    const day = longtreeDate(part).date;
+    if (realDay(day)) return { date: day, note: '' };
+    let m = part.match(/^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?$/);
+    if (m && realDay(iso(+m[1], +m[2], +m[3]))) return { date: iso(+m[1], +m[2], +m[3]), note: '' };
+    m = realDay(today) && part.match(/^(\d{1,2})\s*(?:月|[-./])\s*(\d{1,2})\s*[日号]?$/);
+    if (m) {
+      const floor = shiftDay(today, -90), year = Number(today.slice(0, 4));
+      const hit = [year - 1, year, year + 1].map(y => iso(y, +m[1], +m[2])).find(d => realDay(d) && d >= floor);
+      if (hit) return { date: hit, note: '' };
+    }
+  }
+  return { date: '', note: whole.note };
+}
+/** Feishu records → Map chassis → dates. Duplicate chassis rows merge; a later row (higher 序号) wins per field.
+ *  Plan fields: weldPlan / assemblyPlan / finishPlan (days) and assemblyPlanMonth / finishPlanMonth ('yyyy-mm') when the
+ *  cell only names a month; `today` (Beijing day) only settles the year of such a label on a car without a 钣焊 plan day.
+ *  finishForecast (+ forecastField, the column it came from): Longtree's hand-typed expected finish, see above. */
+export function parseLongtree(records, { today = dayIn(Date.now(), 'Asia/Shanghai'), forecastField = '' } = {}) {
+  const out = new Map(), labels = new Map(), wanted = String(forecastField || '').trim();
+  const forecastColumns = f => (wanted ? [wanted].filter(k => k in f) : Object.keys(f).filter(k => k.includes(LONGTREE_FORECAST_HINT)).sort((a, z) => a.length - z.length || (a < z ? -1 : 1)));
   const sorted = [...(records || [])].sort((a, b) => Number(cellText(a?.fields?.['序号'])) - Number(cellText(b?.fields?.['序号'])));
   for (const record of sorted) {
     const f = record?.fields || {};
@@ -91,15 +151,53 @@ export function parseLongtree(records) {
     if (!chassis) continue;
     const row = out.get(chassis) || { chassis, model: '', notes: {} };
     const model = cellText(f['车型']).trim(); if (model) row.model = model;
+    const seq = Number(cellText(f['序号'])); if (Number.isFinite(seq) && seq > 0) row.seq = seq;
     for (const [field, name] of Object.entries(LONGTREE_FIELDS)) {
       if (!(name in f)) continue;
       const { date, note } = longtreeDate(f[name]);
       if (date) { row[field] = date; delete row.notes[field]; } else if (note) row.notes[field] = note;
     }
+    for (const [field, name] of Object.entries(LONGTREE_PLAN_FIELDS)) {
+      if (!(name in f)) continue;
+      const { date, label } = longtreePlanCell(f[name]), mine = labels.get(chassis) || {};
+      if (date) { row[field] = date; delete mine[field]; } else if (label && field !== 'weldPlan') { mine[field] = label; delete row[field]; }
+      labels.set(chassis, mine);
+    }
+    let said = '';
+    for (const name of forecastColumns(f)) {
+      const { date, note } = longtreeForecastCell(f[name], today);
+      if (date) { row.finishForecast = date; row.forecastField = name; delete row.notes.finishForecast; said = ''; break; }
+      if (note && !said) said = `${name}：${note}`;
+    }
+    if (said) row.notes.finishForecast = said;
     out.set(chassis, row);
+  }
+  for (const [chassis, mine] of labels) {
+    const row = out.get(chassis);
+    if (mine.assemblyPlan) row.assemblyPlanMonth = planMonth(mine.assemblyPlan, row.weldPlan || today);
+    if (mine.finishPlan) row.finishPlanMonth = planMonth(mine.finishPlan, row.assemblyPlan || row.assemblyPlanMonth || row.weldPlan || today);
   }
   return out;
 }
+/**
+ * Longtree's plan as the line uses it, straight from the Feishu table (Planning, 2026-12-10: 「钣焊计划上线日期 只要是有日期了，
+ * 那就是进入锁定排产线了，其余的就是还放在订单池里」 — it replaces the monthly plan workbooks). Every car with a 钣焊计划上线 day is
+ * in the plan, in the order 钣焊计划上线 → 总装计划上线 (a day before a month-only label) → 总装计划入库 → 序号. A car without
+ * a 总装计划入库 day carries `finishCalc`, the day worked out on the 国内工厂 work calendar (cn-calendar.mjs).
+ * `loaded: false` = the table has not been read yet (no car at all): the plan is empty and nothing is said about it.
+ */
+export function longtreePlan(longtree, calendar = loadCnCalendar()) {
+  // sort key: three fixed-width dates; a month-only label sorts after every day of that month, nothing sorts last
+  const key = r => `${r.weldPlan}|${r.assemblyPlan || `${r.assemblyPlanMonth || '9999-99'}-32`}|${r.finishPlan || `${r.finishMonth || '9999-99'}-32`}`;
+  const sorted = [...(longtree?.values() || [])].filter(r => r.weldPlan)
+    .map(r => ({ chassis: r.chassis, model: r.model || '', seq: r.seq || 0, weldPlan: r.weldPlan, assemblyPlan: r.assemblyPlan || '', assemblyPlanMonth: r.assemblyPlan ? '' : r.assemblyPlanMonth || '',
+      finishPlan: r.finishPlan || '', finishMonth: r.finishPlan ? '' : r.finishPlanMonth || '' }))
+    .sort((a, z) => (key(a) < key(z) ? -1 : key(a) > key(z) ? 1 : 0) || a.seq - z.seq || (a.chassis < z.chassis ? -1 : a.chassis > z.chassis ? 1 : 0));
+  const rows = deriveCnFinish(sorted.map((r, i) => ({ ...r, order: i + 1 })), calendar);
+  return { source: 'longtree', name: 'Longtree 排产计划（飞书）', loaded: Boolean(longtree?.size), rows, byChassis: new Map(rows.map(r => [r.chassis, r])) };
+}
+/** The last day the plan workbooks were the plan: see loadRollingPlan and `legacyPlan` in buildProductionLine. */
+export const LEGACY_PLAN_DAY = '2026-12-10';
 const seconds = v => (v && typeof v === 'object' && Number.isFinite(Number(v._seconds)) ? Number(v._seconds) * 1000 : NaN);
 const sydneyDay = v => dayIn(seconds(v), 'Australia/Sydney');
 const sydneyTime = v => { const ms = seconds(v); return Number.isFinite(ms) ? new Date(ms).toISOString() : ''; };
@@ -149,7 +247,7 @@ export const BOARD_GROUPS = [
   { id: 'au', band: 'execution', zh: '澳洲生产', en: 'AU production', note: 'SAP 有 GR 的算澳洲生产；没有 Shipment 记录时，澳洲生产系统显示已接收 / 在生产的也算澳洲生产。没有 GR 的标红；有 Shipment 记录且无 GR 的归海运。澳洲预计下线：按 Portal Production & dispatch 每月产量（Towable / SRM / SRV 各算各的）分到工作日历每个工作日，从今天开始按 澳洲生产（QC → 生产 → 预装 → 已接收）→ 海运（Shipment ETA）→ 国内生产 → 排产锁定线（计划顺序）→ 滚动排产线依次填。', phase: 'au' },
   { id: 'sea', band: 'execution', zh: '海运', en: 'Shipping', note: '有「集装箱 · 船 · ETA」（Shipment）记录但没有车辆 SAP GR 的，一律算海运，包括生产系统显示在澳洲的；其他已发运且没有 GR 的也算海运。有 GR 后归入澳洲生产 / Transport。', phase: 'sea' },
   { id: 'cn', band: 'execution', zh: '国内生产', en: 'China production', note: '国内已上线车辆（飞书有家具 / 钣焊 / 总装 / 入库日期就算，Portal 还在滚动排产的也移过来）· 从底盘焊接、总装到国内完工。', phase: 'cn' },
-  { id: 'locked', band: 'scheduling', zh: '排产锁定线', en: 'Locked', note: 'Longtree 11 / 12 / 1 月计划里还没上线的车都在这里（已在国内生产 / 海运 / 澳洲的保持原位），按计划文件顺序；不再看 Portal 的 Schedule Confirmed。国内下线时间：计划表里没有具体日期的车，按表里的总装计划上线 + 10 个工作日（没有就按钣焊计划上线 + 14 个工作日）在国内工厂工作日历上推算，标「推算」。' },
+  { id: 'locked', band: 'scheduling', zh: '排产锁定线', en: 'Locked', note: '飞书「钣焊计划上线日期」有日期、还没上线的车都在这里（已在国内生产 / 海运 / 澳洲的保持原位），按钣焊计划上线日期排；没有日期的留在订单池。不再用 Excel 排产计划表，也不看 Portal 的 Schedule Confirmed。国内下线时间：飞书「总装计划入库日期」；还没有日期的，按总装计划上线 + 10 个工作日（只写了「总装N月计划」的按钣焊计划上线 + 14 个工作日）在国内工厂工作日历上推算，标「推算」。' },
   { id: 'rolling', band: 'scheduling', zh: '滚动排产线', en: 'Rolling', note: '按本次数量选入Customer和Stock，客户比例可设置并按每周均匀安排。客户按收到签字图日期先后选择，需求交付日期不得晚于AU下线日期。Stock按直营、JV、Independent优先级，先满足各组Ideal缺口，再按预计库存/Ideal最低均衡分配；库存参考上限不再截断数量。待核到货计库存预留，直营库存池可计划内部转配，前序固定产能保留。' },
   { id: 'customers', band: 'preschedule', zh: '库存订单池', en: 'Stock order pool', note: '已签字且未进入锁定线、实际生产、海运或到店的Customer及Stock均先留在订单池，不自动占产能。按数量生成后选中的车辆才加入滚动线；未选中的继续留池。SRV/SRM不加入Towable滚动排产。' },
   { id: 'processing', band: 'preschedule', zh: '处理中订单', en: 'Orders in progress', note: '尚未收到签字图纸的Customer及Stock，不分配滚动产能。只显示Customer name非空的记录。收到签字日期后重新按客户/库存规则处理。' },
@@ -284,7 +382,7 @@ export function issuesFor({ b, group, lt, au, sap = {}, regent, today }) {
   return out;
 }
 
-export function buildProductionLine({ board, orders, longtree, prod, portal, today, settings, plan = null, tms = new Map(), buildPlan = null, auCapacity = null, dealers = null, rollingSize = ROLLING_SIZE, rollingAdmissions = [], rollingSchedule = null, inventoryBasis = null, displayModels = DISPLAY_MODELS, notOnYardModels = NOT_ON_YARD }) {
+export function buildProductionLine({ board, orders, longtree, prod, portal, today, settings, plan = null, legacyPlan = null, tms = new Map(), buildPlan = null, auCapacity = null, dealers = null, rollingSize = ROLLING_SIZE, rollingAdmissions = [], rollingSchedule = null, inventoryBasis = null, displayModels = DISPLAY_MODELS, notOnYardModels = NOT_ON_YARD }) {
   const activePlan = plan && (!plan.activeUntil || today <= plan.activeUntil) ? plan : null;
   const seen = new Map();
   for (const r of board.rows) { const c = r.empty ? '' : normalizeChassis(r.chassis); if (c) seen.set(c, [...(seen.get(c) || []), r.group]); }
@@ -304,7 +402,7 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
       if (planRow) {
         group = 'locked'; // every plan car not yet on the line: 排产锁定线 (Portal Schedule Confirmed no longer used)
         source = { ...raw, cnPlanStart: planRow.weldPlan || planRow.assemblyPlan || raw.cnPlanStart };
-      } else if (ROLLING.has(group)) { group = 'later'; notInPlan = true; }
+      } else if (ROLLING.has(group)) { group = 'later'; notInPlan = activePlan.loaded !== false; }
     }
     if (['rolling', 'customers', 'later', 'processing'].includes(group)) {
       if (cancelled.has(chassis)) continue;
@@ -319,9 +417,18 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
     // No day in the sheets: `cnPlanCalc` is the day worked out from the sheet's own start date on the 国内工厂 work calendar
     // (总装计划上线 + 10 working days, else 钣焊计划上线 + 14). Display only, next to the sheet's month: cnPlanEnd stays
     // "what the sheet says", so no order, AU forecast or stock fingerprint depends on a worked-out day.
-    const sheet = (chassis && plan?.byChassis?.get(chassis)) || null;
+    // With the plan read from Feishu (`plan.source === 'longtree'`) the day is 总装计划入库日期. `legacyPlan` (the workbook
+    // snapshot) is only asked for a car that was already on the Longtree line on LEGACY_PLAN_DAY and has no plan dates in
+    // Feishu: it keeps the planned finish its workbook gave it until it is finished. Never for a car that starts later.
+    const onLineBy = day => [lt?.furnitureAt, lt?.weldAt, lt?.assemblyAt, lt?.finishedAt, lt?.shippedAt].some(d => d && d <= day);
+    const sheet = (chassis && plan?.byChassis?.get(chassis))
+      || (chassis && legacyPlan && EXECUTION.has(group) && onLineBy(LEGACY_PLAN_DAY) && legacyPlan.byChassis?.get(chassis)) || null;
     const cnPlan = { date: sheet?.finishPlan || sheet?.assemblyEndPlan || '', month: sheet ? sheet.finishMonth || sheet.assemblyEndMonth || '' : '' };
     const cnPlanCalc = (!cnPlan.date && sheet?.finishCalc) || null;
+    // Longtree's hand-typed expected finish (the 预计发布 column) goes before all of that for a car not finished yet: it is
+    // shown instead of the plan day / the worked-out day, and — being Longtree's own word, not our estimate — it also
+    // takes the plan day's place in cnFinishKey. cnPlanEnd / cnPlanMonth / cnPlanCalc still say what it replaced.
+    const cnForecast = lt?.finishForecast && !(lt.finishedAt && lt.finishedAt <= today) ? { date: lt.finishForecast, field: lt.forecastField || '' } : null;
     // CRM already Finished / Ready for Dispatch and not on the AU production system: taken off the line (only counted).
     if (group === 'au' && CRM_DONE.has(regent.label) && !au?.location) { crmDone.push(chassis); continue; }
     counts[group] = (counts[group] || 0) + 1;
@@ -331,10 +438,12 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
       id: b.id, chassis: b.chassis || '', empty: Boolean(b.empty), line: b.line || '', source: b.source || '', group, portalGroup: raw.group, status: b.status || '',
       regent: regent.label, regentRank: regent.rank, regentDerived: regent.derived, ltRank: progress.rank, ltField: progress.field, ltDate: progress.date,
       today, orderRow: order?.slotRow ?? null, forecast: order?.forecastDate || '',
-      planOrder: planRow && ROLLING.has(group) ? planRow.order : null, planRef: planRow ? planRow.months.join(' / ') : '', planWeld: planRow?.weldPlan || '', planAssembly: planRow?.assemblyPlan || '',
+      planOrder: planRow && ROLLING.has(group) ? planRow.order : null, planRef: planRow ? (planRow.months || []).join(' / ') : '', planWeld: planRow?.weldPlan || '', planAssembly: planRow?.assemblyPlan || planRow?.assemblyPlanMonth || '',
       issues: [
         ...((seen.get(chassis) || []).length > 1 ? [{ code: 'duplicate', level: 'error', zh: `车架号在产线出现 ${seen.get(chassis).length} 次（${seen.get(chassis).map(x => BOARD_GROUPS.find(gr => gr.id === x)?.zh || x).join('、')}）`, en: `Chassis appears ${seen.get(chassis).length} times on the line (${seen.get(chassis).join(', ')})` }] : []),
-        ...(notInPlan ? [{ code: 'notInPlan', level: 'warn', zh: `不在 Longtree ${activePlan.label || '11 / 12 月'}排产计划里（Portal 国内计划上线 ${raw.cnPlanStart || '—'}，原在${raw.group === 'locked' ? '排产锁定线' : '滚动排产线'}）`, en: `Not in the Longtree ${activePlan.label ? `${activePlan.months?.join(', ')}` : 'Nov / Dec'} plan (Portal CN plan start ${raw.cnPlanStart || '—'}, was ${raw.group})` }] : []),
+        ...(notInPlan ? [activePlan.source === 'longtree'
+          ? { code: 'notInPlan', level: 'warn', zh: `飞书没有钣焊计划上线日期，不进排产锁定线（Portal 国内计划上线 ${raw.cnPlanStart || '—'}，原在${raw.group === 'locked' ? '排产锁定线' : '滚动排产线'}）`, en: `No 钣焊计划上线 date in Feishu, so not on the locked line (Portal CN plan start ${raw.cnPlanStart || '—'}, was ${raw.group})` }
+          : { code: 'notInPlan', level: 'warn', zh: `不在 Longtree ${activePlan.label || '11 / 12 月'}排产计划里（Portal 国内计划上线 ${raw.cnPlanStart || '—'}，原在${raw.group === 'locked' ? '排产锁定线' : '滚动排产线'}）`, en: `Not in the Longtree ${activePlan.label ? `${activePlan.months?.join(', ')}` : 'Nov / Dec'} plan (Portal CN plan start ${raw.cnPlanStart || '—'}, was ${raw.group})` }] : []),
         ...issuesFor({ b, group, lt, au, sap: p, regent, today })],
       dealer: b.dealer || '', customer, signedAt, modelYear: String(order?.modelYear || b.modelYear || '').trim(),
       // "Request Delivery Date": the Orderdesk order's request date for every van — Orderdesk's own database, kept by the
@@ -342,7 +451,7 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
       // Blank = no requested date (Orderdesk 'ASAP') or no Orderdesk order.
       requestDate: requestDateOf(order?.requestDate), model: b.model || '', range: b.range || '', orderId: order ? chassis : '',
       production: b.production ? { status: b.production.status || '', stage: b.production.stage || '', location: b.production.location || '' } : null,
-      cnActual: b.cnActual, cnStart: b.cnStart, cnPlanStart: b.cnPlanStart, cnPlanEnd: cnPlan.date, cnPlanMonth: cnPlan.date ? '' : cnPlan.month, cnPlanCalc, auActual: b.auActual, auStart: b.auStart, auPlanStart: b.auPlanStart, auPlanEnd: b.auPlanEnd,
+      cnActual: b.cnActual, cnStart: b.cnStart, cnPlanStart: b.cnPlanStart, cnPlanEnd: cnPlan.date, cnPlanMonth: cnPlan.date ? '' : cnPlan.month, cnPlanCalc, cnForecast, auActual: b.auActual, auStart: b.auStart, auPlanStart: b.auPlanStart, auPlanEnd: b.auPlanEnd,
       ...finishDates(b, lt, p, today),
       planStart: b.planStart, planEnd: b.planEnd, expectedEnd: b.expectedEnd, delay: b.delay, cnMrp: b.cnMrp, auMrp: b.auMrp, overdue: Boolean(b.overdue), locked: Boolean(b.locked), warnings: b.warnings || [],
       live: live && {
@@ -444,9 +553,12 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
     });
     dealership.all = dealerOverview(dealersAll, rows, today);
   }
-  return { today, counts, dealership, completed: board.completed, crmDone, averages: board.averages, settings, rows: sortLineRows(rows.filter(r => !r.planningExcluded)), auForecast,
+  const lineRows = sortLineRows(rows.filter(r => !r.planningExcluded)), typed = lineRows.filter(r => r.cnForecast);
+  return { today, counts, dealership, completed: board.completed, crmDone, averages: board.averages, settings, rows: lineRows, auForecast,
+    // cars on the line whose 国内下线时间 is Longtree's hand-typed day, and the Feishu column it is read from ('' = none read)
+    cnForecast: { field: typed.find(r => r.cnForecast.field)?.cnForecast.field || '', count: typed.length },
     buildPlan: buildPlan ? { months: buildPlan.months, calendar: 'VIC 2026 + 2027 Draft V3' } : null,
-    plan: activePlan ? { name: activePlan.name, files: activePlan.files, activeUntil: activePlan.activeUntil, count: activePlan.rows.length } : null };
+    plan: activePlan ? { name: activePlan.name, source: activePlan.source || 'workbook', fallback: Boolean(activePlan.fallback), files: activePlan.files || [], activeUntil: activePlan.activeUntil || '', count: activePlan.rows.length } : null };
 }
 /** A vehicle at (or on its way to) one of our dealerships, shaped like a production-line row. */
 function dealerRow(d, v, dealerName, today) {
@@ -454,7 +566,7 @@ function dealerRow(d, v, dealerName, today) {
   return { id: `dealer-${d.slug}-${v.via || v.where}-${v.chassis}`, chassis: v.chassis, empty: false, line: prefix === 'SRV' || prefix === 'SRM' ? prefix : 'Towable', source: 'Dealer Portal', group: 'dealership', portalGroup: 'dealership', status: '',
     regent: '', regentRank: 99, regentDerived: false, ltRank: 0, ltField: '', ltDate: '', today, orderRow: null, forecast: '', planOrder: null, planRef: '', planWeld: '', planAssembly: '', issues: [],
     dealer: dealerName, model: v.model, range: prefix, customer: v.customer, orderId: '', production: null,
-    cnActual: '', cnStart: '', cnPlanStart: '', cnPlanEnd: '', cnPlanMonth: '', cnPlanCalc: null, auActual: '', auStart: '', auPlanStart: '', auPlanEnd: '', cnEnd: '', cnEndActual: false, auEnd: '', auEndActual: false,
+    cnActual: '', cnStart: '', cnPlanStart: '', cnPlanEnd: '', cnPlanMonth: '', cnPlanCalc: null, cnForecast: null, auActual: '', auStart: '', auPlanStart: '', auPlanEnd: '', cnEnd: '', cnEndActual: false, auEnd: '', auEndActual: false,
     planStart: '', planEnd: '', expectedEnd: '', delay: null, cnMrp: '', auMrp: '', overdue: false, locked: false, warnings: [], live: null,
     dealerSite: { slug: d.slug, where: v.where, via: v.via || 'pgi', category: v.category, since: v.since, days: v.days, arrive: v.arrive || '', target: d.target } };
 }
@@ -509,10 +621,11 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
   return { ...summary, today: first ? { date: first, ...capacity.get(first) } : null, last: queue.reduce((m, r) => (r.auEnd > m ? r.auEnd : m), '') };
 }
 
-/** CN finish for sorting: actual, else the plan day, else the end of the plan month (2027-01 → 2027-01-32).
+/** CN finish for sorting: actual, else Longtree's hand-typed expected day (cnForecast), else the plan day, else the end
+ *  of the plan month (2027-01 → 2027-01-32).
  *  A worked-out day (cnPlanCalc) is deliberately not used here: this key orders 国内生产 in the AU finish queue and in the
  *  line order that overwrites the Orderlist, and those must not move because a date was estimated. The page sorts by it. */
-export const cnFinishKey = r => (r.cnEndActual ? r.cnEnd : r.cnPlanEnd || (r.cnPlanMonth ? `${r.cnPlanMonth}-32` : '')) || '';
+export const cnFinishKey = r => (r.cnEndActual ? r.cnEnd : r.cnForecast?.date || r.cnPlanEnd || (r.cnPlanMonth ? `${r.cnPlanMonth}-32` : '')) || '';
 /** Port ETA: only the Dealer Portal Shipment page (tmssystem Vessel movements & ETA) — never filled in from Longtree
  *  (Feishu) dates or our own estimates. No vehicle on the Shipment page = no ETA. */
 export function etaKey(r) {
@@ -608,7 +721,7 @@ function portalOrderDetails(raw, today) {
 export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = SOURCE_TTL_MS, portal, board = loadPortalBoard(), sap = null } = {}) {
   const calendar = loadWorkCalendar();
   const sources = {
-    longtree: { configured: Boolean(env.LONGTREE_APP_ID && env.LONGTREE_APP_SECRET), load: async () => parseLongtree(await feishuRecords(env, fetcher)) },
+    longtree: { configured: Boolean(env.LONGTREE_APP_ID && env.LONGTREE_APP_SECRET), load: async () => parseLongtree(await feishuRecords(env, fetcher), { forecastField: env.LONGTREE_FORECAST_FIELD }) },
     prod: { configured: Boolean(env.PROD_REPORT_EMAIL && env.PROD_REPORT_PASSWORD), load: async () => parseProdReport(await prodReportRows(env, fetcher)) },
   };
   const state = Object.fromEntries(Object.keys(sources).map(k => [k, { data: new Map(), at: '', error: '', count: 0 }]));

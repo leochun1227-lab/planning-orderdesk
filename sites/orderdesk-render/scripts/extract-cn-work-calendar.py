@@ -10,6 +10,9 @@ the factory does work). Everything else (周末休息, 工厂停排, 元旦 / �
 With several workbooks (e.g. next year's calendar) the days of a later one replace the same days of an earlier one.
 The script stops when a day is missing, sits in the wrong weekday column or has a label it does not know, and prints
 each month's working days next to the 目标工作日 of 月度汇总.
+
+Hand corrections (data/cn-work-calendar-adjust.json, next to the output) are never touched: they keep applying on top of
+the new file. The script lists them at the end and says which ones the new workbook already agrees with (safe to delete).
 """
 import datetime as dt
 import json
@@ -82,6 +85,14 @@ def main(*args):
     for m in sorted({k[:7] for k in keys}):
         n, t = sum(1 for k in workdays if k.startswith(m)), targets.get(m)
         print(f'  {m}  {n:>2} working days' + ('' if t is None else f'  (目标 {t}{"" if n == t else f"，相差 {n - t:+d}"})'))
+    adjust_path = os.path.join(os.path.dirname(os.path.abspath(out)), 'cn-work-calendar-adjust.json')
+    if os.path.exists(adjust_path):
+        with open(adjust_path, encoding='utf-8') as f:
+            adjust = json.load(f)
+        worked = set(workdays)
+        for kind, label, same in (('off', '不排产', lambda d: d not in worked), ('on', '排产', lambda d: d in worked)):
+            for day, reason in sorted((adjust.get(kind) or {}).items()):
+                print(f'  手工调整 {day} {label}：{reason}' + ('  ← 新日历已经是这样，可以从 cn-work-calendar-adjust.json 删掉' if same(day) else ''))
 
 
 if __name__ == '__main__':
