@@ -54,6 +54,11 @@ export function replayInventoryBasis({ line, report, capacity, dealers = [], inc
   const pendingCn = [];
   for (const r of line.rows.filter(r => fixed.has(r.group) && !r.empty)) {
     const a = by.get(norm(r.chassis));
+    // SRV / SRM on Portal weeks keep them (stock adjustments are Towable-only); one without a week has no date to hold.
+    if (r.portalWeek !== undefined && capacityKind(r.model) !== 'towable') {
+      if (r.auEnd && !take(r.auEnd, capacityKind(r.model))) throw new Error(`前序产能冲突 / Fixed capacity conflict: ${r.auEnd}`);
+      continue;
+    }
     if (r.group === 'locked') {
       if (a?.action === 'cancel') {
         r.group = 'customers'; r.returnedToPool = true; r.locked = false; r.inventoryAdjustment = 'returnToPool';
@@ -134,7 +139,8 @@ function replayStockSlots({ line, report, capacity, dealers, includeRolling }) {
     }
     if (a.reallocated) { r.originalDealer ||= r.dealer; r.dealer = a.proposedDealer || dealers.find(d => d.slug === a.to)?.name || r.dealer; r.plannedReallocation = true; changed.push(r.chassis); }
   }
-  const dated = line.rows.filter(r => !r.empty && !r.planningExcluded && (fixed.has(r.group) || includeRolling && r.group === 'rolling'));
+  const dated = line.rows.filter(r => !r.empty && !r.planningExcluded && (fixed.has(r.group) || includeRolling && r.group === 'rolling')
+    && !(r.portalWeek === '' && capacityKind(r.model) !== 'towable')); // an SRV / SRM missing from the Portal schedule has no date
   const lastLocked = dated.filter(r => r.group === 'locked' && capacityKind(r.model) === 'towable').map(r => r.auEnd).filter(Boolean).sort().at(-1) || '';
   const physicalEnd = dated.filter(r => ['au', 'sea', 'cn'].includes(r.group) && capacityKind(r.model) === 'towable').map(r => r.auEnd).filter(Boolean).sort().at(-1) || line.today;
   const boundary = lastLocked || physicalEnd;

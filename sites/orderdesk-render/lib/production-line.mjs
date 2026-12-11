@@ -17,6 +17,7 @@ import { dealerSnapshot, dealerNeeds, pickRolling, dealerMonthly, withTransport,
 import { DISPLAY_MODELS, NOT_ON_YARD, modelPolicy } from './stock-forecast.mjs';
 import { loadWorkCalendar, towableQuantities, planQuantities, dailyCapacity, capacityKind, buildPlanSlots } from './build-plan.mjs';
 import { loadCnCalendar, deriveCnFinish } from './cn-calendar.mjs';
+import { campervanWeeks, fitCampervanWeeks, loadMotorhomeScheduleCode } from './campervan-schedule.mjs';
 
 // Longtree plan snapshot (Nov + Dec 2026 + Jan 2027 workbooks). Since 2026-12-10 the line reads Longtree's plan from the
 // Feishu table itself (longtreePlan below) and no workbook has to be loaded any more. The snapshot is only still read
@@ -382,7 +383,7 @@ export function issuesFor({ b, group, lt, au, sap = {}, regent, today }) {
   return out;
 }
 
-export function buildProductionLine({ board, orders, longtree, prod, portal, today, settings, plan = null, legacyPlan = null, tms = new Map(), buildPlan = null, auCapacity = null, dealers = null, rollingSize = ROLLING_SIZE, rollingAdmissions = [], rollingSchedule = null, inventoryBasis = null, displayModels = DISPLAY_MODELS, notOnYardModels = NOT_ON_YARD }) {
+export function buildProductionLine({ board, orders, longtree, prod, portal, today, settings, plan = null, legacyPlan = null, tms = new Map(), buildPlan = null, auCapacity = null, campervanWeeks = null, campervanWeeksError = '', dealers = null, rollingSize = ROLLING_SIZE, rollingAdmissions = [], rollingSchedule = null, inventoryBasis = null, displayModels = DISPLAY_MODELS, notOnYardModels = NOT_ON_YARD }) {
   const activePlan = plan && (!plan.activeUntil || today <= plan.activeUntil) ? plan : null;
   const seen = new Map();
   for (const r of board.rows) { const c = r.empty ? '' : normalizeChassis(r.chassis); if (c) seen.set(c, [...(seen.get(c) || []), r.group]); }
@@ -467,6 +468,8 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
   // Rebuild after physical/locked grouping: signed Towable Customer only, independent of dealer stock needs.
   for (const r of rows) if (r.group === 'rolling') r.group = 'customers';
   let dealership = null, dealersAll = null, shown = null, lockedLast = today, rollingEnd = today;
+  // SRV / SRM: their week in the Portal motorhome schedule is their AU finish, fixed (Planning, 2026-12-11).
+  if (campervanWeeks) for (const r of rows) if (!r.empty && capacityKind(r.model) !== 'towable') r.portalWeek = campervanWeeks.byChassis.get(normalizeChassis(r.chassis))?.date || '';
   const preparedBasis = auCapacity ? forecastAuFinish(rows, auCapacity, today, inventoryBasis, dealers || []).basisReplay || null : null;
   auCapacity = effectiveSimulationCapacity(inventoryBasis, auCapacity);
   if (dealers) {
@@ -557,6 +560,7 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
   return { today, counts, dealership, completed: board.completed, crmDone, averages: board.averages, settings, rows: lineRows, auForecast,
     // cars on the line whose 国内下线时间 is Longtree's hand-typed day, and the Feishu column it is read from ('' = none read)
     cnForecast: { field: typed.find(r => r.cnForecast.field)?.cnForecast.field || '', count: typed.length },
+    campervanWeeksError: campervanWeeks ? '' : campervanWeeksError,
     buildPlan: buildPlan ? { months: buildPlan.months, calendar: 'VIC 2026 + 2027 Draft V3' } : null,
     plan: activePlan ? { name: activePlan.name, source: activePlan.source || 'workbook', fallback: Boolean(activePlan.fallback), files: activePlan.files || [], activeUntil: activePlan.activeUntil || '', count: activePlan.rows.length } : null };
 }
@@ -589,9 +593,19 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
     ...of('locked').sort(by(num(r => r.planOrder), asc(r => r.chassis))),
     ...of('rolling').sort(by(num(r => r.rollingOrder), asc(r => r.chassis))),
   ];
-  const used = { towable: 0, srm: 0, srv: 0 }, summary = { towable: 0, srm: 0, srv: 0, overflow: 0 };
+  const used = { towable: 0, srm: 0, srv: 0 }, summary = { towable: 0, srm: 0, srv: 0, overflow: 0, notInPortal: 0 };
+  // SRV / SRM with Portal weeks (r.portalWeek is set, '' = not in the Portal schedule): the week is the AU finish, fixed;
+  // they never take a queue place. Without weeks (Portal schedule not read) the old monthly SRM / SRV split applies.
+  const fixedWeeks = rows.some(r => r.portalWeek !== undefined);
   if (!preparedBasis) for (const [order, r] of queue.entries()) {
     const kind = capacityKind(r.model);
+    if (fixedWeeks && kind !== 'towable') {
+      if (r.portalWeek) { r.auEnd = r.portalWeek; r.auEndActual = false; r.auForecast = { kind, order, fixed: 'portal', perDay: capacity.get(r.portalWeek)?.[kind] || 0, stage: r.live?.location || '' }; summary[kind]++; }
+      else { r.auEnd = ''; r.auForecast = { kind, order, note: 'notInPortal' }; summary.notInPortal++; }
+      const ship = r.live?.ship, arrive = ship && !ship.arrived ? ship.eta || '' : '';
+      if (arrive && r.auEnd && r.auEnd < arrive) r.auForecast.beforeArrival = arrive;
+      continue;
+    }
     if (r.group === 'rolling' && r.rollingNotBefore) {
       while (slots[kind][used[kind]] && slots[kind][used[kind]][0] < r.rollingNotBefore) used[kind]++;
     }
@@ -617,6 +631,7 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
   }
   for (const g of ['au', 'sea', 'cn', 'locked', 'rolling']) summary[g] = queue.filter(r => r.group === g && !r.planningExcluded).reduce((m, r) => ({ first: m.first && m.first < r.auEnd ? m.first : r.auEnd, last: r.auEnd > m.last ? r.auEnd : m.last, n: m.n + 1 }), { first: '', last: '', n: 0 });
   summary.beforeArrival = queue.filter(r => r.auForecast?.beforeArrival).length;
+  summary.campervanWeeks = fixedWeeks;
   const first = [...capacity.keys()].filter(d => d >= today).sort()[0];
   return { ...summary, today: first ? { date: first, ...capacity.get(first) } : null, last: queue.reduce((m, r) => (r.auEnd > m ? r.auEnd : m), '') };
 }
@@ -718,7 +733,7 @@ function portalOrderDetails(raw, today) {
   }
   return details;
 }
-export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = SOURCE_TTL_MS, portal, board = loadPortalBoard(), sap = null } = {}) {
+export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = SOURCE_TTL_MS, portal, board = loadPortalBoard(), sap = null, motorhomeCode = loadMotorhomeScheduleCode().catch(e => ({ error: e })) } = {}) {
   const calendar = loadWorkCalendar();
   const sources = {
     longtree: { configured: Boolean(env.LONGTREE_APP_ID && env.LONGTREE_APP_SECRET), load: async () => parseLongtree(await feishuRecords(env, fetcher), { forecastField: env.LONGTREE_FORECAST_FIELD }) },
@@ -753,11 +768,16 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
   }
   // The Production & dispatch plan is re-read every 5 minutes (portal-source); recomputed only when it changed.
   let planCache = null;
-  function portalPlan(plan) {
-    if (!plan) return { buildPlan: null, auCapacity: null };
+  async function portalPlan(plan) {
+    if (!plan) return { buildPlan: null, auCapacity: null, campervanWeeks: null };
     if (planCache?.key === plan.key) return planCache;
     const r = plan.raw, plans = { dispatchPlan: r.dispatchPlan, motorhomePlans: { 2026: r.mhPlan2026, 2027: r.mhPlan2027 } };
-    planCache = { key: plan.key, buildPlan: buildPlanSlots(towableQuantities(plans), calendar), auCapacity: dailyCapacity(planQuantities({ ...plans, modelNames: r.mhModels }), calendar),
+    // SRV / SRM weeks from the Portal schedule (its own code). If that fails, the old monthly SRM / SRV split stays.
+    let weeks = null, weeksError = '';
+    try { const code = await motorhomeCode; if (code?.error) throw code.error; weeks = r.motorhome ? campervanWeeks(r.motorhome, code) : null; if (!weeks) weeksError = 'no motorhomeSchedule'; }
+    catch (e) { weeksError = e instanceof Error ? e.message : String(e); }
+    const monthly = dailyCapacity(planQuantities({ ...plans, modelNames: r.mhModels }), calendar);
+    planCache = { key: plan.key, buildPlan: buildPlanSlots(towableQuantities(plans), calendar), auCapacity: weeks ? fitCampervanWeeks(monthly, weeks) : monthly, campervanWeeks: weeks, campervanWeeksError: weeksError,
       updatedAt: [r.dispatchPlan?.['2026']?.updatedAt, r.dispatchPlan?.['2027']?.updatedAt].filter(Boolean).sort().pop() || '' };
     return planCache;
   }
@@ -768,9 +788,9 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
       if (force || stale) inflight ??= refresh(force).finally(() => { inflight = null; });
       const first = Object.values(loaded).length < Object.keys(sources).length;
       const [copy] = await Promise.all([portal.current({ force }), force || first ? inflight : null]);
-      const pb = { ...(await portalBoard(copy, today)), ...portalPlan(copy.plan) };
+      const pb = { ...(await portalBoard(copy, today)), ...(await portalPlan(copy.plan)) };
       const sapCopy = sap ? await sap.current() : { rows: new Map(), at: '', count: 0, error: 'not configured' };
-      return { refreshing: Boolean(inflight) || copy.refreshing, longtree: state.longtree.data, prod: state.prod.data, portal: sapCopy.rows, board: pb.board, settings: pb.settings, tms: pb.tms, buildPlan: pb.buildPlan, auCapacity: pb.auCapacity, dealers: pb.dealers, forecastDealers: pb.forecastDealers,
+      return { refreshing: Boolean(inflight) || copy.refreshing, longtree: state.longtree.data, prod: state.prod.data, portal: sapCopy.rows, board: pb.board, settings: pb.settings, tms: pb.tms, buildPlan: pb.buildPlan, auCapacity: pb.auCapacity, campervanWeeks: pb.campervanWeeks, campervanWeeksError: pb.campervanWeeksError, dealers: pb.dealers, forecastDealers: pb.forecastDealers,
         status: { ...Object.fromEntries(Object.entries(state).map(([k, v]) => [k, { at: v.at, error: v.error, count: v.count, configured: sources[k].configured }])), portal: { at: copy.at, error: copy.error || '', count: pb.board.rows.length, configured: true }, sap: { at: sapCopy.at, error: sapCopy.error, count: sapCopy.count, configured: Boolean(sap) }, tms: { at: pb.tmsAt, error: pb.tms.size ? '' : (copy.error || 'no data'), count: pb.tms.size, configured: true }, plan: { at: copy.plan?.at || '', updatedAt: pb.updatedAt || '', error: copy.planError || '', count: pb.auCapacity?.size || 0, configured: true }, dealers: { at: copy.at, error: pb.dealersError || '', count: pb.dealers ? pb.dealers.reduce((n, d) => n + d.vehicles.length, 0) : 0, configured: true } } };
     },
   };

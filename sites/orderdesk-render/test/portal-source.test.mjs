@@ -24,7 +24,8 @@ for (const failPlan of [false, true]) {
     const boardGate = new Promise(r => { release = r; });
     const fetcher = async url => {
       if (PORTAL_PLAN_SOURCES.some(([, path]) => url.endsWith(`/${path}.json`))) {
-        if (failPlan) throw new Error('plan unavailable');
+        // motorhomeSchedule is read by the board copy too: fail only the plan's own node
+        if (failPlan && url.endsWith('/productionDispatchPlanning.json')) throw new Error('plan unavailable');
         return { ok: true, json: async () => ({ total: 288 }) };
       }
       await boardGate;

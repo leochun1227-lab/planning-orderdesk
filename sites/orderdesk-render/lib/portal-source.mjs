@@ -10,9 +10,10 @@ export const PORTAL_TTL_MS = 2 * 60 * 60 * 1000;
 // (container / vessel / ETA per chassis, ~2.4 MB), shown on the production line.
 // + the five dealerships' yards, transit overrides and handovers (dealership.mjs, ~2.5 MB).
 export const PORTAL_EXTRA_SOURCES = [['tms', 'tmssystem'], ...PORTAL_DEALER_SOURCES];
-// The Production & dispatch plan (monthly totals, SRM / SRV quantities, model names): a few KB, so it is
-// re-read every 5 minutes on its own; the AU finish forecast follows a Portal change within minutes.
-export const PORTAL_PLAN_SOURCES = [['dispatchPlan', 'productionDispatchPlanning'], ['mhPlan2026', 'motorhomeSchedule/plans/2026'], ['mhPlan2027', 'motorhomeSchedule/plans/2027'], ['mhModels', 'motorhomeSchedule/models']];
+// The Production & dispatch plan (monthly totals) and the motorhome schedule (SRM / SRV quantities, model names, and the
+// saved schedule + orders that give each SRV / SRM its week, ~200 KB): re-read every 5 minutes on their own, so the AU
+// finish forecast follows a Portal change within minutes. mhPlan2026 / mhPlan2027 / mhModels are cut from the schedule.
+export const PORTAL_PLAN_SOURCES = [['dispatchPlan', 'productionDispatchPlanning'], ['motorhome', 'motorhomeSchedule']];
 export const PORTAL_PLAN_TTL_MS = 5 * 60 * 1000;
 
 export function createPortalSource({ url = PORTAL_DATABASE_URL, ttlMs = PORTAL_TTL_MS, planTtlMs = PORTAL_PLAN_TTL_MS, fetcher = fetch } = {}) {
@@ -33,6 +34,7 @@ export function createPortalSource({ url = PORTAL_DATABASE_URL, ttlMs = PORTAL_T
   async function loadPlan() {
     try {
       const raw = Object.fromEntries(await Promise.all(PORTAL_PLAN_SOURCES.map(async ([name, path]) => [name, await get(path)])));
+      Object.assign(raw, { mhPlan2026: raw.motorhome?.plans?.['2026'], mhPlan2027: raw.motorhome?.plans?.['2027'], mhModels: raw.motorhome?.models });
       plan = { at: new Date().toISOString(), raw, key: JSON.stringify(raw) }; planError = '';
     } catch (e) { planError = e instanceof Error ? e.message : String(e); if (!plan) throw e; }
     return plan;

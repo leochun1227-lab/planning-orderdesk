@@ -149,6 +149,16 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 - **旧 Excel 快照**（`data/longtree-plan-2026-11-12.json`）不再决定锁定线和顺序，也不用更新。只剩一个用途：12-10 当天已经上线、飞书里没有计划日期的在产车（11 / 12 月计划的尾巴），国内下线时间继续显示原计划表的日期，直到下线（`LEGACY_PLAN_DAY`）。这些车都下线后可以把这个文件和两个脚本删掉。
 - **保险**：飞书里一个「钣焊计划上线日期」都没读到时（刚启动还没读完、或者网站用的飞书应用看不到这几个字段），在旧 Excel 计划到期（2027-01-31）前暂时沿用旧 Excel 计划，产线和上线前一样，排产锁定线上方会提示「⚠ 飞书里没有读到…」；到期后锁定线为空，同样有 ⚠ 提示。读取飞书失败时 Longtree 标红，自动覆盖排产表、应用库存调整本来就要求所有来源正常，这时不会执行。
 
+### 产线：SRV / SRM 澳洲下线按 Dealer Portal 房车排程的周，Towable 排在周围（2026-12-11）
+
+- **SRV / SRM**（Planning）：澳洲下线时间 = Dealer Portal 房车排程页（`/motorhome-schedule/schedule/srv`、`/srm`）的「Month / week commencing」，固定不动，不再按月度数量往后排队。页面上标「Portal 排程 · SRM 周」。Portal 排程里找不到的车不给日期，标「Portal 排程里没有」。
+- **这一列是 Portal 页面现算的**，不是存好的字段，所以把 Portal 自己的排程代码原样打包进来（`vendor/portal/portal-motorhome-schedule.cjs`，来源提交记在 `MOTORHOME_SOURCE_COMMIT`；Portal 改了排程逻辑后跑 `scripts/build-portal-motorhome-schedule.sh /path/to/dealertest2` 重新打包）。原来的看板包 `portal-board.cjs` 没动。
+- **数据**：每 5 分钟读一次整个 `motorhomeSchedule` 节点（约 200 KB，原来只读其中的 plans/2026、plans/2027、models），Portal 那边挪了车几分钟内就跟上。
+- **Towable 的产能按周算**：这一周的总产能（还是 Portal「Production & dispatch」的月度总数分到 VIC 日历的每个工作日）减去 Portal 在这一周排的 SRV / SRM 位置（没放车的空位也算），剩下的分给这一周的工作日；Towable 还是按原来的顺序（澳洲生产 → 海运 → 国内生产 → 排产锁定线 → 滚动）往里排。代码：`lib/campervan-schedule.mjs`。
+- 库存调整预测（延期、取消、Reallocation）只动 Towable，不会把 SRV / SRM 挪离它的周。
+- 读不到 Portal 排程时，自动退回原来的做法（SRV / SRM 按月度数量分到每天），澳洲生产页签上方会有 ⚠ 提示。
+- 注意：Portal 有车排在 VIC 日历整周不上班的周（2026-12-11 读到：2027-01-04 周 5 台 SRM、2027-06-28 周 11 台 SRV、2027-12-27 周 4 个位置），这些照 Portal 的日期显示，那几周本来就没有 Towable 产能可扣。
+
 ### 产线列：国内下线时间——飞书「预计发布」手填优先，日历可以手工调整（2026-12-11）
 
 - **手填优先**（Planning）：Longtree 会在飞书加一列「预计发布」。这一列手填了日期的车，国内下线时间用手填的日期，标「预计」；没填的继续用网站排出来的（飞书 `总装计划入库日期`，没有就推算）。顺序是：实际入库 → 手填预计 → 计划入库 → 推算。已下线的车只看实际日期。
