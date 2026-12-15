@@ -8,7 +8,7 @@ import './orderlist-sync.css';
 type Example = { chassis: string; before: string; after: string };
 type Payload = { enabled: boolean; configured: boolean; notReady: string[]; sapAt: string; before: { vans: number };
   summary: { vans: number; slotsDropped: number; newVans: number; auEnd: number; keptForecast: number; noForecast: number; shipEta: number; salesOrder: number; productionOrder: number; vin: number; keptNotInOrderdesk: number; cancelledDropped: number; droppedFields: Record<string, number> };
-  diff: { added: string[]; removed: string[]; changed: Record<string, number>; examples: Record<string, Example[]> };
+  diff: { added: string[]; removed: string[]; changed: Record<string, number>; examples: Record<string, Example[]>; reordered?: boolean };
   last: { at: string; by: string; trigger: string; vans: number; added: number; removed: number } | null };
 const time = (v?: string) => v ? new Date(v).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -35,7 +35,7 @@ export default function PortalScheduleSync({ zh }: { zh: boolean }) {
     {open && <div className="os-backdrop" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
       <section className="os-dialog" role="dialog" aria-label="Dealer Portal schedule">
         <header className="os-head"><div><h2>{L('Orderdesk → Dealer Portal schedule', 'Orderdesk → Dealer Portal schedule')}</h2>
-          <p>{L('一车一行（不留空位）。预计生产日期 = 产线澳洲下线；Regent Production = Regent 生产；Shipment = 未到港的船期 ETA；Sales Order / Production Order 来自 SAP。Excel 划掉的字段删除；Excel 没列、Portal 还在读的（BOM Number、PO Number 等）保留原值不更新；dealerprice、hotdip 删除。Vin Number = SAP 的真实 VIN。', 'One row per van. Forecast Production Date = line AU finish; SAP Sales / Production Order; old fields the Portal still reads are kept unchanged.')}</p></div>
+          <p>{L('一车一行（不留空位），按预计生产日期（澳洲下线）从早到晚排，同一天按产线顺序，没有日期的在最后。预计生产日期 = 产线澳洲下线；Regent Production = Regent 生产；Shipment = 未到港的船期 ETA；Sales Order / Production Order 来自 SAP。Excel 划掉的字段删除；Excel 没列、Portal 还在读的（BOM Number、PO Number 等）保留原值不更新；dealerprice、hotdip 删除。Vin Number = SAP 的真实 VIN。', 'One row per van. Forecast Production Date = line AU finish; SAP Sales / Production Order; old fields the Portal still reads are kept unchanged.')}</p></div>
           <button className="ra-btn" onClick={() => setOpen(false)}>×</button></header>
         {error && <div role="alert" className="message error"><AlertTriangle size={18}/>{error}</div>}
         {notice && <div role="status" className="message success"><Check size={18}/><span>{notice}</span></div>}

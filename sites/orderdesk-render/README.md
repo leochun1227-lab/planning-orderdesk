@@ -78,7 +78,7 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 
 Dealer Portal（dealerportal.onrender.com）的 Firebase `scheduling-dd672` 里的 `/schedule` 原来是 Planning Schedule Excel 的 Orderlist 复制过去的，现在改由 Orderdesk 写，字段按 Planning 的对应表（schedule.xlsx）。代码：`lib/portal-schedule.mjs`（生成）、`server/portal-schedule-sync.mjs`（写入）。
 
-- **一车一行，不留空位**，按排产表的顺序。Portal 里有、Orderdesk 没有的车（比如 Orderdesk 还没收进来的新单）原样留在最后；Orderdesk 已取消的车删掉。
+- **一车一行，不留空位，按 AU 完工时间排**（Planning 2026-12-15）：按 Forecast Production Date（产线澳洲下线）从早到晚写入，同一天按产线顺序，没有日期的放最后（按排产表顺序）。Portal 页面按数据库里的顺序显示，所以看到的就是这个顺序。只有顺序变了也会重新写。Portal 里有、Orderdesk 没有的车（比如 Orderdesk 还没收进来的新单）原样保留；Orderdesk 已取消的车删掉。
 - **Orderdesk 更新的字段**：Chassis、Dealer、Customer、Model、Model Year、Order Received Date、Plans Sent to Dealer、Signed Plans Received、Request Delivery Date（ASAP 写空，Portal 空值本来就显示 ASAP）、Forecast Production Date（= 产线澳洲下线 auEnd；不在产线上的已完工车保留原值，其余空）、Regent Production（= 排产表的 Regent 生产）、Shipment（船没到港时写 `yyyy/mm/dd - 船名航次`，否则用排产表的 Shipment）。日期都写成 `dd/mm/yyyy` 文本。
 - **SAP 的字段**：Sales Order Number（10 位）、Production Order（12 位，新字段，只有生产订单才写）、Vin Number（= SAP 的真实 VIN，Planning PC 每天推 SAP 时一起推，查询在 `planning-pc/Sync-SapGrGi.ps1` 的 `$vinSql`；原来这一列放的是生产状态文字，Excel 里划掉了，所以没有 VIN 的车这一列为空）。
 - **划掉的字段直接删**（Planning 2026-12-15）：Order Sent to Longtree、Purchase Order Sent、Price Date、Index1、Rank1、Rank2，以及旧的 Vin Number 文字。**Excel 没列、Portal 还在读的**（BOM Number、3110_price、LT Salesorder number、PO Number、Vendor、PO Date）保留原值不再更新。其余（dealerprice、hotdip）删除。

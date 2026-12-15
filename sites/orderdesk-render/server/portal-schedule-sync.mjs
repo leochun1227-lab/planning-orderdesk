@@ -49,11 +49,11 @@ export function createPortalScheduleSync({ env = {}, firebase, currentLine, sapO
       const before = oldVans(p.existing);
       if (before && p.rows.length < before * 0.9) return { skipped: `only ${p.rows.length} vans against ${before} now in /schedule — not written` };
       const diff = diffPortalSchedule(p.existing, p.rows);
-      if (!diff.added.length && !diff.removed.length && !Object.keys(diff.changed).length) return { skipped: 'no change' };
+      if (!diff.added.length && !diff.removed.length && !Object.keys(diff.changed).length && !diff.reordered) return { skipped: 'no change' };
       const at = now().toISOString(), id = at.replace(/[-:.TZ]/g, '').slice(0, 14);
       await firebase.put(`${PORTAL_SCHEDULE_STATE}/backups/${id}`, { at, vans: before, gz: gzipSync(JSON.stringify(p.existing)).toString('base64') });
       await portal.put(PORTAL_SCHEDULE_PATH, p.rows);
-      const record = { at, by, trigger, vans: p.rows.length, hash: p.hash, added: diff.added.length, removed: diff.removed.length, changed: diff.changed, backup: id };
+      const record = { at, by, trigger, vans: p.rows.length, hash: p.hash, added: diff.added.length, removed: diff.removed.length, changed: diff.changed, reordered: diff.reordered, backup: id };
       await firebase.put(`${PORTAL_SCHEDULE_STATE}/last`, record);
       const backups = Object.keys((await firebase.get(`${PORTAL_SCHEDULE_STATE}/backups`, { shallow: 'true' })) || {}).sort();
       for (const old of backups.slice(0, Math.max(0, backups.length - KEEP_BACKUPS))) await firebase.put(`${PORTAL_SCHEDULE_STATE}/backups/${old}`, null);

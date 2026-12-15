@@ -17,8 +17,10 @@
 //   removed                  the fields Planning struck (old Vin Number text, Order Sent to Longtree, Purchase Order Sent,
 //                            Price Date, Index1, Rank1, Rank2; Planning 2026-12-15) and every other field (dealerprice, hotdip)
 //
-// Rows: the vans of the 排产表 (Orderlist) in its order, without the empty dealer slots ("不留了"); then the vans
-// /schedule has that Orderdesk does not (kept as they are), minus the ones Orderdesk has cancelled.
+// Rows: the vans of the 排产表 (Orderlist), without the empty dealer slots ("不留了"), plus the vans /schedule has that
+// Orderdesk does not (kept as they are), minus the ones Orderdesk has cancelled. Order (Planning, 2026-12-15): by
+// Forecast Production Date (AU finish), earliest first, so the Portal pages list them in that order; on the same day
+// the 产线 order; vans without a date last, in 排产表 order.
 // A van without an AU finish on the 产线 (completed, or still in an order pool) keeps the Forecast Production Date it
 // had when it is completed, and gets none otherwise.
 import { createHash } from 'node:crypto';
@@ -112,6 +114,12 @@ export function buildPortalSchedule({ state, lineRows = [], sapOrders = new Map(
     rows.push(Object.fromEntries(Object.entries(r).filter(([k, v]) => (KEPT_FIELDS.includes(k) || UPDATED_FIELDS.includes(k)) && k !== 'Vin Number' && text(v) !== '').map(([k, v]) => [k, text(v)])));
     summary.keptNotInOrderdesk++;
   }
+  // AU finish order: date, then the 产线's own order (lineRows come sorted), then the order they were added in.
+  const dayKey = v => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : '9999-99-99'; };
+  const linePos = new Map(lineRows.filter(r => r?.chassis && !r.empty).map((r, i) => [normalizeChassis(r.chassis), i]));
+  const keyed = rows.map((r, i) => ({ r, i, d: dayKey(r['Forecast Production Date']), l: linePos.get(normalizeChassis(r.Chassis)) ?? Infinity }));
+  keyed.sort((a, z) => (a.d < z.d ? -1 : a.d > z.d ? 1 : 0) || (a.l - z.l) || (a.i - z.i));
+  rows.splice(0, rows.length, ...keyed.map(x => x.r));
   return { rows, summary, hash: createHash('sha256').update(JSON.stringify(rows)).digest('hex').slice(0, 16) };
 }
 
@@ -130,5 +138,8 @@ export function diffPortalSchedule(existing, rows) {
     }
   }
   const kept = new Set(rows.map(r => normalizeChassis(r.Chassis)));
-  return { added, removed: [...old.keys()].filter(c => !kept.has(c)), changed, examples };
+  // the order matters too (the Portal pages list /schedule as it is stored)
+  const before = (Array.isArray(existing) ? existing : Object.values(existing || {})).map(r => normalizeChassis(r?.Chassis)).join('|');
+  const reordered = before !== rows.map(r => normalizeChassis(r.Chassis)).join('|');
+  return { added, removed: [...old.keys()].filter(c => !kept.has(c)), changed, examples, reordered };
 }

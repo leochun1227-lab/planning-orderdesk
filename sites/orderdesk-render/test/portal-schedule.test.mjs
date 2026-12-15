@@ -41,8 +41,8 @@ test('portal dates are dd/mm/yyyy text', () => {
 
 test('schedule rows: one per van in Orderlist order, Planning\'s fields updated, struck fields removed, unlisted Portal fields kept', () => {
   const { rows, summary } = buildPortalSchedule({ state: state(), lineRows, sapOrders, sapVins: new Map([['SRC260001', 'LRV123456789']]), existing });
-  assert.deepEqual(rows.map(r => r.Chassis), ['SRC260001', 'SRT260002', 'SRH260003', 'SRT266960'], 'no empty slot; the van Orderdesk lacks stays at the end; the cancelled one goes');
-  const [a, b, c, d] = rows;
+  assert.deepEqual(rows.map(r => r.Chassis), ['SRH260003', 'SRT260002', 'SRC260001', 'SRT266960'], 'by AU finish date (20/10/2026, 20/01/2027, 15/02/2027), no date last; no empty slot; the cancelled one goes');
+  const by = Object.fromEntries(rows.map(r => [r.Chassis, r])), [a, b, c, d] = ['SRC260001', 'SRT260002', 'SRH260003', 'SRT266960'].map(k => by[k]);
   assert.deepEqual(a, {
     'PO Number': '4500001', // not listed by Planning, read by the Portal: kept as it was
     Chassis: 'SRC260001', Dealer: 'Frankston', Customer: 'J Smith', Model: 'SRC20', 'Model Year': '2027', 'Order Received Date': '02/11/2026',
@@ -68,6 +68,15 @@ test('schedule rows: one per van in Orderlist order, Planning\'s fields updated,
   assert.equal(diff.changed['Forecast Production Date'], 1);
 });
 
+test('same AU finish day: the 产线 order decides; vans without a date keep the 排产表 order at the end', () => {
+  const s = state();
+  s.schedule.rows.push({ chassis: 'SRC-260004', dealer: 'Geelong' }, { chassis: 'SRC-260005', dealer: 'Geelong' });
+  s.orders['SRC-260004'] = order('SRC-260004'); s.orders['SRC-260005'] = order('SRC-260005');
+  const line = [{ chassis: 'SRC-260004', auEnd: '2027-02-15' }, { chassis: 'SRC-260001', auEnd: '2027-02-15' }, { chassis: 'SRT-260002', auEnd: '2027-01-20' }];
+  const { rows } = buildPortalSchedule({ state: s, lineRows: line, existing: [] });
+  assert.deepEqual(rows.map(r => r.Chassis), ['SRT260002', 'SRC260004', 'SRC260001', 'SRH260003', 'SRC260005']);
+});
+
 test('SAP VINs: chassis and VIN cleaned, rows without one left out', () => {
   assert.deepEqual([...foldSapVins([['src-260001', ' lrv123456789 '], ['SRT260002', ''], ['x', 'ABC123456'], 'bad'])], [['SRC260001', 'LRV123456789']]);
   assert.equal(foldSapVins(undefined).size, 0);
@@ -89,11 +98,14 @@ test('writing: off unless switched on; backs the old /schedule up first; writes 
   const r = await sync({ PORTAL_SCHEDULE_SYNC: 'on' }, portal, own).run({ trigger: 'manual', by: 'Leo' });
   assert.equal(r.written, true); assert.equal(r.vans, 4);
   const written = await portal.get('schedule');
-  assert.deepEqual(Object.values(written).map(x => x.Chassis), ['SRC260001', 'SRT260002', 'SRH260003', 'SRT266960']);
+  assert.deepEqual(Object.values(written).map(x => x.Chassis), ['SRH260003', 'SRT260002', 'SRC260001', 'SRT266960']);
   const backup = await own.get(`orderdesk/portal-schedule/backups/${r.backup}`);
   assert.equal(JSON.parse(gunzipSync(Buffer.from(backup.gz, 'base64'))).length, existing.length);
   assert.equal((await own.get('orderdesk/portal-schedule/last')).by, 'Leo');
   assert.deepEqual(await sync({ PORTAL_SCHEDULE_SYNC: 'on' }, portal, own).run(), { skipped: 'no change' });
+  // only the order differs: written again
+  await portal.put('schedule', [...Object.values(await portal.get('schedule'))].reverse());
+  assert.equal((await sync({ PORTAL_SCHEDULE_SYNC: 'on' }, portal, own).run()).reordered, true);
   // far fewer vans than are there: stop
   await portal.put('schedule', [...existing, ...Array.from({ length: 40 }, (_, i) => ({ Chassis: `SRC9${String(i).padStart(5, '0')}` }))]);
   const short = createPortalScheduleSync({ env: { PORTAL_SCHEDULE_SYNC: 'on' }, firebase: own, portalFirebase: portal, currentLine: async () => ({ line: { rows: [] }, state: { ...state(), orders: { ...state().orders, 'SRC-250009': order('SRC-250009') } }, sources: { status: {} } }), sapOrders: { current: async () => ({ rows: new Map() }) } });
