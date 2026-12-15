@@ -74,6 +74,18 @@ node --env-file=.env scripts/import-state.mjs backup.json --force
 
 如果改用 Microsoft Graph 云端读信（`MAIL_SYNC_MODE=graph`），服务器会每 `MAIL_SYNC_INTERVAL_MINUTES`（默认 15）分钟自动同步一次，取代原来的 Cloudflare Cron。
 
+## Orderdesk → Dealer Portal 的 schedule（2026-12-15）
+
+Dealer Portal（dealerportal.onrender.com）的 Firebase `scheduling-dd672` 里的 `/schedule` 原来是 Planning Schedule Excel 的 Orderlist 复制过去的，现在改由 Orderdesk 写，字段按 Planning 的对应表（schedule.xlsx）。代码：`lib/portal-schedule.mjs`（生成）、`server/portal-schedule-sync.mjs`（写入）。
+
+- **一车一行，不留空位**，按排产表的顺序。Portal 里有、Orderdesk 没有的车（比如 Orderdesk 还没收进来的新单）原样留在最后；Orderdesk 已取消的车删掉。
+- **Orderdesk 更新的字段**：Chassis、Dealer、Customer、Model、Model Year、Order Received Date、Plans Sent to Dealer、Signed Plans Received、Request Delivery Date（ASAP 写空，Portal 空值本来就显示 ASAP）、Forecast Production Date（= 产线澳洲下线 auEnd；不在产线上的已完工车保留原值，其余空）、Regent Production（= 排产表的 Regent 生产）、Shipment（船没到港时写 `yyyy/mm/dd - 船名航次`，否则用排产表的 Shipment）。日期都写成 `dd/mm/yyyy` 文本。
+- **SAP 的字段**：Sales Order Number（10 位）、Production Order（12 位，新字段，只有生产订单才写）、VIN（新字段，Planning PC 每天推 SAP 时一起推，查询在 `planning-pc/Sync-SapGrGi.ps1` 的 `$vinSql`）。原来的「Vin Number」Portal 当生产状态在用（含 red zone 就显示质检），所以不覆盖。
+- **划掉的 / 没列的字段**：Portal 还有页面在读的（Vin Number、Order Sent to Longtree、Purchase Order Sent、Price Date、Index1、Rank1、Rank2、BOM Number、3110_price、LT Salesorder number、PO Number、Vendor、PO Date）保留原值不再更新（新车从排产表带上能带的）；没有页面读的（dealerprice、hotdip）删除。
+- **什么时候写**：每天 07:00 / 22:00 排产表按产线覆盖之后、SAP Commerce 导入有变化之后、排产表页面「写入 Dealer Portal」按钮。只在内容有变化、产线所有数据源都读好时才写。
+- **开关**：Render 环境变量 `PORTAL_SCHEDULE_SYNC=on`，加上 Portal 数据库的写入凭证 `PORTAL_FIREBASE_SERVICE_ACCOUNT`（scheduling-dd672 的服务账号 JSON）。没开时按钮只做预览。
+- **安全**：每次写之前把原来的 `/schedule` 压缩备份到 Orderdesk 自己的 Firebase `orderdesk/portal-schedule/backups/<时间>`（留最近 10 份）；要写的车比现在少 10% 以上就不写。
+
 ## 订单来源：SAP Commerce（替代 CRM 邮件）
 
 排产表的订单数据可以不再来自 00:20 的 CRM 邮件，而是来自 commerceSalesList 每天约 05:30 写入 Firebase 的 SAP 订单（`/commerce/index`）。服务器每 10 分钟看一次它的同步编号（每次只读约 1 KB，不复制数据），每次新同步只导入一次；导入用的还是同一个 `applyReport`，排产位、取消释放等规则完全不变（`lib/commerce-import.mjs`）。

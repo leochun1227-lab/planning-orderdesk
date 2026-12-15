@@ -41,6 +41,7 @@ import { handlePlanningAgent, planningAgentStatus } from '../lib/planning-agent.
 import { syncMail, mailConfig, mailStatus } from '../lib/mail-sync.mjs';
 import { MailSyncError } from '../lib/outlook-report.mjs';
 import { loginPage } from './auth.mjs';
+import { createPortalScheduleSync } from './portal-schedule-sync.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(here, '../dist');
@@ -266,6 +267,26 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     })().finally(() => { orderlistAutoRun = null; });
     return orderlistAutoRun;
   };
+  // ---- Orderdesk → Dealer Portal /schedule (Planning, 2026-12-15) ----
+  // Written after the 07:00 / 22:00 排产表 overwrite slot, after a SAP Commerce import that changed orders, and from the
+  // button; PORTAL_SCHEDULE_SYNC=on + a Portal credential switch the writing on (the preview works without them).
+  const portalSchedule = createPortalScheduleSync({ env, firebase, currentLine, sapOrders });
+  let portalScheduleSlot = '';
+  app.runPortalScheduleAuto = ({ now = new Date() } = {}) => {
+    const slot = slotOf(now);
+    if (!portalSchedule.enabled || !slot || portalScheduleSlot === slot) return Promise.resolve({ skipped: 'not now' });
+    return portalSchedule.run({ trigger: 'scheduled', by: '自动 · 排产表覆盖后' }).then(r => { if (!String(r.skipped || '').startsWith('sources not ready')) portalScheduleSlot = slot; return r; });
+  };
+  app.runPortalScheduleAfterImport = () => portalSchedule.run({ trigger: 'commerce-import', by: '自动 · SAP Commerce 导入后' });
+  app.get('/api/portal-schedule', async () => {
+    try { return json(await portalSchedule.preview()); }
+    catch (e) { return json({ error: message(e, 'Dealer Portal schedule 暂时读取不到') }, 502); }
+  });
+  app.post('/api/portal-schedule', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try { return json(await portalSchedule.run({ trigger: 'manual', by: auth.user(c.req.raw)?.name || 'Planning' })); }
+    catch (e) { return json({ error: message(e, '写入 Dealer Portal 失败') }, 502); }
+  });
   const syncLast = state => { const l = state?.orderlistSync?.last; return l ? { ...l, moves: undefined } : null; };
   app.get('/api/orderlist-sync', async c => {
     try {
@@ -523,6 +544,8 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     const next = result.duplicate ? state : result.state;
     next.meta = { ...next.meta, lastReportDate: reportDate, commerceImport: { runId: meta.runId, sapRunAt: meta.lastRun, reportDate, importedAt: now, trigger, summary: result.summary, stats: { ...stats, heldAll: holdAll, skippedNeverInCrm: stats.skippedNeverInCrm.length } } };
     await store.writeState(next, etag);
+    if (!result.duplicate && (result.summary?.newCount || result.summary?.changedCount || result.summary?.cancelledCount))
+      app.runPortalScheduleAfterImport?.().catch(e => console.error('Portal /schedule write after import failed:', e.message));
     return info;
   }
   app.runCommerceImport = runCommerceImport;

@@ -40,11 +40,13 @@ if (app.commerceEnabled) {
 //   - take the customer names typed on the Portal's Reallocation page                (PORTAL_CUSTOMER_SYNC=false switches it off)
 //   - Regent 生产 from the live 产线 sources, at most every 30 minutes                  (PRODUCTION_STATUS_SYNC=false switches it off)
 //   - 排产表 Orderlist overwritten in production-line order, 07:00 / 22:00 Sydney (ORDERLIST_AUTO_SYNC=false / ORDERLIST_AUTO_HOURS)
+//   - then Dealer Portal /schedule written from Orderdesk, same slots (PORTAL_SCHEDULE_SYNC=on + PORTAL_FIREBASE_SERVICE_ACCOUNT)
 if (env.NODE_ENV === 'production') {
   const tick = () => app.runReallocationAuto().catch(e => console.error('Reallocation auto-apply failed:', e.message))
     .then(() => app.runPortalCustomerSync()).catch(e => console.error('Portal customer sync failed:', e.message))
     .then(() => app.runProductionStatusSync()).catch(e => console.error('Production status sync failed:', e.message))
-    .then(() => app.runOrderlistSyncAuto()).catch(e => console.error('Orderlist auto overwrite failed:', e.message));
+    .then(() => app.runOrderlistSyncAuto()).catch(e => console.error('Orderlist auto overwrite failed:', e.message))
+    .then(() => app.runPortalScheduleAuto()).catch(e => console.error('Portal /schedule write failed:', e.message));
   setTimeout(tick, 120000).unref(); setInterval(tick, 10 * 60000).unref();
 }
 

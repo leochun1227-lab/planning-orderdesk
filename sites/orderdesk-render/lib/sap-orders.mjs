@@ -38,6 +38,17 @@ export function foldSapOrders(body) {
   const planned = take(body.planned, 'plan'), production = take(body.production, 'production');
   return { rows, planned, production };
 }
+/** VIN per chassis (Planning, 2026-12-15: SER02 item 10 + OBJK → ZTSD002.SERNR2, plant 3111 for SRM / SRV, else 3091).
+ *  Optional in an upload: [[chassis, vin]]; rows without a VIN are left out. */
+export function foldSapVins(list) {
+  const out = new Map();
+  for (const r of Array.isArray(list) ? list : []) {
+    if (!Array.isArray(r)) continue;
+    const c = normalizeChassis(r[0]), vin = String(r[1] ?? '').replace(/\s+/g, '').toUpperCase();
+    if (c && /^[A-Z0-9]{4,20}$/.test(c) && /^[A-Z0-9]{6,20}$/.test(vin)) out.set(c, vin);
+  }
+  return out;
+}
 export const encodeSapOrders = rows => Object.fromEntries([...rows].map(([c, x]) => [c, FIELDS.map(f => x[f] || '').join('|')]));
 export const decodeSapOrders = obj => new Map(Object.entries(obj || {}).map(([c, s]) => { const v = String(s).split('|'); return [c, Object.fromEntries(FIELDS.map((f, i) => [f, v[i] || '']))]; }));
 
@@ -54,7 +65,7 @@ export function createSapOrdersSource(firebase, { path = SAP_ORDERS_PATH, ttlMs 
     async current() {
       if (!firebase) return { rows: new Map(), at: '', count: 0, error: 'not configured' };
       if (!cache || Date.now() - loadedAt > ttlMs) {
-        try { const v = (await firebase.get(path)) || {}; cache = { rows: decodeSapOrders(v.rows), at: v.at || '', count: Number(v.count) || 0, error: v.at ? '' : 'no upload yet' }; }
+        try { const v = (await firebase.get(path)) || {}; cache = { rows: decodeSapOrders(v.rows), vins: new Map(Object.entries(v.vins || {})), at: v.at || '', count: Number(v.count) || 0, error: v.at ? '' : 'no upload yet' }; }
         catch (e) { cache = { ...(cache || { rows: new Map(), at: '', count: 0 }), error: e instanceof Error ? e.message : String(e) }; }
         loadedAt = Date.now();
       }
@@ -64,10 +75,12 @@ export function createSapOrdersSource(firebase, { path = SAP_ORDERS_PATH, ttlMs 
       if (!firebase) throw new Error('Database not configured');
       const { rows, planned, production } = foldSapOrders(upload);
       if (!rows.size) throw new Error('No planned or production orders with a chassis');
-      const doc = { at: now.toISOString(), count: rows.size, plannedRows: planned, productionRows: production, source: clean(upload.source || 'SAP HANA', 60), rows: encodeSapOrders(rows) };
+      const vins = foldSapVins(upload.vins);
+      const doc = { at: now.toISOString(), count: rows.size, plannedRows: planned, productionRows: production, source: clean(upload.source || 'SAP HANA', 60), rows: encodeSapOrders(rows),
+        ...(vins.size ? { vins: Object.fromEntries(vins) } : {}) };
       await firebase.put(path, doc);
-      cache = { rows, at: doc.at, count: rows.size, error: '' }; loadedAt = Date.now();
-      return { at: doc.at, chassis: rows.size, planned, production };
+      cache = { rows, vins, at: doc.at, count: rows.size, error: '' }; loadedAt = Date.now();
+      return { at: doc.at, chassis: rows.size, planned, production, vins: vins.size };
     },
   };
 }

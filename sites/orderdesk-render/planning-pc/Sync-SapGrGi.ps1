@@ -97,7 +97,17 @@ JOIN "SAPHANADB"."OBJK" AS o ON o.OBKNR = s5.OBKNR
 LEFT JOIN "SAPHANADB"."VBAK" AS v ON v.VBELN = a.KDAUF
 WHERE a.PWERK = '3111' AND o.SERNR IS NOT NULL AND COALESCE(u.LOEKZ, '') <> 'X'
 '@
-$result=[ordered]@{ok=$false;at=(Get-Date).ToString('o');verifyOnly=[bool]$VerifyOnly;grRows=0;fgRows=0;giRows=0;uploaded=$false;message='';plannedRows=0;productionRows=0;ordersUploaded=$false;ordersMessage=''}
+# VIN per chassis (Planning, 2026-12-15): sales order serial number item 10 (SER02 + OBJK) → ZTSD002.SERNR2, plant 3111
+# for SRM / SRV, 3091 for the rest. Sent with the plan / production orders; a chassis without a VIN row is left out.
+$vinSql=@'
+SELECT DISTINCT obj."SERNR" AS "Chassis", a."SERNR2" AS "VIN Number"
+FROM "SAPHANADB"."SER02" s
+JOIN "SAPHANADB"."OBJK" obj ON s."MANDT" = obj."MANDT" AND s."OBKNR" = obj."OBKNR"
+LEFT JOIN "SAPHANADB"."ZTSD002" a ON a."MANDT" = obj."MANDT" AND a."SERNR" = obj."SERNR"
+ AND a."WERKS" = CASE WHEN LEFT(UPPER(TRIM(obj."SERNR")), 3) IN ('SRM', 'SRV') THEN '3111' ELSE '3091' END
+WHERE s."MANDT" = '800' AND s."POSNR" = '000010' AND a."SERNR2" IS NOT NULL AND a."SERNR2" <> ''
+'@
+$result=[ordered]@{ok=$false;at=(Get-Date).ToString('o');verifyOnly=[bool]$VerifyOnly;grRows=0;fgRows=0;giRows=0;uploaded=$false;message='';plannedRows=0;productionRows=0;vinRows=0;ordersUploaded=$false;ordersMessage=''}
 $connection=$null
 try{
   $sap=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'sap-settings.json') -Raw|ConvertFrom-Json
@@ -126,17 +136,18 @@ try{
   try{
     $planned=Read-Rows $connection $plannedSql @(3,4,5)
     $production=Read-Rows $connection $productionSql @(3,4,5)
-    $result.plannedRows=$planned.Count; $result.productionRows=$production.Count
+    $vins=@(); try{ $vins=Read-Rows $connection $vinSql @() }catch{ $result.vinMessage='VIN query failed: '+$_.Exception.Message }
+    $result.plannedRows=$planned.Count; $result.productionRows=$production.Count; $result.vinRows=$vins.Count; $result.sampleVin=@($vins|Select-Object -First 3)
     $result.samplePlanned=@($planned|Select-Object -First 3); $result.sampleProduction=@($production|Select-Object -First 3)
     if($planned.Count -lt 1 -and $production.Count -lt 1){throw 'SAP returned no planned or production orders for plant 3111 linked to a chassis; nothing was sent.'}
     if($VerifyOnly){$result.ordersMessage='Read-only check finished; nothing was sent.'}
     else{
-      $body='{"source":"SAP HANA '+$sap.server+'","planned":['+($planned -join ',')+'],"production":['+($production -join ',')+']}'
+      $body='{"source":"SAP HANA '+$sap.server+'","planned":['+($planned -join ',')+'],"production":['+($production -join ',')+'],"vins":['+($vins -join ',')+']}'
       $token=Unprotect-Value $agent.agentTokenProtected
       $uri=([Uri]$agent.siteUrl).GetLeftPart([UriPartial]::Authority)+'/api/sap-orders'
       $response=Invoke-RestMethod -Method Post -Uri $uri -Headers @{Authorization='Bearer '+$token} -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 180
       $token=$null
-      $result.ordersUploaded=$true;$result.ordersMessage="Website saved $($response.chassis) chassis (plan orders $($response.planned), production orders $($response.production))."
+      $result.ordersUploaded=$true;$result.ordersMessage="Website saved $($response.chassis) chassis (plan orders $($response.planned), production orders $($response.production), VIN $($response.vins))."
     }
   }catch{
     $result.ordersMessage='Plan / Production orders: '+$_.Exception.Message
