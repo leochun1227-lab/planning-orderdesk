@@ -35,7 +35,7 @@ export default function PortalScheduleSync({ zh }: { zh: boolean }) {
     {open && <div className="os-backdrop" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
       <section className="os-dialog" role="dialog" aria-label="Dealer Portal schedule">
         <header className="os-head"><div><h2>{L('Orderdesk → Dealer Portal schedule', 'Orderdesk → Dealer Portal schedule')}</h2>
-          <p>{L('一车一行（不留空位）。预计生产日期 = 产线澳洲下线；Regent Production = Regent 生产；Shipment = 未到港的船期 ETA；Sales Order / Production Order 来自 SAP。Portal 还在用的旧字段保留原值不更新，dealerprice、hotdip 删除。', 'One row per van. Forecast Production Date = line AU finish; SAP Sales / Production Order; old fields the Portal still reads are kept unchanged.')}</p></div>
+          <p>{L('一车一行（不留空位）。预计生产日期 = 产线澳洲下线；Regent Production = Regent 生产；Shipment = 未到港的船期 ETA；Sales Order / Production Order 来自 SAP。Excel 划掉的字段删除；Excel 没列、Portal 还在读的（BOM Number、PO Number 等）保留原值不更新；dealerprice、hotdip 删除。Vin Number = SAP 的真实 VIN。', 'One row per van. Forecast Production Date = line AU finish; SAP Sales / Production Order; old fields the Portal still reads are kept unchanged.')}</p></div>
           <button className="ra-btn" onClick={() => setOpen(false)}>×</button></header>
         {error && <div role="alert" className="message error"><AlertTriangle size={18}/>{error}</div>}
         {notice && <div role="status" className="message success"><Check size={18}/><span>{notice}</span></div>}
@@ -43,7 +43,7 @@ export default function PortalScheduleSync({ zh }: { zh: boolean }) {
         {data?.notReady?.length ? <div role="alert" className="message error"><AlertTriangle size={18}/>{L(`产线数据源还没读好（${data.notReady.join('、')}），现在不能写入`, `Sources not ready: ${data.notReady.join(', ')}`)}</div> : null}
         {s && d ? <div className="os-scroll" style={{ padding: '10px 14px' }}>
           <p>{L(`现在 Portal 里 ${data!.before.vans} 台 → 写入后 ${s.vans + s.keptNotInOrderdesk} 台：Orderdesk 排产表 ${s.vans} 台（新增 ${d.added.length}），Orderdesk 没有、原样保留 ${s.keptNotInOrderdesk} 台，已取消删除 ${s.cancelledDropped} 台；去掉空位 ${s.slotsDropped} 行。`, `${data!.before.vans} → ${s.vans + s.keptNotInOrderdesk} vans`)}</p>
-          <p>{L(`预计生产日期：产线 ${s.auEnd} 台，已完工保留原值 ${s.keptForecast} 台，没有日期 ${s.noForecast} 台。船期 ETA ${s.shipEta} 台。SAP：Sales Order ${s.salesOrder} 台，Production Order ${s.productionOrder} 台，VIN ${s.vin} 台。`, `Forecast: line ${s.auEnd}, kept ${s.keptForecast}, none ${s.noForecast}.`)}</p>
+          <p>{L(`预计生产日期：产线 ${s.auEnd} 台，已完工保留原值 ${s.keptForecast} 台，没有日期 ${s.noForecast} 台。船期 ETA ${s.shipEta} 台。SAP：Sales Order ${s.salesOrder} 台，Production Order ${s.productionOrder} 台，Vin Number（SAP）${s.vin} 台。`, `Forecast: line ${s.auEnd}, kept ${s.keptForecast}, none ${s.noForecast}.`)}</p>
           <table><thead><tr><th>{L('字段', 'Field')}</th><th>{L('变化台数', 'Changed')}</th><th>{L('例子（原 → 新）', 'Examples (before → after)')}</th></tr></thead>
             <tbody>{fields.map(([f, n]) => <tr key={f}><td><strong>{f}</strong></td><td className="num">{n}</td>
               <td className="dim">{(d.examples[f] || []).slice(0, 3).map(x => `${x.chassis}: ${x.before || '（空）'} → ${x.after || '（空）'}`).join('；')}</td></tr>)}</tbody></table>

@@ -39,21 +39,21 @@ test('portal dates are dd/mm/yyyy text', () => {
   assert.equal(portalDate(''), '');
 });
 
-test('schedule rows: one per van in Orderlist order, Planning\'s fields updated, struck fields kept, the rest removed', () => {
+test('schedule rows: one per van in Orderlist order, Planning\'s fields updated, struck fields removed, unlisted Portal fields kept', () => {
   const { rows, summary } = buildPortalSchedule({ state: state(), lineRows, sapOrders, sapVins: new Map([['SRC260001', 'LRV123456789']]), existing });
   assert.deepEqual(rows.map(r => r.Chassis), ['SRC260001', 'SRT260002', 'SRH260003', 'SRT266960'], 'no empty slot; the van Orderdesk lacks stays at the end; the cancelled one goes');
   const [a, b, c, d] = rows;
   assert.deepEqual(a, {
-    'Vin Number': 'Production Commenced Longtree', 'Purchase Order Sent': '06/11/2026', 'PO Number': '4500001', // kept as they were
+    'PO Number': '4500001', // not listed by Planning, read by the Portal: kept as it was
     Chassis: 'SRC260001', Dealer: 'Frankston', Customer: 'J Smith', Model: 'SRC20', 'Model Year': '2027', 'Order Received Date': '02/11/2026',
     'Plans Sent to Dealer': '03/11/2026', 'Signed Plans Received': '05/11/2026', 'Request Delivery Date': '01/03/2027',
     'Forecast Production Date': '15/02/2027', 'Regent Production': 'Production Commenced Longtree', 'Sales Order Number': '0010000002',
-    'Production Order': '000010005950', VIN: 'LRV123456789',
+    'Production Order': '000010005950', 'Vin Number': 'LRV123456789',
   });
+  assert.equal(a['Purchase Order Sent'], undefined, 'struck by Planning: removed');
   assert.equal(a.dealerprice, undefined); assert.equal(a.hotdip, undefined);
-  // new to /schedule: struck fields come from the 排产表; ASAP is empty; a ship not arrived gives the ETA
-  assert.equal(b['Purchase Order Sent'], '05/11/2026');
-  assert.equal(b['Order Sent to Longtree'], '04/11/2026');
+  // new to /schedule: no struck field; ASAP is empty; a ship not arrived gives the ETA
+  for (const f of ['Purchase Order Sent', 'Order Sent to Longtree', 'Price Date', 'Index1', 'Rank1', 'Rank2', 'Vin Number']) assert.equal(b[f], undefined, f);
   assert.equal(b['Request Delivery Date'], undefined);
   assert.equal(b.Shipment, '2026/12/28 - MSC ARIES 123');
   assert.equal(b['Production Order'], undefined, 'a plan order is no production order');
@@ -61,7 +61,7 @@ test('schedule rows: one per van in Orderlist order, Planning\'s fields updated,
   assert.deepEqual([c['Forecast Production Date'], c['Regent Production'], c.Shipment], ['20/10/2026', 'Finished', '0Received']);
   assert.deepEqual(d, { Chassis: 'SRT266960', Dealer: 'Townsville', 'Signed Plans Received': 'No' });
   assert.deepEqual([summary.slotsDropped, summary.auEnd, summary.keptForecast, summary.shipEta, summary.cancelledDropped, summary.keptNotInOrderdesk, summary.vin], [1, 2, 1, 1, 1, 1, 1]);
-  assert.deepEqual(summary.droppedFields, { dealerprice: 1, hotdip: 2 });
+  assert.deepEqual(summary.droppedFields, { dealerprice: 1, hotdip: 2, 'Purchase Order Sent': 1 });
   for (const r of rows) for (const v of Object.values(r)) assert.equal(typeof v, 'string');
   const diff = diffPortalSchedule(existing, rows);
   assert.deepEqual([diff.added, diff.removed], [['SRT260002'], ['SRC250009']]);

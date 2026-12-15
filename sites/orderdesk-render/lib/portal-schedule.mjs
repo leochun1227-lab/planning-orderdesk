@@ -10,12 +10,12 @@
 //                            · Regent Production = Regent 生产 (kept live from the AU production system, SAP, Longtree)
 //                            · Shipment = "yyyy/mm/dd - vessel voyage" (Melbourne ETA) while the van's ship has not
 //                              arrived, otherwise the 排产表 Shipment value
-//   updated from SAP         Sales Order Number (10 digits) · Production Order (12 digits; new field) · VIN (new field;
-//                            "Vin Number" stays: Portal pages read it as a production status, e.g. "red zone")
-//   kept, not updated        fields Planning struck or did not list, but that Portal pages still read ("留着吧"):
-//                            the value already in /schedule stays; a van new to /schedule gets the 排产表 value where
-//                            Orderdesk has one (Vin Number … Rank2), else nothing
-//   removed                  every other field (dealerprice, hotdip: no Portal page reads them)
+//   updated from SAP         Sales Order Number (10 digits) · Production Order (12 digits; new field) · Vin Number = the
+//                            real VIN (ZTSD002.SERNR2; the old column held production text, Planning struck it)
+//   kept, not updated        fields Planning did not list but Portal pages still read ("留着吧"): BOM Number, 3110_price,
+//                            LT Salesorder number, PO Number, Vendor, PO Date — the value already in /schedule stays
+//   removed                  the fields Planning struck (old Vin Number text, Order Sent to Longtree, Purchase Order Sent,
+//                            Price Date, Index1, Rank1, Rank2; Planning 2026-12-15) and every other field (dealerprice, hotdip)
 //
 // Rows: the vans of the 排产表 (Orderlist) in its order, without the empty dealer slots ("不留了"); then the vans
 // /schedule has that Orderdesk does not (kept as they are), minus the ones Orderdesk has cancelled.
@@ -28,12 +28,11 @@ import { orderlistValues, ORDERLIST_HEADERS } from './orderlist-export.mjs';
 
 export const PORTAL_SCHEDULE_PATH = 'schedule';
 // Struck or not listed by Planning, read by Portal pages: carried over, never updated.
-export const KEPT_FIELDS = ['Vin Number', 'Order Sent to Longtree', 'Purchase Order Sent', 'Price Date', 'Index1', 'Rank1', 'Rank2',
-  'BOM Number', '3110_price', 'LT Salesorder number', 'PO Number', 'Vendor', 'PO Date'];
-// Of those, the ones the 排产表 also has (filled for a van that is new to /schedule).
-const KEPT_FROM_ORDERLIST = ['Vin Number', 'Order Sent to Longtree', 'Purchase Order Sent', 'Price Date', 'Index1', 'Rank1', 'Rank2'];
+export const KEPT_FIELDS = ['BOM Number', '3110_price', 'LT Salesorder number', 'PO Number', 'Vendor', 'PO Date'];
+// Struck in Planning's schedule.xlsx: never written (removed from every row).
+export const STRUCK_FIELDS = ['Order Sent to Longtree', 'Purchase Order Sent', 'Price Date', 'Index1', 'Rank1', 'Rank2'];
 export const UPDATED_FIELDS = ['Chassis', 'Dealer', 'Customer', 'Model', 'Model Year', 'Order Received Date', 'Plans Sent to Dealer',
-  'Signed Plans Received', 'Request Delivery Date', 'Forecast Production Date', 'Regent Production', 'Shipment', 'Sales Order Number', 'Production Order', 'VIN'];
+  'Signed Plans Received', 'Request Delivery Date', 'Forecast Production Date', 'Regent Production', 'Shipment', 'Sales Order Number', 'Production Order', 'Vin Number'];
 
 const pad2 = n => String(n).padStart(2, '0');
 /** 'yyyy-mm-dd' (or an Excel serial) → 'dd/mm/yyyy'; anything else as text. */
@@ -72,7 +71,7 @@ export function buildPortalSchedule({ state, lineRows = [], sapOrders = new Map(
     if (!before) summary.newVans++;
     const row = {};
     for (const f of KEPT_FIELDS) {
-      const keep = before ? text(before[f]) : KEPT_FROM_ORDERLIST.includes(f) ? portalDate(values[f]) : '';
+      const keep = before ? text(before[f]) : '';
       if (keep) row[f] = keep;
     }
     // Forecast Production Date: the 产线 AU finish; a completed van keeps its date; otherwise none.
@@ -91,9 +90,9 @@ export function buildPortalSchedule({ state, lineRows = [], sapOrders = new Map(
       'Forecast Production Date': forecast, 'Regent Production': text(o.productionStatus), Shipment: shipment,
       'Sales Order Number': sap?.salesOrder ? zeros(sap.salesOrder, 10) : text(before?.['Sales Order Number']),
       'Production Order': sap?.type === 'production' && sap.number ? zeros(sap.number, 12) : '',
-      VIN: text(sapVins.get(c)),
+      'Vin Number': text(sapVins.get(c)),
     });
-    if (row.VIN) summary.vin++;
+    if (row['Vin Number']) summary.vin++;
     if (sap?.salesOrder) summary.salesOrder++;
     if (row['Production Order']) summary.productionOrder++;
     for (const k of Object.keys(row)) if (row[k] === '') delete row[k];
@@ -109,7 +108,8 @@ export function buildPortalSchedule({ state, lineRows = [], sapOrders = new Map(
     if (seen.has(c)) continue;
     summary.notInOrderdesk++;
     if (orders.get(c)?.status === 'cancelled') { summary.cancelledDropped++; continue; }
-    rows.push(Object.fromEntries(Object.entries(r).filter(([k, v]) => (KEPT_FIELDS.includes(k) || UPDATED_FIELDS.includes(k)) && text(v) !== '').map(([k, v]) => [k, text(v)])));
+    // kept as it is, minus the removed fields; its old Vin Number held production text, not a VIN
+    rows.push(Object.fromEntries(Object.entries(r).filter(([k, v]) => (KEPT_FIELDS.includes(k) || UPDATED_FIELDS.includes(k)) && k !== 'Vin Number' && text(v) !== '').map(([k, v]) => [k, text(v)])));
     summary.keptNotInOrderdesk++;
   }
   return { rows, summary, hash: createHash('sha256').update(JSON.stringify(rows)).digest('hex').slice(0, 16) };
