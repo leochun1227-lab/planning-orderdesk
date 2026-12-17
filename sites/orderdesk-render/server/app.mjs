@@ -355,6 +355,11 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       return new Response(lineDates.body, { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } });
     } catch (e) { return json({ error: message(e, '产线数据暂时读取不到') }, 502); }
   });
+  // ---- 排产表: VIN per chassis from SAP (pushed by the Planning PC with the Plan / Production orders) ----
+  app.get('/api/sap-vins', async () => {
+    const o = await sapOrders.current();
+    return new Response(JSON.stringify({ at: o.at || '', error: o.error || '', vins: o.vins ? Object.fromEntries(o.vins) : {} }), { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } });
+  });
   // ---- 需求交付日期 接受 / 不接受: recorded on the order and in its change log; nothing is rescheduled ----
   app.post('/api/request-decision', async c => {
     if (!originOk(c)) return json({ error: '请求来源无效' }, 403);

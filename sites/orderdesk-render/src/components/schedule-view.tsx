@@ -72,6 +72,14 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
     void read(); const timer = setInterval(() => { if (!document.hidden) void read(); }, 10 * 60 * 1000);
     return () => { stop = true; clearInterval(timer); };
   }, []);
+  // VIN (SAP) per chassis, from GET /api/sap-vins; re-read every 10 minutes like 澳洲下线.
+  const [sapVins, setSapVins] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let stop = false;
+    const read = () => fetch('/api/sap-vins', { cache: 'no-store' }).then(async r => { const b: any = await readApiResponse(r); if (!stop && r.ok) setSapVins(b.vins || {}); }).catch(() => {});
+    void read(); const timer = setInterval(() => { if (!document.hidden) void read(); }, 10 * 60 * 1000);
+    return () => { stop = true; clearInterval(timer); };
+  }, []);
   // 接受 / 不接受: one order at a time; the dashboard saves it and patches the order in place.
   const decidable = (o: Order | null | undefined) => decidableWith(o, lineDates, lineError);
   const [deciding, setDeciding] = useState<string | null>(null), decidingRef = useRef<string | null>(null), onDecideRef = useRef(onDecide);
@@ -98,9 +106,9 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
   // Cell callbacks read the latest values through this ref and the cells are refreshed when they change: the grid keeps
   // the callbacks of the column definitions it already has while new rows arrive, so a closure over `day` would show
   // the previous period's text.
-  const live = useRef({ day, lineDates, lineError, deciding });
-  live.current = { day, lineDates, lineError, deciding };
-  useEffect(() => { grid.current?.api?.refreshCells({ force: true, columns: ['change', 'auFinish', 'decision'] }); }, [day, lineDates, lineError, deciding]);
+  const live = useRef({ day, lineDates, lineError, deciding, sapVins });
+  live.current = { day, lineDates, lineError, deciding, sapVins };
+  useEffect(() => { grid.current?.api?.refreshCells({ force: true, columns: ['change', 'auFinish', 'decision', 'sapVin'] }); }, [day, lineDates, lineError, deciding, sapVins]);
   const camperCount = useMemo(() => extras.filter(r => r.kind === 'campervan' && r.order?.status === 'active').length, [extras]);
 
   const visible = useMemo(() => {
@@ -183,6 +191,8 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
     dateCol('signedAt', zh ? '收到签字图' : 'Signed Plans', 96, true),
     dateCol('purchaseAt', zh ? 'PO 已发' : 'PO Sent', 92, true),
     { headerName: zh ? '船运' : 'Shipment', colId: 'shipment', width: 170, valueGetter: p => p.data?.order?.shipment || '' },
+    { headerName: 'VIN (SAP)', colId: 'sapVin', width: 160, valueGetter: p => { const o = p.data?.order; return o ? live.current.sapVins[o.id] || '' : ''; },
+      headerTooltip: zh ? 'SAP 的车辆识别号（VIN），由 Planning 电脑和 Plan / Production order 一起推送，约 10 分钟刷新。写入 Dealer Portal 的 Vin Number 就是这一列。' : 'Vehicle identification number from SAP, pushed by the Planning PC with the Plan / Production orders. This is what goes to the Dealer Portal Vin Number.' },
     { headerName: zh ? '排程状态' : 'Schedule Status', colId: 'vinNumber', width: 180, valueGetter: p => p.data?.order?.vinNumber || '' },
     { headerName: 'Price Date', colId: 'priceVersion', width: 78, valueGetter: p => p.data?.order?.priceVersion || '' },
     { headerName: zh ? '预计半成品到货' : 'Est. Semi Received', colId: 'estimatedSemiReceivedAt', width: 110, valueGetter: p => { const v = p.data?.order?.estimatedSemiReceivedAt; return v && v !== 'null' ? v : ''; } },
