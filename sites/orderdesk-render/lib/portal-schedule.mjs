@@ -23,6 +23,7 @@
 // the 产线 order; vans without a date last, in 排产表 order.
 // A van without an AU finish on the 产线 (completed, or still in an order pool) keeps the Forecast Production Date it
 // had when it is completed, and gets none otherwise.
+import { shownRequestDate } from './request-decision.mjs';
 import { createHash } from 'node:crypto';
 import { normalizeChassis } from './order-engine.mjs';
 import { scheduleView } from './schedule.mjs';
@@ -84,7 +85,7 @@ export function buildPortalSchedule({ state, lineRows = [], sapOrders = new Map(
     const ship = l?.live?.ship;
     let shipment = text(values.Shipment);
     if (ship?.eta && !ship.arrived) { shipment = `${ship.eta.replace(/-/g, '/')} - ${text(ship.voyage)}`.replace(/ - $/, ''); summary.shipEta++; }
-    const request = text(o.requestDate);
+    const request = text(shownRequestDate(o));                      // a declined date, or a new order's date not accepted yet, is not shown
     Object.assign(row, {
       Chassis: portalChassis(o.chassis), Dealer: text(o.dealer), Customer: text(o.customer), Model: text(o.model), 'Model Year': text(o.modelYear),
       'Order Received Date': portalDate(o.receivedAt), 'Plans Sent to Dealer': portalDate(o.specAt), 'Signed Plans Received': portalDate(o.signedAt),

@@ -53,26 +53,29 @@ export function editDealerCustomer(state, { chassis, customer, by, now = new Dat
 // An edit is applied once: order.portalCustomerEdit remembers which one, so a later change made in Orderdesk is not
 // overwritten by the same Portal edit again; a newer Portal edit is applied again.
 export const PORTAL_CUSTOMER_BY = 'Dealer Portal · Reallocation';
+export const DEALER_PORTAL_BY = 'Dealer Portal · Dealer';
 const portalMarker = e => `${e.requestId}@${e.at}`;
 const usable = (order, e) => Boolean(order && order.status !== 'cancelled' && clean(e?.name) && clean(e.name).length <= NAME_MAX && e.requestId && e.at);
 
 /** The edits (from reallocation.collectCustomerEdits) that the Orderdesk state has not taken yet. */
-export const pendingPortalCustomerEdits = (state, edits) => (edits || []).filter(e => { const o = state?.orders?.[e.chassis]; return usable(o, e) && o.portalCustomerEdit !== portalMarker(e); });
+// markerField: each source of edits remembers its own last edit on the order (the Reallocation page in
+// order.portalCustomerEdit, the dealers' own Portal page in order.dealerPortalEdit), so two sources never undo each other in turn.
+export const pendingPortalCustomerEdits = (state, edits, markerField = 'portalCustomerEdit') => (edits || []).filter(e => { const o = state?.orders?.[e.chassis]; return usable(o, e) && o[markerField] !== portalMarker(e); });
 
 /** Apply them. Pure. Returns {state, applied: [{chassis, before, after}]}; the same state object when nothing is pending. */
-export function applyPortalCustomerEdits(state, edits, { now = new Date().toISOString(), by = PORTAL_CUSTOMER_BY } = {}) {
-  const pending = pendingPortalCustomerEdits(state, edits);
+export function applyPortalCustomerEdits(state, edits, { now = new Date().toISOString(), by = PORTAL_CUSTOMER_BY, source = 'portal-reallocation', markerField = 'portalCustomerEdit' } = {}) {
+  const pending = pendingPortalCustomerEdits(state, edits, markerField);
   if (!pending.length) return { state, applied: [] };
   const orders = { ...state.orders }, events = { ...state.events }, customerEdits = { ...(state.customerEdits || {}) }, applied = [];
   const stamp = now.replace(/\D/g, '').slice(0, 17);
   for (const e of pending) {
     const order = orders[e.chassis], name = clean(e.name), before = originalCustomer(order), marker = portalMarker(e);
-    if (before === name) { orders[e.chassis] = { ...order, portalCustomerEdit: marker }; continue; }        // Orderdesk already has this name: only remember the edit
+    if (before === name) { orders[e.chassis] = { ...order, [markerField]: marker, ...(source === 'dealer-portal' ? { customerManual: true } : {}) }; continue; }        // Orderdesk already has this name: only remember the edit
     const classified = customerName(name, state.refs || {}) || name, id = `customer_${e.chassis}_${stamp}`;
-    orders[e.chassis] = { ...order, customer: classified, customerOriginal: name, customerManual: true, portalCustomerEdit: marker, updatedAt: now };
+    orders[e.chassis] = { ...order, customer: classified, customerOriginal: name, customerManual: true, [markerField]: marker, updatedAt: now };
     events[id] = { id, orderId: e.chassis, chassis: order.chassis, dealer: order.dealer, type: 'changed', date: dayInSydney(new Date(now)), at: now,
-      changes: [{ field: 'customer', before: order.customer ?? null, after: classified }], customerEdit: { by, before, after: name, source: 'portal-reallocation', requestId: e.requestId, editedAt: e.at } };
-    customerEdits[id] = { chassis: e.chassis, display: order.chassis || e.chassis, dealer: order.dealer, model: `${order.modelYear || ''} ${order.model || ''}`.trim(), before, after: name, by, at: now, source: 'portal-reallocation' };
+      changes: [{ field: 'customer', before: order.customer ?? null, after: classified }], customerEdit: { by, before, after: name, source, requestId: e.requestId, editedAt: e.at } };
+    customerEdits[id] = { chassis: e.chassis, display: order.chassis || e.chassis, dealer: order.dealer, model: `${order.modelYear || ''} ${order.model || ''}`.trim(), before, after: name, by, at: now, source };
     applied.push({ chassis: e.chassis, before, after: name });
   }
   return { state: { ...state, orders, events, customerEdits }, applied };

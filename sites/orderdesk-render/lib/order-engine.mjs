@@ -19,6 +19,7 @@ export const isOverdue = (o,today) => {const days=waitingDays(o,today);return da
 export const REVIEWED_STOCK_CUSTOMERS = ['newcastle caravans rvs','the caravan hub townsville','vanari caravans marsden point','united rv pty ltd','regent rv traralgon','leisure lion pty ltd','snowy river wangaratta store','regent rv pty ltd','snowy river perth'];
 // These records identify people as well as a company; retain the full customer text.
 const PERSONAL_COMPANY_CUSTOMERS = new Set(['turnkey international pty ltd luke chant','kylie morley zaytype pty ltd','cali pty ltd damien hancock','jim selby dragonfly industries pty ltd','tjm building pty ltd tom mcinnes']);
+export const COMMERCE_NAME_DEALERS=['ST James','Geelong','Frankston','Launceston','Traralgon'];
 export function customerName(raw,refs={}){
  const s=String(raw??'').trim();let normalized=normalizedName(s);
  const words=normalized.split(' ');if(words.length%2===0){const half=words.length/2;if(words.slice(0,half).join(' ')===words.slice(half).join(' '))normalized=words.slice(0,half).join(' ');}
@@ -61,7 +62,11 @@ export function applyReport(state,records,{batchId,fileName,businessDate,reportD
     if(production)update('productionStatus',production(key));
     update('status',statusFromProduction(o.productionStatus,o.status));
     // customerManual: Planning's own customer record (kept at initialisation, 2026-11-05) is not overwritten by CRM.
-    if(!isNew){if(!o.customerManual)update('customer',customerName(r.customer,refs));if(r.description){const crmYear=r.description.slice(0,4),crmModel=r.description.slice(5);
+    if(!isNew){
+      // Our five dealerships keep their customer names in SAP Commerce (Planning, 2026-12-18): when Commerce's own text
+      // changes, it replaces a name typed by hand. Other dealers: a hand-typed name (Dealer Portal) is never overwritten.
+      if(o.customerManual&&COMMERCE_NAME_DEALERS.includes(o.dealer)&&o.crmCustomer!=null&&o.crmCustomer!=='%%null'&&String(r.customer??'').trim()&&o.crmCustomer!==String(r.customer??'').trim()){delete o.customerManual;delete o.customerOriginal;}
+      if(!o.customerManual)update('customer',customerName(r.customer,refs));if(r.description){const crmYear=r.description.slice(0,4),crmModel=r.description.slice(5);
       // Model year/model follow the CRM only when the CRM value itself changes (2026-11-05): a value Planning
       // corrected by hand stays until the report says something new. First sighting only records the CRM value.
       if(o.crmModelYear!==undefined&&o.crmModelYear!==null&&o.crmModelYear!==crmYear)update('modelYear',crmYear);

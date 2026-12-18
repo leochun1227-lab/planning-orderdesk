@@ -276,3 +276,18 @@ npm test
 ```
 
 默认不需要登录：任何人打开网址都以「Planning」身份使用（11-18 起）。要恢复密码，在 Render 环境变量里加 `REQUIRE_PASSWORD=1`，并保留 `APP_PASSWORD`（≥ 8 位）和 `SESSION_SECRET`（≥ 32 位）。Planning 电脑上传用的 `PLANNING_AGENT_TOKEN` 不受影响。
+
+## 工作台（2026-12-18）
+
+导航「工作台」是 Planning 自己操作人员的待办清单，三张表（`lib/workbench.mjs`，接口 `GET /api/workbench`，只读）：
+
+| 表 | 内容 |
+|---|---|
+| 新订单 | 近 30 天收到的订单，可筛「有需求交付日期」「SRV / SRM」。**2026-12-18 起收到的订单，需求交付日期要在这里点「同意」，排产表和 Dealer Portal 的 schedule 才显示；「不同意」的不显示**（数据还在，只是不显示）。更早的订单没决定时照旧显示。起始日期是 `lib/request-decision.mjs` 的 `APPROVAL_SINCE`。 |
+| SAP 待办 | 海运中 / 已到澳洲的车里，SAP 没有可用 Production order 的：完全没有订单、只有 Plan order、Production order 的 MRP 日期还是 2050。带集装箱号、船名航次、墨尔本 ETA。国内的车也能看，仅供参考。 |
+| 客户名变更 | 近 30 天的客户名变化，标明来源：SAP Commerce、Dealer Portal、Orderdesk 手改。 |
+
+客户名的规则：
+
+- **五家直营店**（ST James、Geelong、Frankston、Launceston、Traralgon）以 SAP Commerce 为准：Commerce 里的名字一变，就替换掉手改的名字。
+- **其他 dealer** 在 Dealer Portal 自己的订单列表里改（dealertest2：`orderCustomerNames/<dealer>/<车架号>`）。Orderdesk 每 10 分钟读一次这个节点，改完以后这台车的客户名不再跟 Commerce 走，并马上重写 Portal 的 `/schedule`。`DEALER_PORTAL_NAMES_SYNC=false` 可以关掉。

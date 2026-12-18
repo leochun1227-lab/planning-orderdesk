@@ -15,7 +15,8 @@ import { createCampervanPlanSource } from '../lib/campervan-plan.mjs';
 import { createProductionLineSource, buildProductionLine, loadRollingPlan, longtreePlan, STAGES, BOARD_GROUPS, sortLineRows } from '../lib/production-line.mjs';
 import { loadCnCalendar } from '../lib/cn-calendar.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
-import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits } from '../lib/dealer-customers.mjs';
+import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits, DEALER_PORTAL_BY } from '../lib/dealer-customers.mjs';
+import { buildWorkbench, collectDealerPortalNames, DEALER_PORTAL_NAMES_PATH } from '../lib/workbench.mjs';
 import { decideRequestDate } from '../lib/request-decision.mjs';
 import { planLiveProductionStatus, applyLiveProductionStatus, statusSourceProblems } from '../lib/live-production-status.mjs';
 import { buildDealerLogistics } from '../lib/dealer-logistics.mjs';
@@ -450,6 +451,45 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     return customerRun;
   };
 
+  // Customer names typed by independent dealers on their own Dealer Portal page (orderCustomerNames in the Portal's
+  // Firebase, read-only; lib/workbench.mjs). Checked every 10 minutes: the node is small, and the order state is only
+  // copied when an edit is new. After an edit is applied the Portal /schedule is written again so the Portal shows
+  // Orderdesk's result. DEALER_PORTAL_NAMES_SYNC=false stops it.
+  const dealerNamesSync = env.DEALER_PORTAL_NAMES_SYNC !== 'false';
+  const dealerNamesUrl = (env.PORTAL_DATABASE_URL || PORTAL_DATABASE_URL).replace(/\/+$/, '') + `/${DEALER_PORTAL_NAMES_PATH}.json`;
+  let dealerNamesRun = null, dealerNamesStatus = { at: '', error: '', edits: 0 };
+  app.runDealerPortalNames = ({ fetcher = fetch } = {}) => {
+    if (!dealerNamesSync) return Promise.resolve({ applied: 0, disabled: true });
+    dealerNamesRun ??= (async () => {
+      try {
+        const r = await fetcher(dealerNamesUrl, { signal: AbortSignal.timeout(60000) });
+        if (!r.ok) throw new Error(`Dealer Portal orderCustomerNames HTTP ${r.status}`);
+        const node = await r.json(), seen = await stateView();
+        if (!seen.state) return { applied: 0 };
+        const edits = collectDealerPortalNames(node, seen.state.orders);
+        dealerNamesStatus = { at: new Date().toISOString(), error: '', edits: edits.length };
+        if (!pendingPortalCustomerEdits(seen.state, edits, 'dealerPortalEdit').length) return { applied: 0 };
+        const { state, etag } = await store.readState();
+        const result = applyPortalCustomerEdits(state, collectDealerPortalNames(node, state.orders), { now: new Date().toISOString(), by: DEALER_PORTAL_BY, source: 'dealer-portal', markerField: 'dealerPortalEdit' });
+        if (result.state === state) return { applied: 0 };
+        await store.writeState(result.state, etag);
+        viewCache.key = '';
+        if (result.applied.length) { console.log(`Dealer Portal customer names applied ${result.applied.length}: ${result.applied.map(a => a.chassis).join(', ')}`);
+          await portalSchedule.run({ trigger: 'dealer-customer', by: '自动 · Dealer 改客户名后' }).catch(e => console.error('Portal /schedule write after a dealer edit failed:', e.message)); }
+        return { applied: result.applied.length, chassis: result.applied.map(a => a.chassis) };
+      } catch (e) { dealerNamesStatus = { ...dealerNamesStatus, at: new Date().toISOString(), error: e instanceof Error ? e.message : String(e) }; throw e; }
+    })().finally(() => { dealerNamesRun = null; });
+    return dealerNamesRun;
+  };
+  // ---- 工作台: SAP orders still to do, new orders / request dates to decide, customer-name changes (lib/workbench.mjs) ----
+  app.get('/api/workbench', async c => {
+    try {
+      const days = Math.min(120, Math.max(7, Number(c.req.query('days')) || 30));
+      const { line, sources } = await currentLine(c.req.query('refresh') === '1'), orders = await sapOrders.current(), { state } = await stateView();
+      const view = buildWorkbench({ state, lineRows: productionLineDisplay(line).rows, sapOrders: orders.rows, today: dayInSydney(new Date()), days });
+      return json({ ...view, sapOrders: { at: orders.at, count: orders.count, error: orders.error }, dealerNames: { enabled: dealerNamesSync, ...dealerNamesStatus }, sources: sources.status });
+    } catch (e) { return json({ error: message(e, '工作台数据暂时读取不到') }, 502); }
+  });
   // Regent 生产 (order.productionStatus) from the live sources of the 产线 — SAP goods issue, the AU production location,
   // Longtree — instead of the workbook value of 4 Nov (lib/live-production-status.mjs). At most every 30 minutes; nothing is
   // written unless a status changed, and nothing at all while a source has not loaded. PRODUCTION_STATUS_SYNC=false: off.

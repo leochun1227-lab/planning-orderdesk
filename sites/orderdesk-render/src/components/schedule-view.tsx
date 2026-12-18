@@ -10,7 +10,7 @@ import ValueFilter from '@/components/value-filter';
 import { dealerColor } from '@/lib/schedule-colors.mjs';
 import { isOverdue } from '@/lib/order-engine.mjs';
 import { changeKinds, describeChange, describeSlot } from '@/lib/schedule-changes.mjs';
-import { canDecide, currentDecision, requestDateOf } from '@/lib/request-decision.mjs';
+import { canDecide, currentDecision, requestDateOf, shownRequestDate } from '@/lib/request-decision.mjs';
 import { readApiResponse } from '../../lib/api-response.mjs';
 import { ALERTS, type AlertKey, type ScheduleRow, type Order } from './schedule-model';
 
@@ -157,7 +157,10 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
       tooltipValueGetter: p => p.value || undefined,
       cellClass: p => { const o = p.data?.order, k = new Set((o ? live.current.day.by.get(o.id) || [] : []).flatMap(e => changeKinds(e, o))); return k.has('cancelled') ? 'chg chg-cancelled' : k.has('new') ? 'chg chg-new' : k.has('signed') ? 'chg chg-signed' : 'chg chg-unsigned'; } },
     // Request date, the production line's AU finish and Planning's accept / not accept, side by side (2026-12-02).
-    { ...dateCol('requestDate', zh ? '需求交付' : 'Request Delivery', 96), cellStyle: p => (p.data?.mismatch ? { background: '#BD340F', color: '#fff' } : dueStyle(p, 'requestDate')) as CellStyle | null },
+    { ...dateCol('requestDate', zh ? '需求交付' : 'Request Delivery', 96), valueGetter: p => { const o = p.data?.order; return o ? shownRequestDate(o) ?? '' : ''; },
+      headerTooltip: zh ? '新订单的需求交付日期要先在「工作台 › 新订单」同意才显示；不同意的不显示。' : 'A new order shows its request date after it is accepted on Workbench › New orders; a declined date is not shown.',
+      tooltipValueGetter: p => { const o = p.data?.order, raw = o ? requestDateOf(o) : ''; return o && raw && !shownRequestDate(o) ? (currentDecision(o) === 'declined' ? (zh ? `不同意：${fmt(raw)}` : `Declined: ${fmt(raw)}`) : (zh ? `待同意：${fmt(raw)}` : `Awaiting approval: ${fmt(raw)}`)) : undefined; },
+      cellStyle: p => (p.data?.mismatch ? { background: '#BD340F', color: '#fff' } : dueStyle(p, 'requestDate')) as CellStyle | null },
     { headerName: zh ? '澳洲下线' : 'AU finish', colId: 'auFinish', width: 104,
       headerTooltip: zh ? '产线页的「澳洲下线（完工）时间」：按 Portal 每月产量排队算出的预计日期。标红 = 晚于需求交付。' : 'Expected AU finish from the production line (capacity queue). Red = later than the request date.',
       valueGetter: p => { const o = p.data?.order, { lineDates, lineError } = live.current; if (!o) return ''; if (!lineDates) return lineError ? '' : '…'; const d = lineDates[o.id]; if (!d) return '';

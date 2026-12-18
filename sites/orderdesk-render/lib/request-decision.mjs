@@ -16,8 +16,20 @@ const fail = (text, status = 400) => Object.assign(new Error(text), { status });
 
 /** The order's request date when it is an actual date ('' for none / ASAP / text). */
 export const requestDateOf = order => (isDay(order?.requestDate) ? order.requestDate : '');
-/** A decision can be made on an active, signed-off order with a request date. */
-export const canDecide = order => Boolean(order && order.status === 'active' && order.signedAt && requestDateOf(order));
+// Planning, 2026-12-18: an order received from APPROVAL_SINCE on shows its request date on the 排产表 (and in the Dealer
+// Portal schedule) only after Planning accepted it on the 工作台 › 新订单 page; a declined date is not shown for any
+// order. Older orders nobody decided on keep showing their date as before.
+export const APPROVAL_SINCE = '2026-12-18';
+export const needsApproval = order => Boolean(order && requestDateOf(order) && isDay(String(order.receivedAt || '').slice(0, 10)) && String(order.receivedAt).slice(0, 10) >= APPROVAL_SINCE);
+/** A decision can be made on an active order with a request date: signed off, or a new order (which needs approval). */
+export const canDecide = order => Boolean(order && order.status === 'active' && requestDateOf(order) && (order.signedAt || needsApproval(order)));
+/** The request date to show: text such as ASAP as it is; a date unless it was declined or still waits for approval. */
+export function shownRequestDate(order) {
+  const date = requestDateOf(order);
+  if (!date) return order?.requestDate ?? '';
+  const d = currentDecision(order);
+  return d === 'accepted' ? date : d === 'declined' ? '' : needsApproval(order) ? '' : date;
+}
 /** 'accepted' | 'declined' | '' (undecided, or decided for an earlier request date). */
 export function currentDecision(order) {
   const d = order?.requestDecision, date = requestDateOf(order);
@@ -36,7 +48,7 @@ export function decideRequestDate(state, { chassis, decision, by = 'Planning', n
   if (before === after) return state;
   if (after) {
     if (order.status !== 'active') throw fail(order.status === 'cancelled' ? '订单已取消 / Order is cancelled' : '订单已完成 / Order is completed');
-    if (!order.signedAt) throw fail('订单还没有签字 / Order is not signed off');
+    if (!order.signedAt && !needsApproval(order)) throw fail('订单还没有签字 / Order is not signed off');
     if (!requestDateOf(order)) throw fail('订单没有需求交付日期 / Order has no request date');
   }
   const date = requestDateOf(order), who = String(by || 'Planning').slice(0, 60);
