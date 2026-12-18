@@ -278,6 +278,14 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     if (!portalSchedule.enabled || !slot || portalScheduleSlot === slot) return Promise.resolve({ skipped: 'not now' });
     return portalSchedule.run({ trigger: 'scheduled', by: '自动 · 排产表覆盖后' }).then(r => { if (!String(r.skipped || '').startsWith('sources not ready')) portalScheduleSlot = slot; return r; });
   };
+  // A customer name changed in Orderdesk (工作台 / 更改客户名字) reaches the Dealer Portal /schedule about a minute later:
+  // one write for all the names changed within that minute. Nothing happens while the Portal writing is switched off.
+  let portalSoonTimer = null;
+  const portalScheduleSoon = by => {
+    if (!portalSchedule.enabled || portalSoonTimer) return;
+    portalSoonTimer = setTimeout(() => { portalSoonTimer = null; portalSchedule.run({ trigger: 'customer-edit', by }).catch(e => console.error('Portal /schedule write after a customer edit failed:', e.message)); }, 60000);
+    portalSoonTimer.unref?.();
+  };
   app.runPortalScheduleAfterImport = () => portalSchedule.run({ trigger: 'commerce-import', by: '自动 · SAP Commerce 导入后' });
   app.get('/api/portal-schedule', async () => {
     try { return json(await portalSchedule.preview()); }
@@ -335,6 +343,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       if (!state) throw new Error('订单数据尚未导入');
       const next = editDealerCustomer(state, { chassis: body.chassis, customer: body.customer, by: body.by, now: new Date().toISOString(), anyDealer: body.scope === 'planning' });   // 工作台: any dealer's order
       const saved = await store.writeState(next, etag);
+      portalScheduleSoon('自动 · Orderdesk 改客户名后');
       return json({ ok: true, revision: saved.revision });
     } catch (e) { return json({ error: message(e, '保存失败') }, e.status || 400); }
   });
