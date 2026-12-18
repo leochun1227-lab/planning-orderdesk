@@ -16,3 +16,11 @@
 .wb-actions button.yes{border-color:#1b6b3a;color:#1b6b3a}.wb-actions button.no{border-color:#b3261e;color:#b3261e}
 .wb-actions button:disabled{opacity:.5;cursor:default}
 .wb-section td{background:#f3f5f9;font-weight:700;color:#1f3352;font-size:13px}
+
+.wb-link{border:0;background:none;padding:0;font-weight:700;color:#254c90;cursor:pointer}
+.wb-link:hover{text-decoration:underline}
+.wb-note{width:230px;height:30px;border:1px solid #d3dae6;border-radius:6px;padding:0 8px;font-size:13px;background:#fff;color:#1d2433}
+.wb-note:focus{outline:0;border-color:#2f5be0;box-shadow:0 0 0 2px rgba(47,91,224,.15)}
+.wb-select{margin-left:12px;height:30px;border:1px solid #c8d0dd;border-radius:6px;padding:0 8px;font-size:13px;font-weight:400;background:#fff;color:#1d2433}
+.wb-names{height:calc(55vh - 150px);min-height:240px}
+.wb-history{max-height:calc(45vh - 150px);min-height:150px}

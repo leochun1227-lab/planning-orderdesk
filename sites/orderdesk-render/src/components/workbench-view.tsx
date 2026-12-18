@@ -1,26 +1,29 @@
 // 工作台 (Planning's own operator): what still has to be done, in three lists.
 //   新订单      new orders; a new order's request date is shown on the 排产表 only after it is accepted here
 //   SAP 待办    vans at sea / in Australia without a usable Production order, with container and Melbourne ETA
-//   客户名变更  customer names changed by SAP Commerce (our five dealerships), the Dealer Portal (other dealers) or by hand
-// Data: GET /api/workbench (lib/workbench.mjs). Decisions: POST /api/request-decision.
+//   改客户名    change any order's customer name here; below it the changes made by SAP Commerce, the Dealer Portal or by hand
+// Data: GET /api/workbench (lib/workbench.mjs). Saved through POST /api/request-decision, /api/workbench-note and
+// /api/dealer-customers (scope: planning).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowRight, ArrowDownToLine, RefreshCw, Search, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowDownToLine, Check, RefreshCw, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { readApiResponse } from '../../lib/api-response.mjs';
 import './dealer-customers.css';
 import './workbench.css';
 
-type Sap = { chassis: string; id: string; group: string; required: boolean; problem: 'none' | 'plan' | 'undated'; dealer: string; customer: string; model: string; orderType: string; orderNumber: string; mrpStart: string; mrpFinish: string; salesOrder: string; container: string; voyage: string; eta: string; arrived: boolean; port: { code: string; zh: string; en: string } | null; auEnd: string };
+type Sap = { chassis: string; id: string; group: string; required: boolean; problem: 'none' | 'plan' | 'undated'; dealer: string; customer: string; model: string; orderType: string; orderNumber: string; mrpStart: string; mrpFinish: string; salesOrder: string; container: string; voyage: string; eta: string; arrived: boolean; port: { code: string; zh: string; en: string } | null; auEnd: string; note: string; noteAt: string; noteBy: string };
 type NewOrder = { id: string; chassis: string; dealer: string; customer: string; model: string; modelYear: string; receivedAt: string; signedAt: string; requestDate: string; requestText: string; decision: '' | 'accepted' | 'declined'; pending: boolean; needsApproval: boolean; campervan: boolean; decidedBy: string; decidedAt: string };
 type Change = { id: string; at: string; date: string; chassis: string; dealer: string; own: boolean; source: 'commerce' | 'portal' | 'orderdesk'; by: string; before: string; after: string; shown: string };
 type Payload = { today: string; days: number; approvalSince: string; sap: Sap[]; newOrders: NewOrder[]; customers: Change[]; counts: Record<string, number>; sapOrders: { at: string; count: number; error: string }; dealerNames: { enabled: boolean; at: string; error: string; edits: number } };
 type Tab = 'new' | 'sap' | 'customers';
+type NameRow = { id: string; chassis: string; dealer: string; model: string; customer: string; productionStatus: string; manual: boolean; lastEdit: { at: string; by: string } | null };
+const NAME_ROWS = 200;
 const day = (v?: string) => v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '';
 const time = (v?: string) => v ? new Date(v).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const GROUPS: Record<string, [string, string]> = { sea: ['海运中', 'At sea'], au: ['已到澳洲', 'In Australia'], cn: ['国内已下线', 'Finished in China'], locked: ['国内排产锁定', 'Locked in China'] };
 
-export default function WorkbenchView({ zh, exportSlot, onChanged }: { zh: boolean; exportSlot?: HTMLElement | null; onChanged?: () => void }) {
+export default function WorkbenchView({ zh, exportSlot, onChanged, onOpenOrder }: { zh: boolean; exportSlot?: HTMLElement | null; onChanged?: () => void; onOpenOrder?: (id: string) => void }) {
   const L = (a: string, b: string) => zh ? a : b;
   const [data, setData] = useState<Payload | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [deciding, setDeciding] = useState('');
   const [tab, setTab] = useState<Tab>(() => { try { return (localStorage.getItem('orderdesk.workbenchTab') as Tab) || 'new'; } catch { return 'new'; } });
@@ -32,7 +35,35 @@ export default function WorkbenchView({ zh, exportSlot, onChanged }: { zh: boole
     catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { try { localStorage.setItem('orderdesk.workbenchTab', tab); } catch { /* private mode */ } }, [tab]);
+  // 改客户名: every active order, loaded when the tab is opened
+  const [names, setNames] = useState<NameRow[] | null>(null), [nameDealer, setNameDealer] = useState(''), [draft, setDraft] = useState<Record<string, string>>({}), [notice, setNotice] = useState(''), [saving, setSaving] = useState('');
+  const loadNames = useCallback(async () => {
+    try { const r = await fetch('/api/dealer-customers?all=1', { cache: 'no-store' }); const b: any = await readApiResponse(r); if (!r.ok) throw new Error(b.error || 'Error'); setNames(b.rows || []); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  }, []);
+  async function saveName(r: NameRow) {
+    const customer = (draft[r.id] ?? '').trim(); if (!customer || saving) return;
+    setSaving(r.id); setError(''); setNotice('');
+    try {
+      const res = await fetch('/api/dealer-customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chassis: r.id, customer, scope: 'planning' }) });
+      const b: any = await readApiResponse(res); if (!res.ok) throw new Error(b.error || 'Error');
+      setDraft(d => { const n = { ...d }; delete n[r.id]; return n; });
+      setNotice(L(`${r.chassis} 客户名已改为「${customer}」`, `${r.chassis}: customer is now "${customer}"`));
+      await Promise.all([loadNames(), load()]); onChanged?.();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setSaving(''); }
+  }
+  // SAP 待办: 跟进备注, saved when the field is left or Enter is pressed
+  const [noteDraft, setNoteDraft] = useState<Record<string, string>>({});
+  async function saveNote(x: Sap) {
+    const text = noteDraft[x.id]; if (text === undefined || text.trim() === x.note) { setNoteDraft(d => { const n = { ...d }; delete n[x.id]; return n; }); return; }
+    try {
+      const r = await fetch('/api/workbench-note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chassis: x.id, text }) });
+      const b: any = await readApiResponse(r); if (!r.ok) throw new Error(b.error || 'Error');
+      setData(v => v ? { ...v, sap: v.sap.map(y => y.id === x.id ? { ...y, note: b.note?.text || '', noteAt: b.note?.at || '', noteBy: b.note?.by || '' } : y) } : v);
+      setNoteDraft(d => { const n = { ...d }; delete n[x.id]; return n; });
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  }
+  useEffect(() => { try { localStorage.setItem('orderdesk.workbenchTab', tab); } catch { /* private mode */ } if (tab === 'customers' && !names) void loadNames(); }, [tab, names, loadNames]);
 
   async function decide(o: NewOrder, decision: 'accepted' | 'declined' | 'clear') {
     if (deciding) return;
@@ -51,6 +82,9 @@ export default function WorkbenchView({ zh, exportSlot, onChanged }: { zh: boole
   const sap = useMemo(() => (data?.sap || []).filter(x => (group === 'all' || x.group === group) && hit(x.chassis, x.dealer, x.customer, x.container, x.voyage, x.orderNumber)), [data, group, q]);
   const orders = useMemo(() => (data?.newOrders || []).filter(x => (newFilter === 'all' || (newFilter === 'pending' ? Boolean(x.requestDate) : x.campervan)) && hit(x.chassis, x.dealer, x.customer, x.model)), [data, newFilter, q]);
   const changes = useMemo(() => (data?.customers || []).filter(x => (source === 'all' || x.source === source) && hit(x.chassis, x.dealer, x.before, x.after)), [data, source, q]);
+  const nameDealers = useMemo(() => Array.from(new Set((names || []).map(r => r.dealer).filter(Boolean))).sort(), [names]);
+  const nameRows = useMemo(() => (names || []).filter(r => (!nameDealer || r.dealer === nameDealer) && hit(r.chassis, r.dealer, r.customer, r.model)), [names, nameDealer, q]);
+  const open = (id: string, label: string) => onOpenOrder ? <button type="button" className="wb-link" title={L('打开订单详情', 'Open the order')} onClick={() => onOpenOrder(id)}>{label}</button> : <strong>{label}</strong>;
   const c = data?.counts || {};
   const problem = (x: Sap) => x.problem === 'none' ? <span className="wb-tag red">{L('没有 Plan / Production order', 'No plan / production order')}</span>
     : x.problem === 'plan' ? <span className="wb-tag amber">{L('只有 Plan order，未转 Production', 'Plan order only')}</span>
@@ -75,7 +109,7 @@ export default function WorkbenchView({ zh, exportSlot, onChanged }: { zh: boole
     <div className="wb-tabs">
       <button className={tab === 'new' ? 'selected' : ''} onClick={() => setTab('new')}><strong>{L('新订单', 'New orders')}</strong><span><b>{c.pending ?? '—'}</b>{L('个需求交付日期待同意', 'request dates to decide')} · {L(`近 ${data?.days ?? 30} 天新订单 ${c.newOrders ?? '—'}（SRV / SRM ${c.newCampervan ?? '—'}）`, `${c.newOrders ?? '—'} new in ${data?.days ?? 30} days (SRV / SRM ${c.newCampervan ?? '—'})`)}</span></button>
       <button className={tab === 'sap' ? 'selected' : ''} onClick={() => setTab('sap')}><strong>{L('SAP 待办 · Production order', 'SAP to do · Production order')}</strong><span><b>{c.sapSea ?? '—'}</b>{L('台海运中没有可用的 Production order', 'at sea without a usable production order')} · {L(`已到澳洲 ${c.sapAu ?? '—'}`, `in Australia ${c.sapAu ?? '—'}`)}</span></button>
-      <button className={tab === 'customers' ? 'selected' : ''} onClick={() => setTab('customers')}><strong>{L('客户名变更', 'Customer names')}</strong><span><b>{c.customers ?? '—'}</b>{L(`次变更（近 ${data?.days ?? 30} 天）`, `changes in ${data?.days ?? 30} days`)}</span></button>
+      <button className={tab === 'customers' ? 'selected' : ''} onClick={() => setTab('customers')}><strong>{L('改客户名', 'Customer names')}</strong><span>{L('在这里直接改任何一台车的客户名', 'Change any order here')} · <b>{c.customers ?? '—'}</b>{L(`次变更（近 ${data?.days ?? 30} 天）`, `changes in ${data?.days ?? 30} days`)}</span></button>
     </div>
     <div className="dc-bar">
       <label className="ra-search"><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={L('搜索车架号 / Dealer / 客户 / 集装箱', 'Search chassis / dealer / customer / container')}/></label>
@@ -88,24 +122,40 @@ export default function WorkbenchView({ zh, exportSlot, onChanged }: { zh: boole
       <span className="dc-note">{tab === 'sap' ? L(`SAP 数据 ${time(data?.sapOrders.at) || '—'}（Planning 电脑推送）`, `SAP data ${time(data?.sapOrders.at) || '—'}`) : tab === 'customers' ? (data?.dealerNames.error ? L(`Dealer Portal 改名读取失败：${data.dealerNames.error}`, `Dealer Portal names: ${data.dealerNames.error}`) : L(`Dealer Portal 改名每 10 分钟读取一次${data?.dealerNames.at ? '，上次 ' + time(data.dealerNames.at) : ''}`, 'Dealer Portal names are read every 10 minutes')) : L(`${day(data?.approvalSince)} 起收到的订单：同意后排产表才显示需求交付日期；不同意的不显示`, `Orders received from ${day(data?.approvalSince)}: the request date shows on the schedule once accepted`)}</span>
       <button className={busy ? 'icon-button spinning' : 'icon-button'} disabled={busy} title={L('刷新', 'Refresh')} onClick={() => void load(true)}><RefreshCw size={17}/></button>
     </div>
+    {notice && <div role="status" className="message success"><Check size={18}/><span>{notice}</span><button aria-label="close" onClick={() => setNotice('')}><X size={16}/></button></div>}
     {error && <div role="alert" className="message error"><AlertTriangle size={18}/><span>{error}</span><button aria-label="close" onClick={() => setError('')}><X size={16}/></button></div>}
     {tab === 'sap' && data?.sapOrders.error && <div role="alert" className="message error"><AlertTriangle size={18}/><span>{L(`SAP Plan / Production order 数据有问题：${data.sapOrders.error}`, `SAP orders: ${data.sapOrders.error}`)}</span></div>}
 
     {tab === 'new' && <div className="dc-card"><div className="dc-title">{newFilter === 'pending' ? L('有需求交付日期的新订单', 'New orders with a request date') : newFilter === 'campervan' ? L('SRV / SRM 新订单', 'New SRV / SRM orders') : L('全部新订单', 'All new orders')} <span>{orders.length}</span></div>
       <div className="dc-scroll wb-scroll"><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('客户', 'Customer')}</th><th>{L('车型', 'Model')}</th><th>{L('收到订单', 'Received')}</th><th>{L('签字', 'Signed')}</th><th>{L('需求交付日期', 'Request delivery')}</th><th>{L('是否同意', 'Decision')}</th></tr></thead>
-        <tbody>{orders.map(o => <tr key={o.id} className={o.pending ? 'dirty' : ''}><td><strong>{o.chassis}</strong></td><td>{o.dealer}</td><td>{o.customer}</td><td>{o.modelYear} {o.model}</td><td>{day(o.receivedAt)}</td><td>{day(o.signedAt) || L('未签', 'No')}</td><td><strong>{day(o.requestDate)}</strong></td><td>{decisionCell(o)}</td></tr>)}
+        <tbody>{orders.map(o => <tr key={o.id} className={o.pending ? 'dirty' : ''}><td>{open(o.id, o.chassis)}</td><td>{o.dealer}</td><td>{o.customer}</td><td>{o.modelYear} {o.model}</td><td>{day(o.receivedAt)}</td><td>{day(o.signedAt) || L('未签', 'No')}</td><td><strong>{day(o.requestDate)}</strong></td><td>{decisionCell(o)}</td></tr>)}
           {!orders.length && <tr><td colSpan={8} className="dc-empty">{data ? L('没有符合的订单', 'Nothing here') : L('正在读取…（第一次可能要一分钟）', 'Loading…')}</td></tr>}</tbody></table></div></div>}
 
     {tab === 'sap' && <div className="dc-card"><div className="dc-title">{group === 'all' ? L('全部', 'All') : GROUPS[group]?.[zh ? 0 : 1]} · {L('没有可用 Production order 的车', 'vans without a usable production order')} <span>{sap.length}</span></div>
-      <div className="dc-scroll wb-scroll"><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>{L('阶段', 'Stage')}</th><th>{L('问题', 'Problem')}</th><th>{L('SAP 订单', 'SAP order')}</th><th>{L('MRP 开始 → 完成', 'MRP start → finish')}</th><th>{L('集装箱', 'Container')}</th><th>{L('船名航次', 'Vessel / voyage')}</th><th>{L('墨尔本 ETA', 'Melbourne ETA')}</th><th>{L('到港情况', 'Port')}</th><th>Dealer</th><th>{L('客户', 'Customer')}</th></tr></thead>
-        <tbody>{sap.map(x => <tr key={x.id}><td><strong>{x.chassis}</strong></td><td>{GROUPS[x.group]?.[zh ? 0 : 1] || x.group}</td><td>{problem(x)}</td>
+      <div className="dc-scroll wb-scroll"><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>{L('阶段', 'Stage')}</th><th>{L('问题', 'Problem')}</th><th>{L('SAP 订单', 'SAP order')}</th><th>{L('MRP 开始 → 完成', 'MRP start → finish')}</th><th>{L('集装箱', 'Container')}</th><th>{L('船名航次', 'Vessel / voyage')}</th><th>{L('墨尔本 ETA', 'Melbourne ETA')}</th><th>{L('到港情况', 'Port')}</th><th>Dealer</th><th>{L('客户', 'Customer')}</th><th>{L('跟进备注（可填）', 'Follow-up note')}</th></tr></thead>
+        <tbody>{sap.map(x => <tr key={x.id}><td>{open(x.id, x.chassis)}</td><td>{GROUPS[x.group]?.[zh ? 0 : 1] || x.group}</td><td>{problem(x)}</td>
           <td>{x.orderNumber ? `${x.orderType === 'production' ? 'Production' : 'Plan'} ${x.orderNumber}` : '—'}</td><td>{x.orderNumber ? `${day(x.mrpStart) || '2050'} → ${day(x.mrpFinish) || '2050'}` : '—'}</td>
           <td>{x.container || '—'}</td><td>{x.voyage || '—'}</td><td><strong>{day(x.eta) || '—'}</strong></td><td>{x.port ? <span className={`wb-tag ${x.port.code === 'overdue' ? 'red' : x.port.code === 'onWater' ? 'blue' : x.port.code === 'unknown' || x.port.code === 'none' ? 'grey' : 'green'}`}>{zh ? x.port.zh : x.port.en}</span> : <span className="dim">{L('没有 Shipment 记录', 'No shipment record')}</span>}</td>
-          <td>{x.dealer}</td><td>{x.customer}</td></tr>)}
-          {!sap.length && <tr><td colSpan={11} className="dc-empty">{data ? L('这一段没有待办', 'Nothing to do here') : L('正在读取…（第一次可能要一分钟）', 'Loading…')}</td></tr>}</tbody></table></div></div>}
+          <td>{x.dealer}</td><td>{x.customer}</td>
+          <td><input className="wb-note" maxLength={200} value={noteDraft[x.id] ?? x.note} placeholder={L('例如：已通知 xx 做 Production order', 'e.g. asked xx to create the order')} title={x.noteAt ? `${x.noteBy} ${time(x.noteAt)}` : ''} aria-label={`${x.chassis} note`}
+            onChange={e => setNoteDraft(d => ({ ...d, [x.id]: e.target.value }))} onBlur={() => void saveNote(x)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}/></td></tr>)}
+          {!sap.length && <tr><td colSpan={12} className="dc-empty">{data ? L('这一段没有待办', 'Nothing to do here') : L('正在读取…（第一次可能要一分钟）', 'Loading…')}</td></tr>}</tbody></table></div></div>}
+
+    {tab === 'customers' && <div className="dc-card"><div className="dc-title">{L('改客户名', 'Change a customer name')} <span>{nameRows.length}</span>
+        <select className="wb-select" value={nameDealer} onChange={e => setNameDealer(e.target.value)} aria-label="Dealer"><option value="">{L('全部 Dealer', 'All dealers')}</option>{nameDealers.map(d => <option key={d} value={d}>{d}</option>)}</select>
+        <small className="dc-note" style={{ marginLeft: 10, fontWeight: 400 }}>{L('改完回车或点保存。直营店的车：以后 Commerce 里的名字再变，会以 Commerce 为准；其他 dealer 的车：改完不再跟 Commerce 走。', 'Enter or Save. Own dealerships follow SAP Commerce again when Commerce changes; other dealers keep the typed name.')}</small></div>
+      <div className="dc-scroll wb-names"><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('车型', 'Model')}</th><th>{L('生产状态', 'Status')}</th><th className="wide">{L('客户名（直接改）', 'Customer (edit here)')}</th><th>{L('上次修改', 'Last edit')}</th></tr></thead>
+        <tbody>{nameRows.slice(0, NAME_ROWS).map(r => { const value = draft[r.id] ?? r.customer, dirty = draft[r.id] !== undefined && draft[r.id].trim() !== r.customer;
+          return <tr key={r.id} className={dirty ? 'dirty' : ''}><td>{open(r.id, r.chassis)}</td><td>{r.dealer}</td><td>{r.model}</td><td>{r.productionStatus || L('未开始', 'Not started')}</td>
+            <td className="wide"><form className="dc-edit" onSubmit={e => { e.preventDefault(); if (dirty) void saveName(r); }}>
+              <input value={value} maxLength={120} aria-label={`${r.chassis} customer`} onChange={e => setDraft(d => ({ ...d, [r.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Escape') setDraft(d => { const n = { ...d }; delete n[r.id]; return n; }); }}/>
+              {dirty && <button type="submit" className="ra-btn small primary" disabled={!!saving || !value.trim()}>{saving === r.id ? '…' : L('保存', 'Save')}</button>}</form></td>
+            <td className="dim">{r.lastEdit ? `${time(r.lastEdit.at)} · ${r.lastEdit.by}` : ''}</td></tr>; })}
+          {nameRows.length > NAME_ROWS && <tr><td colSpan={6} className="dc-empty">{L(`只显示前 ${NAME_ROWS} 台，共 ${nameRows.length} 台：请搜索车架号或选 Dealer 缩小范围`, `First ${NAME_ROWS} of ${nameRows.length}: search or pick a dealer`)}</td></tr>}
+          {!nameRows.length && <tr><td colSpan={6} className="dc-empty">{names ? L('没有符合的订单', 'No orders') : L('正在读取…', 'Loading…')}</td></tr>}</tbody></table></div></div>}
 
     {tab === 'customers' && <div className="dc-card"><div className="dc-title">{L('客户名变更记录', 'Customer-name changes')} <span>{changes.length}</span></div>
-      <div className="dc-scroll wb-scroll"><table><thead><tr><th>{L('时间', 'Time')}</th><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('来源', 'Source')}</th><th className="wide">{L('客户名', 'Customer')}</th><th>{L('排产表现在显示', 'Shown on schedule')}</th></tr></thead>
+      <div className="dc-scroll wb-history"><table><thead><tr><th>{L('时间', 'Time')}</th><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('来源', 'Source')}</th><th className="wide">{L('客户名', 'Customer')}</th><th>{L('排产表现在显示', 'Shown on schedule')}</th></tr></thead>
         <tbody>{changes.map(x => <tr key={x.id}><td>{time(x.at) || day(x.date)}</td><td><strong>{x.chassis}</strong></td><td>{x.dealer}{x.own && <span className="wb-tag grey" style={{ marginLeft: 6 }}>{L('直营', 'Own')}</span>}</td>
           <td><span className={`wb-tag ${x.source === 'commerce' ? 'blue' : x.source === 'portal' ? 'green' : 'grey'}`}>{x.source === 'commerce' ? 'SAP Commerce' : x.source === 'portal' ? 'Dealer Portal' : L('Orderdesk 手改', 'Orderdesk')}</span></td>
           <td className="wide"><span className="dc-before">{x.before || '—'}</span><ArrowRight size={13}/><strong>{x.after || '—'}</strong></td><td>{x.shown}</td></tr>)}

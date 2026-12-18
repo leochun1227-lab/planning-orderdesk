@@ -16,7 +16,7 @@ import { createProductionLineSource, buildProductionLine, loadRollingPlan, longt
 import { loadCnCalendar } from '../lib/cn-calendar.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits, DEALER_PORTAL_BY } from '../lib/dealer-customers.mjs';
-import { buildWorkbench, collectDealerPortalNames, DEALER_PORTAL_NAMES_PATH } from '../lib/workbench.mjs';
+import { buildWorkbench, collectDealerPortalNames, setWorkbenchNote, DEALER_PORTAL_NAMES_PATH } from '../lib/workbench.mjs';
 import { decideRequestDate } from '../lib/request-decision.mjs';
 import { planLiveProductionStatus, applyLiveProductionStatus, statusSourceProblems } from '../lib/live-production-status.mjs';
 import { buildDealerLogistics } from '../lib/dealer-logistics.mjs';
@@ -325,7 +325,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   app.get('/api/dealer-customers', async c => {
     try {
       const { state, etag } = await stateView(); if (!state) throw new Error('订单数据尚未导入');
-      return json({ ...dealerCustomerView(state, { completed: c.req.query('completed') === '1' }), revision: Number(etag) });
+      return json({ ...dealerCustomerView(state, { completed: c.req.query('completed') === '1', all: c.req.query('all') === '1' }), revision: Number(etag) });
     } catch (e) { return json({ error: message(e, '客户名数据暂时读取不到') }, 502); }
   });
   app.post('/api/dealer-customers', async c => {
@@ -333,7 +333,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     try {
       const body = await planningBody(c, 2000), { state, etag } = await store.readState();
       if (!state) throw new Error('订单数据尚未导入');
-      const next = editDealerCustomer(state, { chassis: body.chassis, customer: body.customer, by: body.by, now: new Date().toISOString() });
+      const next = editDealerCustomer(state, { chassis: body.chassis, customer: body.customer, by: body.by, now: new Date().toISOString(), anyDealer: body.scope === 'planning' });   // 工作台: any dealer's order
       const saved = await store.writeState(next, etag);
       return json({ ok: true, revision: saved.revision });
     } catch (e) { return json({ error: message(e, '保存失败') }, e.status || 400); }
@@ -489,6 +489,17 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       const view = buildWorkbench({ state, lineRows: productionLineDisplay(line).rows, sapOrders: orders.rows, today: dayInSydney(new Date()), days });
       return json({ ...view, sapOrders: { at: orders.at, count: orders.count, error: orders.error }, dealerNames: { enabled: dealerNamesSync, ...dealerNamesStatus }, sources: sources.status });
     } catch (e) { return json({ error: message(e, '工作台数据暂时读取不到') }, 502); }
+  });
+  app.post('/api/workbench-note', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      const body = await planningBody(c, 2000), { state, etag } = await store.readState();
+      if (!state) throw new Error('订单数据尚未导入');
+      const now = new Date().toISOString(), next = setWorkbenchNote(state, { chassis: body.chassis, text: body.text, by: auth.user(c.req.raw)?.name || 'Planning', now });
+      if (next !== state) await store.writeState(next, etag);
+      const note = next.workbenchNotes?.[normalizeChassis(body.chassis)];
+      return json({ ok: true, note: note || null });
+    } catch (e) { return json({ error: message(e, '保存失败') }, e.status || 400); }
   });
   // Regent 生产 (order.productionStatus) from the live sources of the 产线 — SAP goods issue, the AU production location,
   // Longtree — instead of the workbook value of 4 Nov (lib/live-production-status.mjs). At most every 30 minutes; nothing is

@@ -14,8 +14,9 @@ const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 export const originalCustomer = o => clean(o?.customerOriginal) || (o?.crmCustomer && o.crmCustomer !== '%%null' ? clean(o.crmCustomer) : '') || clean(o?.customer);
 
 /** Orders of the five dealerships (not cancelled) and the change history. completed=false: active orders only. */
-export function dealerCustomerView(state, { completed = false } = {}) {
-  const orders = Object.values(state?.orders || {}).filter(o => OWN_DEALERS.includes(o.dealer) && o.status !== 'cancelled' && (completed || o.status === 'active'));
+export function dealerCustomerView(state, { completed = false, all = false } = {}) {
+  // all: every dealer's orders, for Planning's own 工作台 (the five dealerships' page lists only their own).
+  const orders = Object.values(state?.orders || {}).filter(o => (all || OWN_DEALERS.includes(o.dealer)) && o.status !== 'cancelled' && (completed || o.status === 'active'));
   const edits = Object.entries(state?.customerEdits || {}).map(([id, e]) => ({ id, ...e })).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const lastEdit = new Map(); for (const e of edits) if (!lastEdit.has(e.chassis)) lastEdit.set(e.chassis, e);
   const rows = orders.map(o => ({
@@ -24,17 +25,17 @@ export function dealerCustomerView(state, { completed = false } = {}) {
     lastEdit: lastEdit.has(o.id) ? { at: lastEdit.get(o.id).at, by: lastEdit.get(o.id).by } : null,
   })).sort((a, b) => (a.slotRow ?? 1e9) - (b.slotRow ?? 1e9) || a.chassis.localeCompare(b.chassis));
   const counts = Object.fromEntries(OWN_DEALERS.map(d => [d, rows.filter(r => r.dealer === d).length]));
-  return { dealers: OWN_DEALERS, counts, rows, history: edits.slice(0, 2000) };
+  return { dealers: OWN_DEALERS, counts, rows, history: all ? [] : edits.slice(0, 2000) };
 }
 
 /** Change one order's customer name. Pure. */
-export function editDealerCustomer(state, { chassis, customer, by, now = new Date().toISOString() }) {
+export function editDealerCustomer(state, { chassis, customer, by, now = new Date().toISOString(), anyDealer = false }) {
   const key = normalizeChassis(chassis), order = state?.orders?.[key];
   if (!order) throw fail('Orderdesk 没有这台车 / Chassis not in Orderdesk');
-  if (!OWN_DEALERS.includes(order.dealer)) throw fail(`只有五家直营店可以改客户名（这台车是 ${order.dealer}）/ Only our five dealerships`, 403);
+  if (!anyDealer && !OWN_DEALERS.includes(order.dealer)) throw fail(`只有五家直营店可以改客户名（这台车是 ${order.dealer}）/ Only our five dealerships`, 403);
   if (order.status === 'cancelled') throw fail('订单已取消 / Order is cancelled');
   // No sign-in per dealership: the change is recorded under the order's dealership unless a name is given.
-  const name = clean(customer), who = clean(by).slice(0, BY_MAX) || order.dealer;
+  const name = clean(customer), who = clean(by).slice(0, BY_MAX) || (anyDealer ? 'Planning' : order.dealer);
   if (!name || name.length > NAME_MAX) throw fail('请填写客户名（最多 120 字）/ Customer name is required');
   const before = originalCustomer(order);
   if (before === name) throw fail('客户名没有变化 / No change');

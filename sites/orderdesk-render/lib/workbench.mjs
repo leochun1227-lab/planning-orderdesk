@@ -38,7 +38,8 @@ export function buildWorkbench({ state, lineRows = [], sapOrders = new Map(), to
     const c = normalizeChassis(r.chassis); if (!c || seen.has(c)) continue; seen.add(c);
     const x = sapOrders.get(c), problem = sapOrderProblem(x); if (!problem) continue;
     const o = orders[c], ship = r.live?.ship || null, port = ship ? portStatus(ship, today) : null;
-    sap.push({
+    const note = state?.workbenchNotes?.[c];
+    sap.push({ note: note?.text || '', noteAt: note?.at || '', noteBy: note?.by || '',
       chassis: o?.chassis || r.chassis, id: c, group: r.group, required, problem, dealer: o?.dealer || r.dealer || '', customer: o?.customer || r.customer || '', model: o?.model || r.model || '',
       orderType: x?.type || '', orderNumber: x?.number || '', mrpStart: x?.start || '', mrpFinish: x?.finish || '', salesOrder: x?.salesOrder || '',
       container: ship?.container || '', voyage: ship?.voyage || '', eta: ship?.eta || '', arrived: Boolean(ship?.arrived), port: port ? { code: port.code, zh: port.zh, en: port.en } : null, auEnd: r.auEnd || '',
@@ -105,4 +106,15 @@ export function collectDealerPortalNames(node, orders = {}) {
     }
   }
   return out;
+}
+
+// ---- 跟进备注 on the SAP list: what the operator has done about a van ("已通知 xx", "等 BOM") ----
+// state.workbenchNotes[chassis] = { text, at, by }; an empty text removes the note. Pure.
+export function setWorkbenchNote(state, { chassis, text, by = 'Planning', now = new Date().toISOString() }) {
+  const key = normalizeChassis(chassis);
+  if (!state?.orders?.[key]) throw Object.assign(new Error('Orderdesk 没有这台车 / Chassis not in Orderdesk'), { status: 400 });
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200), notes = { ...(state.workbenchNotes || {}) };
+  if ((notes[key]?.text || '') === clean) return state;
+  if (clean) notes[key] = { text: clean, at: now, by: String(by || 'Planning').slice(0, 60) }; else delete notes[key];
+  return { ...state, workbenchNotes: notes };
 }

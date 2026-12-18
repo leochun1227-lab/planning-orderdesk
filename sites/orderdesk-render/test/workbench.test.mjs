@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWorkbench, sapOrderProblem, collectDealerPortalNames } from '../lib/workbench.mjs';
+import { buildWorkbench, sapOrderProblem, collectDealerPortalNames, setWorkbenchNote } from '../lib/workbench.mjs';
 import { applyReport } from '../lib/order-engine.mjs';
 import { canDecide, needsApproval, shownRequestDate, decideRequestDate, APPROVAL_SINCE } from '../lib/request-decision.mjs';
-import { applyPortalCustomerEdits, pendingPortalCustomerEdits } from '../lib/dealer-customers.mjs';
+import { applyPortalCustomerEdits, pendingPortalCustomerEdits, editDealerCustomer, dealerCustomerView } from '../lib/dealer-customers.mjs';
 import { buildPortalSchedule } from '../lib/portal-schedule.mjs';
 
 const o = (id, extra = {}) => ({ id, chassis: id.slice(0, 3) + '-' + id.slice(3), dealer: 'Toowoomba', customer: 'Stock', model: 'SRC22F', modelYear: '2027', status: 'active', receivedAt: '2026-11-20', signedAt: null, requestDate: null, ...extra });
@@ -77,4 +77,20 @@ test('names typed by independent dealers on the Dealer Portal are applied once a
   assert.equal(applyPortalCustomerEdits(r.state, edits, opts).state, r.state, 'the same edit is not applied twice');
   const w = buildWorkbench({ state: r.state, today: '2026-12-18' });
   assert.deepEqual(w.customers.map(x => [x.chassis, x.source, x.before, x.after, x.own]), [['SRC-000001', 'portal', 'Stock', 'John Smith', false]]);
+});
+
+test('工作台 is where Planning works: a follow-up note on a SAP row, and the customer name of any dealer', () => {
+  const state = { orders: { SRC000001: o('SRC000001'), SRC000002: o('SRC000002', { dealer: 'Geelong' }) }, events: {}, refs: {} };
+  const s1 = setWorkbenchNote(state, { chassis: 'SRC-000001', text: '  已通知  做 Production order ', by: 'Amy', now: '2026-12-18T03:00:00.000Z' });
+  assert.deepEqual(s1.workbenchNotes.SRC000001, { text: '已通知 做 Production order', at: '2026-12-18T03:00:00.000Z', by: 'Amy' });
+  assert.equal(setWorkbenchNote(s1, { chassis: 'SRC000001', text: '已通知 做 Production order' }), s1, 'unchanged text: nothing to save');
+  const w = buildWorkbench({ state: s1, lineRows: [{ chassis: 'SRC-000001', group: 'sea', live: {} }], today: '2026-12-18' });
+  assert.equal(w.sap[0].note, '已通知 做 Production order'); assert.equal(w.sap[0].noteBy, 'Amy');
+  assert.equal(setWorkbenchNote(s1, { chassis: 'SRC000001', text: ' ' }).workbenchNotes.SRC000001, undefined);
+  assert.throws(() => setWorkbenchNote(state, { chassis: 'SRC999999', text: 'x' }), /not in Orderdesk/);
+  assert.throws(() => editDealerCustomer(state, { chassis: 'SRC000001', customer: 'John Smith' }), /five dealerships/);
+  const s2 = editDealerCustomer(state, { chassis: 'SRC000001', customer: 'John Smith', anyDealer: true, now: '2026-12-18T03:05:00.000Z' });
+  assert.equal(s2.orders.SRC000001.customer, 'John Smith'); assert.equal(Object.values(s2.customerEdits)[0].by, 'Planning');
+  assert.deepEqual(dealerCustomerView(state, { all: true }).rows.map(r => r.id), ['SRC000001', 'SRC000002']);
+  assert.deepEqual(dealerCustomerView(state).rows.map(r => r.id), ['SRC000002']);
 });
