@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dealerSnapshot, dealerNeeds, pickRolling, yardCategory, dayOf, isStockCustomer } from '../lib/dealership.mjs';
-import { buildProductionLine } from '../lib/production-line.mjs';
+import { buildProductionLine, createProductionLineSource } from '../lib/production-line.mjs';
+import { productionLineDisplay, stockInputFingerprint } from '../lib/stock-rolling.mjs';
 
 const raw = {
   yard: {
@@ -85,6 +86,42 @@ test('production line: Dealership group first and customer orders stay in the po
   assert.equal(out.rows[0].group, 'dealership');
   assert.equal(out.counts.dealership, 2, 'tab count = new stock in the five yards (Traralgon 1 + Geelong 1)');
   assert.equal(out.dealership.dealers.find(d => d.slug === 'frankston').customerPicked, 0);
+});
+
+test('Dealership shows explicit model years for yard and transit without changing saved stock inputs', async () => {
+  const today = '2026-11-16';
+  const records = {
+    yard: { traralgon: {
+      'SRC-1': { model: 'SRC21', modelYear: '2026' },
+      SRC2: { model: 'SRC19', 'Model Year': 2025 },
+      SRC270001: { model: 'SRC17' },
+      SRM3: { model: 'SRM22.1' },
+    } },
+    pgi: {
+      SRT4: { dealer: 'Traralgon', pgidate: '10/11/2026' },
+      SRP5: { dealer: 'Traralgon', pgidate: '12/11/2026', ModelYear: 2026 },
+    },
+    schedule: [{ Chassis: 'SRT-4', 'Model Year': 2027 }],
+    motorhome: { orders: [{ chassis: 'SRM-3', modelYear: '2026' }] },
+  };
+  const portal = { current: async () => ({ raw: records, at: today }) };
+  const board = { DEFAULT_BOARD_SETTINGS: {}, boardVehiclesFromSources: () => [], buildProductionBoard: () => ({ rows: [] }), sortBoardRows: rows => rows };
+  const sources = await createProductionLineSource({}, { portal, board }).current({ today });
+  const orders = { SRC1: { chassis: 'src1', modelYear: ' 2027 ' }, SRC2: { chassis: 'SRC2', modelYear: 2027, status: 'cancelled' } };
+  const line = buildProductionLine({ ...sources, orders, today });
+  const before = stockInputFingerprint({ line, dealers: sources.forecastDealers, orders });
+  const display = productionLineDisplay(line);
+  const by = Object.fromEntries(display.rows.map(r => [r.chassis, r]));
+  assert.equal(by['SRC-1'].modelYear, '2027', 'Orderdesk year takes priority');
+  assert.equal(by.SRC2.modelYear, '2025', 'cancelled order does not override the yard');
+  assert.equal(by.SRC270001.modelYear, '', 'do not guess from the chassis');
+  assert.equal(by.SRM3.modelYear, '2026', 'motorhome order fallback');
+  assert.equal(by.SRT4.dealerSite.where, 'transit');
+  assert.equal(by.SRT4.modelYear, '2027', 'match the Portal schedule by normalized chassis');
+  assert.equal(by.SRP5.modelYear, '2026', 'PGI record');
+  assert.equal(display.counts.dealership, line.counts.dealership);
+  assert.ok(line.rows.every(row => row.modelYear === undefined), 'display enrichment leaves raw input rows unchanged');
+  assert.equal(stockInputFingerprint({ line, dealers: sources.forecastDealers, orders }), before);
 });
 
 test('month by month: arrivals at AU finish + 3 + travel days (12-29 + 4 → January), stock handovers at the average, stock at month end', async () => {

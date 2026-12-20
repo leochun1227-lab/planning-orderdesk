@@ -211,6 +211,8 @@ export function recommendPoolStock({ plan, fingerprint, line, dealers = [], capa
 }
 
 export function productionLineDisplay(line) {
-  const rows = line.rows.filter(r => !r.planningExcluded && (r.group !== 'processing' || String(r.customer || '').trim()));
+  // Populate the grid and export field only after the stock plan fingerprint has been taken.
+  const rows = line.rows.filter(r => !r.planningExcluded && (r.group !== 'processing' || String(r.customer || '').trim()))
+    .map(r => r.group === 'dealership' && r.dealerSite ? { ...r, modelYear: r.dealerSite.modelYear || r.modelYear || '' } : r);
   return { ...line, rows, counts: { ...line.counts, processing: rows.filter(r => r.group === 'processing').length } };
 }

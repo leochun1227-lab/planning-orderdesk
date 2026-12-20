@@ -331,6 +331,7 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
         { colId: 'category', headerName: zh ? '类型' : 'Type', width: 100, valueGetter: (p: any) => ({ stock: 'New stock', customer: 'Customer', second: zh ? '二手' : '2nd hand' } as Record<string, string>)[site(p)?.category] || '' },
         { field: 'chassis', headerName: zh ? '车架号' : 'Chassis', width: 170 },
         { field: 'model', headerName: zh ? '车型' : 'Model', width: 150 },
+        { field: 'modelYear', headerName: zh ? '年款' : 'Model Year', width: 108, cellRenderer: (p: any) => p.value || <span className="pl-missing">—</span> },
         { field: 'range', headerName: 'Range', width: 80 },
         { field: 'customer', headerName: zh ? '客户' : 'Customer', width: 200 },
         { colId: 'since', headerName: zh ? '进店 / PGI 日期' : 'In yard / PGI date', width: 130, valueGetter: (p: any) => site(p)?.since || '' },
@@ -435,7 +436,7 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
         overlayNoRowsTemplate={`<span style="color:#61718a">${zh ? '当前筛选下没有记录' : 'No matching records'}</span>`} />
     </div>
     {detail && <aside className="pl-detail" role="dialog" aria-label={detail.chassis || 'slot'}>
-      <header><div><strong>{detail.empty ? 'Empty slot' : detail.chassis}</strong><span>{detail.model} · {detail.dealer || '—'} · {detail.customer || '—'}</span></div><button className="icon-button" aria-label={zh ? '关闭' : 'Close'} onClick={() => setDetail(null)}><X size={16} /></button></header>
+      <header><div><strong>{detail.empty ? 'Empty slot' : detail.chassis}</strong><span>{detail.model}{detail.dealerSite && <> · {zh ? '年款' : 'Model Year'} {detail.modelYear || '—'}</>} · {detail.dealer || '—'} · {detail.customer || '—'}</span></div><button className="icon-button" aria-label={zh ? '关闭' : 'Close'} onClick={() => setDetail(null)}><X size={16} /></button></header>
       <div className="pl-plan">
         {([
           [zh ? '国内上线' : 'CN start', detail.cnActual || detail.cnStart, detail.cnActual ? (zh ? '实际' : 'actual') : (zh ? '预计' : 'expected')],

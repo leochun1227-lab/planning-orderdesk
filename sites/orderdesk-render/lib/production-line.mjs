@@ -523,7 +523,10 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
     const names = new Map(); for (const r of rows) if (r.dealer && !names.has(slugify(r.dealer))) names.set(slugify(r.dealer), r.dealer);
     const transfers = new Map(['own', 'jv', 'independent'].flatMap(g => inventoryBasis?.[g]?.actions || []).filter(a => a.group === 'yard' && a.reallocated).map(a => [normalizeChassis(a.chassis), a]));
     for (const d of shown) for (const v of d.vehicles) {
-      const r = dealerRow(d, v, names.get(d.slug) || d.name, today), a = transfers.get(normalizeChassis(v.chassis));
+      const chassis = normalizeChassis(v.chassis);
+      const modelYear = String(orderByChassis.get(chassis)?.modelYear ?? '').trim()
+        || String(v.modelYear ?? '').trim() || board.orderDetails?.get(chassis)?.modelYear || '';
+      const r = dealerRow(d, v, names.get(d.slug) || d.name, today, modelYear), a = transfers.get(chassis);
       if (a) {
         r.originalDealer = r.dealer; r.dealer = a.proposedDealer || dealersAll.find(x => x.slug === a.to)?.name || r.dealer;
         r.plannedReallocation = true; r.inventoryAdjustment = 'reallocate';
@@ -565,14 +568,14 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
     plan: activePlan ? { name: activePlan.name, source: activePlan.source || 'workbook', fallback: Boolean(activePlan.fallback), files: activePlan.files || [], activeUntil: activePlan.activeUntil || '', count: activePlan.rows.length } : null };
 }
 /** A vehicle at (or on its way to) one of our dealerships, shaped like a production-line row. */
-function dealerRow(d, v, dealerName, today) {
+function dealerRow(d, v, dealerName, today, modelYear) {
   const prefix = v.chassis.slice(0, 3).toUpperCase();
   return { id: `dealer-${d.slug}-${v.via || v.where}-${v.chassis}`, chassis: v.chassis, empty: false, line: prefix === 'SRV' || prefix === 'SRM' ? prefix : 'Towable', source: 'Dealer Portal', group: 'dealership', portalGroup: 'dealership', status: '',
     regent: '', regentRank: 99, regentDerived: false, ltRank: 0, ltField: '', ltDate: '', today, orderRow: null, forecast: '', planOrder: null, planRef: '', planWeld: '', planAssembly: '', issues: [],
     dealer: dealerName, model: v.model, range: prefix, customer: v.customer, orderId: '', production: null,
     cnActual: '', cnStart: '', cnPlanStart: '', cnPlanEnd: '', cnPlanMonth: '', cnPlanCalc: null, cnForecast: null, auActual: '', auStart: '', auPlanStart: '', auPlanEnd: '', cnEnd: '', cnEndActual: false, auEnd: '', auEndActual: false,
     planStart: '', planEnd: '', expectedEnd: '', delay: null, cnMrp: '', auMrp: '', overdue: false, locked: false, warnings: [], live: null,
-    dealerSite: { slug: d.slug, where: v.where, via: v.via || 'pgi', category: v.category, since: v.since, days: v.days, arrive: v.arrive || '', target: d.target } };
+    dealerSite: { slug: d.slug, modelYear, where: v.where, via: v.via || 'pgi', category: v.category, since: v.since, days: v.days, arrive: v.arrive || '', target: d.target } };
 }
 // Expected AU finish (下线) for the AU production group. Capacity per working day comes from the Dealer Portal
 // "Production & dispatch" plan: Towable = total − SRM − SRV, and SRM / SRV each have their own number, so they never take
@@ -797,7 +800,7 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
       return { ...r, modelYear: d?.modelYear || r.modelYear || '', signedAt: signedPlansDate([r.signedAt, d?.signedAt], today) }; });
     let dealers = null, forecastDealers = null, dealersError = '';
     try { dealers = raw.yard ? dealerSnapshot(raw, today, { all: true }) : null; forecastDealers = raw.yard ? dealerSnapshot(raw, today, { all: true, towableOnly: true }) : null; if (!dealers) dealersError = 'no data'; } catch (e) { dealersError = e instanceof Error ? e.message : String(e); }
-    boardCache = { at: copy.at, today, board: { ...built, rows: mod.sortBoardRows(rows, 'status') }, settings: mod.DEFAULT_BOARD_SETTINGS, tms: parseTms(raw.tms), tmsAt: raw.tms?.meta?.updatedAtUTC || '', dealers, forecastDealers, dealersError,
+    boardCache = { at: copy.at, today, board: { ...built, orderDetails: details, rows: mod.sortBoardRows(rows, 'status') }, settings: mod.DEFAULT_BOARD_SETTINGS, tms: parseTms(raw.tms), tmsAt: raw.tms?.meta?.updatedAtUTC || '', dealers, forecastDealers, dealersError,
     };
     return boardCache;
   }
