@@ -245,7 +245,7 @@ export function stageOf(order, lt = {}, au, portal = {}, today) {
 export const BOARD_GROUPS = [
   { id: 'dealership', band: 'dealer', zh: 'Dealership', en: 'Dealership', note: '五家直营店（Frankston、Geelong、Launceston、St James、Traralgon）店里的车和在途车（PGI 后 100 天内、还没进店也没交付），口径同 Dealer Portal 管理页；标签上的数字是 new stock 合计。上面是每家近三个月交付、目标库存和还缺多少 stock。' },
   { id: 'transport', band: 'execution', zh: 'Transport', en: 'Transport', note: '澳洲生产系统显示在 Transport 的车（已下线，等运去经销商、还没 GI）；放在澳洲生产之前。', phase: 'au' },
-  { id: 'au', band: 'execution', zh: '澳洲生产', en: 'AU production', note: 'SAP 有 GR 的算澳洲生产；没有 Shipment 记录时，澳洲生产系统显示已接收 / 在生产的也算澳洲生产。没有 GR 的标红；有 Shipment 记录且无 GR 的归海运。澳洲预计下线：按 Portal Production & dispatch 每月产量（Towable / SRM / SRV 各算各的）分到工作日历每个工作日，从今天开始按 澳洲生产（QC → 生产 → 预装 → 已接收）→ 海运（Shipment ETA）→ 国内生产 → 排产锁定线（计划顺序）→ 滚动排产线依次填。', phase: 'au' },
+  { id: 'au', band: 'execution', zh: '澳洲生产', en: 'AU production', note: 'SAP 有 GR 的算澳洲生产；没有 Shipment 记录时，澳洲生产系统显示已接收 / 在生产的也算澳洲生产。没有 GR 的标红；有 Shipment 记录且无 GR 的归海运。Towable 按工作日产能分别排上线和完工。上线从第一台 Received 开始，完工从质检开始。SRM / SRV 按 Portal 排程周上线，25 个自然日后完工。', phase: 'au' },
   { id: 'sea', band: 'execution', zh: '海运', en: 'Shipping', note: '有「集装箱 · 船 · ETA」（Shipment）记录但没有车辆 SAP GR 的，一律算海运，包括生产系统显示在澳洲的；其他已发运且没有 GR 的也算海运。有 GR 后归入澳洲生产 / Transport。', phase: 'sea' },
   { id: 'cn', band: 'execution', zh: '国内生产', en: 'China production', note: '国内已上线车辆（飞书有家具 / 钣焊 / 总装 / 入库日期就算，Portal 还在滚动排产的也移过来）· 从底盘焊接、总装到国内完工。', phase: 'cn' },
   { id: 'locked', band: 'scheduling', zh: '排产锁定线', en: 'Locked', note: '飞书「钣焊计划上线日期」有日期、还没上线的车都在这里（已在国内生产 / 海运 / 澳洲的保持原位），按钣焊计划上线日期排；没有日期的留在订单池。不再用 Excel 排产计划表，也不看 Portal 的 Schedule Confirmed。国内下线时间：飞书「总装计划入库日期」；还没有日期的，按总装计划上线 + 10 个工作日（只写了「总装N月计划」的按钣焊计划上线 + 14 个工作日）在国内工厂工作日历上推算，标「推算」。' },
@@ -468,7 +468,7 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
   // Rebuild after physical/locked grouping: signed Towable Customer only, independent of dealer stock needs.
   for (const r of rows) if (r.group === 'rolling') r.group = 'customers';
   let dealership = null, dealersAll = null, shown = null, lockedLast = today, rollingEnd = today;
-  // SRV / SRM: their week in the Portal motorhome schedule is their AU finish, fixed (Planning, 2026-12-11).
+  // SRV / SRM: the Portal week is the fixed AU start. Completion is 25 calendar days later.
   if (campervanWeeks) for (const r of rows) if (!r.empty && capacityKind(r.model) !== 'towable') r.portalWeek = campervanWeeks.byChassis.get(normalizeChassis(r.chassis))?.date || '';
   const preparedBasis = auCapacity ? forecastAuFinish(rows, auCapacity, today, inventoryBasis, dealers || []).basisReplay || null : null;
   auCapacity = effectiveSimulationCapacity(inventoryBasis, auCapacity);
@@ -579,12 +579,14 @@ function dealerRow(d, v, dealerName, today) {
 // Towable places. Each month is spread over the working days of the VIC work calendar. The cars are queued by how far
 // they are on the AU line (QC → production → pre-assembly → received → no production record), then by time at that
 // station, then GR date; the queue fills today's places first, then the next working day, and so on.
+const MOTORHOME_AU_DAYS = 25;
 const AU_STAGE = { qc: 0, production: 1, 'pre-assembly': 2, received: 3 };
+const auLocation = r => String(r.live?.location || r.production?.location || '').trim().toLowerCase();
 const CRM_DONE = new Set(['Finished', 'Ready for Dispatch']);
 export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, dealers = [], preparedBasis = null) {
   const slots = { towable: [], srm: [], srv: [] };
   for (const d of [...capacity.keys()].filter(d => d >= today).sort()) for (const k of Object.keys(slots)) for (let i = 0; i < capacity.get(d)[k]; i++) slots[k].push([d, capacity.get(d)[k]]);
-  // Queue: AU production (by line progress) → shipping (by ETA) → China production (group order) → rolling 60 days (plan order).
+  // Queue: AU production (by line progress) → shipping (by ETA) → China production → locked → rolling.
   const of = g => rows.filter(r => !r.empty && (Array.isArray(g) ? g.includes(r.group) : r.group === g));
   const queue = [
     ...of('au').sort(by(num(r => AU_STAGE[r.live?.location] ?? 4), asc(r => r.live?.stationSince || r.live?.enteredAt), asc(r => r.live?.grAt), asc(r => r.chassis))),
@@ -594,31 +596,33 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
     ...of('rolling').sort(by(num(r => r.rollingOrder), asc(r => r.chassis))),
   ];
   const used = { towable: 0, srm: 0, srv: 0 }, summary = { towable: 0, srm: 0, srv: 0, overflow: 0, notInPortal: 0 };
-  // SRV / SRM with Portal weeks (r.portalWeek is set, '' = not in the Portal schedule): the week is the AU finish, fixed;
-  // they never take a queue place. Without weeks (Portal schedule not read) the old monthly SRM / SRV split applies.
+  // Both the Portal week and the monthly SRM/SRV fallback book a start. Towable slots book a finish.
   const fixedWeeks = rows.some(r => r.portalWeek !== undefined);
   if (!preparedBasis) for (const [order, r] of queue.entries()) {
-    const kind = capacityKind(r.model);
-    if (fixedWeeks && kind !== 'towable') {
-      if (r.portalWeek) { r.auEnd = r.portalWeek; r.auEndActual = false; r.auForecast = { kind, order, fixed: 'portal', perDay: capacity.get(r.portalWeek)?.[kind] || 0, stage: r.live?.location || '' }; summary[kind]++; }
-      else { r.auEnd = ''; r.auForecast = { kind, order, note: 'notInPortal' }; summary.notInPortal++; }
-      const ship = r.live?.ship, arrive = ship && !ship.arrived ? ship.eta || '' : '';
-      if (arrive && r.auEnd && r.auEnd < arrive) r.auForecast.beforeArrival = arrive;
+    const kind = capacityKind(r.model), motorhome = kind !== 'towable';
+    const fixed = motorhome && fixedWeeks;
+    let day, perDay;
+    if (fixed) {
+      day = r.portalWeek || '';
+      perDay = capacity.get(day)?.[kind] || 0;
+    } else {
+      if (r.group === 'rolling' && r.rollingNotBefore) {
+        while (slots[kind][used[kind]] && slots[kind][used[kind]][0] < r.rollingNotBefore) used[kind]++;
+      }
+      [day, perDay] = slots[kind][used[kind]++] || ['', 0];
+    }
+    // Always derive from the slot, even on the second pass after adding rolling orders.
+    if (motorhome) r.auStart = day;
+    r.auEnd = motorhome ? addDays(day, MOTORHOME_AU_DAYS) : day;
+    r.auEndActual = false;
+    if (!day) {
+      const note = fixed ? 'notInPortal' : 'overflow';
+      r.auForecast = { kind, order, note };
+      summary[note]++;
       continue;
     }
-    if (r.group === 'rolling' && r.rollingNotBefore) {
-      while (slots[kind][used[kind]] && slots[kind][used[kind]][0] < r.rollingNotBefore) used[kind]++;
-    }
-    const slot = slots[kind][used[kind]];
-    used[kind]++;
-    if (!slot) { r.auForecast = { kind, seq: used[kind], order, note: 'overflow' }; summary.overflow++; continue; }
-    r.auEnd = slot[0]; r.auEndActual = false;
-    r.auForecast = { kind, seq: used[kind], order, perDay: slot[1], stage: r.live?.location || '' };
+    r.auForecast = { kind, order, perDay, stage: r.live?.location || '', ...(fixed ? { fixed: 'portal' } : { seq: used[kind] }) };
     summary[kind]++;
-    // Not physically possible: the van would finish in AU before the Shipment page ETA. Only vehicles that are on the
-    // Shipment page and not arrived yet; nothing is estimated for vehicles without a Shipment ETA.
-    const ship = r.live?.ship, arrive = ship && !ship.arrived ? ship.eta || '' : '';
-    if (arrive && r.auEnd < arrive) r.auForecast.beforeArrival = arrive;
   }
   if (preparedBasis) { appendRollingToBasis({ rows, capacity, today, basis: preparedBasis }); summary.basisReplay = preparedBasis; }
   if (inventoryBasis) {
@@ -626,14 +630,45 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
     adjusted.line.rows.forEach((r, i) => Object.assign(rows[i], r)); summary.basisReplay = adjusted.replay;
   }
   if (inventoryBasis || preparedBasis) {
+    // A replay can swap locked days or bring a new order in from the pool. Keep the
+    // existing queue as the tie-breaker for orders on the same final finish day.
+    const queued = new Set(queue);
+    for (const r of rows) if (r.group === 'locked' && !r.empty && !queued.has(r)) queue.push(r);
+    queue.sort(asc(r => r.auEnd));
     for (const kind of ['towable', 'srm', 'srv']) summary[kind] = queue.filter(r => ['au', 'sea', 'cn', 'locked', 'rolling'].includes(r.group) && !r.planningExcluded && r.auEnd && capacityKind(r.model) === kind).length;
-    summary.overflow = queue.filter(r => ['au', 'sea', 'cn', 'locked', 'rolling'].includes(r.group) && !r.planningExcluded && !r.auEnd).length;
+    summary.notInPortal = queue.filter(r => !r.planningExcluded && r.auForecast?.note === 'notInPortal').length;
+    summary.overflow = queue.filter(r => !r.planningExcluded && r.auForecast?.note === 'overflow').length;
+  }
+  // Starts use a separate cursor on the same daily Towable capacity. The earlier WIP still
+  // takes finish slots. Rebuild after stock adjustments so released orders consume no starts.
+  let nextStart = 0;
+  summary.towableStartsToday = 0;
+  for (const r of queue) {
+    const f = r.auForecast;
+    if (!f || r.planningExcluded || r.group === 'customers') continue;
+    const location = auLocation(r);
+    const waiting = !r.auActual && (r.group === 'au' ? location === 'received'
+      : !['pre-assembly', 'production', 'qc', 'transport'].includes(location));
+    if (f.kind === 'towable') {
+      r.auStart = waiting ? slots.towable[nextStart++]?.[0] || '' : r.auActual || '';
+      if (waiting && r.auStart === today) summary.towableStartsToday++;
+    }
+    // Keep the motorhome slot internally even if the vehicle has already started.
+    f.start = waiting ? r.auStart || '' : '';
+    const ship = r.live?.ship;
+    const checkDay = f.start || r.auEnd;
+    if (ship?.eta && !ship.arrived && checkDay && checkDay < ship.eta) f.beforeArrival = ship.eta;
+    else delete f.beforeArrival;
   }
   for (const g of ['au', 'sea', 'cn', 'locked', 'rolling']) summary[g] = queue.filter(r => r.group === g && !r.planningExcluded).reduce((m, r) => ({ first: m.first && m.first < r.auEnd ? m.first : r.auEnd, last: r.auEnd > m.last ? r.auEnd : m.last, n: m.n + 1 }), { first: '', last: '', n: 0 });
   summary.beforeArrival = queue.filter(r => r.auForecast?.beforeArrival).length;
   summary.campervanWeeks = fixedWeeks;
-  const first = [...capacity.keys()].filter(d => d >= today).sort()[0];
-  return { ...summary, today: first ? { date: first, ...capacity.get(first) } : null, last: queue.reduce((m, r) => (r.auEnd > m ? r.auEnd : m), '') };
+  // Count scheduled completions, since a motorhome start slot is not a same-day finish.
+  const dated = queue.filter(r => !r.planningExcluded && r.auEnd);
+  const first = dated.reduce((d, r) => r.auEnd >= today && (!d || r.auEnd < d) ? r.auEnd : d, '');
+  const finishes = { towable: 0, srm: 0, srv: 0 };
+  for (const r of dated) if (r.auEnd === first) finishes[capacityKind(r.model)]++;
+  return { ...summary, today: first ? { date: first, ...finishes } : null, last: dated.reduce((m, r) => (r.auEnd > m ? r.auEnd : m), '') };
 }
 
 /** CN finish for sorting: actual, else Longtree's hand-typed expected day (cnForecast), else the plan day, else the end

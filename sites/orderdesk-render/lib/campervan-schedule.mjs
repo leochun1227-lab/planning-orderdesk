@@ -1,5 +1,5 @@
-// SRV / SRM AU finish (下线) = the Dealer Portal motorhome Master Production Schedule, column "Month / week commencing"
-// (dealerportal.onrender.com/motorhome-schedule/schedule/srv | srm). Planning, 2026-12-11: those dates are fixed; Towable
+// SRV / SRM AU start (上线) = the Dealer Portal motorhome Master Production Schedule, column "Month / week commencing"
+// (dealerportal.onrender.com/motorhome-schedule/schedule/srv | srm). Planning, 2026-12-11: those starts are fixed; Towable
 // is fitted around them.
 //
 // The column is not stored: the Portal page works it out from motorhomeSchedule (plans, savedSchedule, orders, models)

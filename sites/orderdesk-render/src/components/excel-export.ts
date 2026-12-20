@@ -69,7 +69,7 @@ const LINE_COLUMNS: [string, number, (r: Any, stage: Record<string, string>, gro
   ['Plan / Production order', 16, r => r.sapOrder?.typeText], ['SAP 订单号', 12, r => r.sapOrder?.number], ['BOM 物料号', 16, r => r.sapOrder?.material],
   ['MRP 开始', 11, r => r.sapOrder?.mrpStart], ['MRP 完成', 11, r => r.sapOrder?.mrpFinish], ['SAP 交付日期', 11, r => r.sapOrder?.delivery],
   ['签字日期', 11, r => r.signedAt], ['Request Delivery Date', 11, r => r.requestDate], ['排产表行号', 8, r => r.orderRow],
-  ['澳洲下线', 11, r => r.auEnd], ['澳洲下线是实际', 7, r => (r.auEndActual ? '是' : '')],
+  ['预计澳洲上线', 14, r => r.auForecast?.start], ['澳洲下线', 11, r => r.auEnd], ['澳洲下线是实际', 7, r => (r.auEndActual ? '是' : '')],
   ['国内上线', 11, r => r.cnStart], ['国内下线', 11, r => r.cnEnd], ['国内计划月', 9, r => r.cnPlanMonth],
   ['钣焊', 11, r => r.live?.weldAt], ['总装', 11, r => r.live?.assemblyAt], ['总装入库', 11, r => r.live?.finishedAt], ['发运', 11, r => r.live?.shippedAt],
   ['集装箱', 13, r => r.live?.ship?.container], ['船', 24, r => r.live?.ship?.voyage], ['船状态', 10, r => r.live?.ship?.vesselStatus || r.live?.ship?.containerStatus],

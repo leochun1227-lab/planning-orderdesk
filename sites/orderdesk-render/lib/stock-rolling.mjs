@@ -1,3 +1,4 @@
+import { auCapacityDate } from './build-plan.mjs';
 import { excludedPlanningDealer } from './dealership.mjs';
 // Saved inventory opinions and explicit stock admissions. Never edits CRM orders,
 // cancellations, transport records or the Longtree locked plan.
@@ -20,7 +21,8 @@ export const dealerSettingsToken = dealers => hash(sorted((dealers || []).filter
 
 export function stockInputFingerprint({ line, dealers, capacity, settings, orders = {} }) {
   return hash({ policyVersion: 'dealer-balance-simulator-v12-first-arrivals', today: line.today, settings,
-    rows: sorted(line.rows.filter(r => !r.empty).map(r => rowFields.map(k => r[k] ?? null))),
+    // Saved Towable plans depend on the original AU capacity slots, including motorhome starts.
+    rows: sorted(line.rows.filter(r => !r.empty).map(r => rowFields.map(k => (k === 'auEnd' ? auCapacityDate(r) : r[k]) ?? null))),
     dealers: sorted((dealers || []).map(d => [d.slug, d.target, d.own, d.jv, d.paused, d.travelDays, d.yard, d.handover?.avgStock, d.handover?.avgCustomer,
       d.handover?.months, d.applicableModels, sorted(Object.entries(d.handover?.stockByModel || {})), sorted((d.vehicles || []).map(v => [v.chassis, v.model, v.modelYear, v.where, v.category, v.arrive, v.since]))])),
     capacity: sorted([...(capacity || new Map()).entries()]),

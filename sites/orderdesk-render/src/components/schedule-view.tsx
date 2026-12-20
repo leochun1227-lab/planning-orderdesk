@@ -162,7 +162,7 @@ export default function ScheduleView({ rows, extras, zh, filter, setFilter, onOp
       tooltipValueGetter: p => { const o = p.data?.order, raw = o ? requestDateOf(o) : ''; return o && raw && !shownRequestDate(o) ? (currentDecision(o) === 'declined' ? (zh ? `不同意：${fmt(raw)}` : `Declined: ${fmt(raw)}`) : (zh ? `待同意：${fmt(raw)}` : `Awaiting approval: ${fmt(raw)}`)) : undefined; },
       cellStyle: p => (p.data?.mismatch ? { background: '#BD340F', color: '#fff' } : dueStyle(p, 'requestDate')) as CellStyle | null },
     { headerName: zh ? '澳洲下线' : 'AU finish', colId: 'auFinish', width: 104,
-      headerTooltip: zh ? '产线页的「澳洲下线（完工）时间」：按 Portal 每月产量排队算出的预计日期。标红 = 晚于需求交付。' : 'Expected AU finish from the production line (capacity queue). Red = later than the request date.',
+      headerTooltip: zh ? '产线页的「澳洲下线（完工）时间」：Towable 按日产能排完工，SRM / SRV 为计划上线日加 25 个自然日。标红 = 晚于需求交付。' : 'Towable finishes use daily capacity. SRM / SRV finish 25 calendar days after their scheduled start. Red = later than the request date.',
       valueGetter: p => { const o = p.data?.order, { lineDates, lineError } = live.current; if (!o) return ''; if (!lineDates) return lineError ? '' : '…'; const d = lineDates[o.id]; if (!d) return '';
         return d[0] || (LINE_DONE[d[1]] || LINE_POOL[d[1]] || ['', ''])[zh ? 0 : 1]; },
       valueFormatter: p => fmt(p.value),

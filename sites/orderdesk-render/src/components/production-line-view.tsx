@@ -36,8 +36,8 @@ type Row = { returnedToPool?: boolean;
   rollingOrder?: number; rollingKind?: 'customer' | 'stock'; stockRecommendation?: { admitted: boolean; cnStart: string; auEnd: string; arrival: string; reason: string }; dealerSite?: { slug: string; where: 'yard' | 'transit'; via?: 'pgi' | 'transport'; category: 'stock' | 'customer' | 'second'; since: string; days: number | null; arrive?: string; target: number };
 };
 type SapOrder = { type: 'plan' | 'production' | string; typeText: string; number: string; material: string; mrpStart: string; mrpFinish: string; delivery: string; salesOrder: string; status: string };
-type AuForecast = { beforeArrival?: string; kind?: 'towable' | 'srm' | 'srv'; seq?: number; order?: number; perDay?: number; stage?: string; note?: string; fixed?: 'portal' };
-type AuForecastSummary = { towable: number; srm: number; srv: number; overflow: number; notInPortal?: number; campervanWeeks?: boolean; today: { date: string; towable: number; srm: number; srv: number } | null; last: string };
+type AuForecast = { start?: string; beforeArrival?: string; kind?: 'towable' | 'srm' | 'srv'; seq?: number; order?: number; perDay?: number; stage?: string; note?: string; fixed?: 'portal' };
+type AuForecastSummary = { towableStartsToday: number; towable: number; srm: number; srv: number; overflow: number; notInPortal?: number; campervanWeeks?: boolean; today: { date: string; towable: number; srm: number; srv: number } | null; last: string };
 const KIND_NAME: Record<string, string> = { towable: 'Towable', srm: 'SRM', srv: 'SRV' };
 type Issue = { code: string; level: 'error' | 'warn'; zh: string; en: string };
 type SortKey = 'status' | 'date' | 'eta' | 'au';
@@ -78,6 +78,23 @@ function OnlineDate({ actual, expected, baseline, zh }: { actual: string; expect
   return <div className="pl-two" title={actual ? `${zh ? '源数据实际日期' : 'Actual'}：${actual}` : `${zh ? '预计日期；原计划' : 'Expected; baseline'}：${baseline || '—'}`}>
     <strong>{actual || expected || '—'}</strong>
     <small><span className={`pl-kind ${actual ? 'actual' : ''}`}>{actual ? (zh ? '实际' : 'Actual') : expected ? (zh ? '预计' : 'Expected') : (zh ? '待补日期' : 'No date')}</span>{!actual && baseline && baseline !== expected ? ` ${zh ? '原计划' : 'plan'} ${baseline}` : ''}</small></div>;
+}
+
+/** The finish stays the grid value for sorting and filtering. Only waiting vehicles have a second line. */
+function AuFinish({ r, zh }: { r: Row; zh: boolean }) {
+  const f = r.auForecast;
+  if (r.build) return <Two strong top={r.auEnd} sub={zh ? '造车计划' : 'Build plan'} />;
+  if (f?.note === 'notInPortal') return <span className="pl-late" title={zh ? 'Dealer Portal 房车排程没有这台车的上线周' : 'No start week in the Dealer Portal motorhome schedule'}>{zh ? 'Portal 排程里没有' : 'Not in Portal schedule'}</span>;
+  const beyond = f?.note === 'overflow';
+  const finish = r.auEnd || (beyond ? (zh ? '超出计划产能' : 'Beyond plan') : (zh ? '待排' : 'To schedule'));
+  const kind = KIND_NAME[f?.kind || 'towable'];
+  const basis = f?.fixed === 'portal' ? (zh ? `${kind} 按 Dealer Portal 排程周上线，25 个自然日后完工` : `${kind} finishes 25 calendar days after its Portal start week begins`)
+    : f?.seq ? (zh ? `${kind} 第 ${f.seq} 台 · 当日产能 ${f.perDay} 台` : `${kind} #${f.seq} · daily capacity ${f.perDay}`) : '';
+  const warning = f?.beforeArrival ? (zh ? `早于到港 ETA ${f.beforeArrival}` : `Before ETA ${f.beforeArrival}`) : '';
+  return <div className="pl-two" title={[basis, warning].filter(Boolean).join(' · ')}>
+    <strong className={beyond ? 'pl-late' : !r.auEnd ? 'pl-quiet' : undefined}>{finish}</strong>
+    {f?.start && <small><span className={warning ? 'pl-late' : undefined}>{warning && '⚠ '}{zh ? '预计上线' : 'Est. start'} {f.start}</span></small>}
+  </div>;
 }
 
 /** CN finish: the actual date once finished; otherwise "未下线" with the plan, red when the plan has passed. The plan is the
@@ -241,15 +258,9 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
         valueGetter: p => !p.data ? '' : p.data.build ? '' : p.data.cnEndActual ? p.data.cnEnd : (zh ? '未下线' : 'Not finished'),
         comparator: (_a: any, _b: any, na: any, nb: any) => cnFinishKey(na?.data || {}).localeCompare(cnFinishKey(nb?.data || {})),
         cellRenderer: (p: any) => p.data && (p.data.build ? <span className="pl-missing">{zh ? '待定' : 'TBC'}</span> : <CnFinish r={p.data} zh={zh} />) },
-      { colId: 'auEnd', headerName: zh ? '澳洲下线（完工）时间' : 'AU finish', pinned: 'left', width: 150, valueGetter: p => p.data?.auEnd || '',
-        cellRenderer: (p: any) => { const r: Row | undefined = p.data, f = r?.auForecast; if (!r) return null;
-          if (r.build) return <div className="pl-two"><strong>{r.auEnd}</strong><small>{zh ? '造车计划' : 'Build plan'}</small></div>;
-          if (f?.note === 'notInPortal') return <span className="pl-late" title={zh ? 'SRV / SRM 的澳洲下线按 Dealer Portal 房车排程（Month / week commencing），这台车在那里没有排' : 'SRV / SRM finish follows the Dealer Portal motorhome schedule; this van is not on it'}>{zh ? 'Portal 排程里没有' : 'Not in Portal schedule'}</span>;
-          if (r.auEnd && f?.fixed === 'portal') return <div className="pl-two" title={zh ? `Dealer Portal 房车排程 ${KIND_NAME[f.kind || 'srm']}：Month / week commencing ${r.auEnd}（固定，Towable 排在它周围）${f.beforeArrival ? `；早于到港 ETA ${f.beforeArrival}` : ''}` : `Dealer Portal motorhome schedule: week commencing ${r.auEnd} (fixed)`}><strong>{r.auEnd}</strong><small className={f.beforeArrival ? 'pl-late' : undefined}>{f.beforeArrival ? (zh ? `早于到港 ETA ${f.beforeArrival}` : `before ETA ${f.beforeArrival}`) : (zh ? `Portal 排程 · ${KIND_NAME[f.kind || 'srm']} 周` : `Portal week · ${KIND_NAME[f.kind || 'srm']}`)}</small></div>;
-          if (f?.note === 'overflow') return <span className="pl-late" title={zh ? 'Portal 计划的产能排到 2027-12 还不够' : 'Not enough planned capacity up to 2027-12'}>{zh ? '超出计划产能' : 'Beyond plan'}</span>;
-          if (r.auEnd && f?.beforeArrival) return <div className="pl-two" title={zh ? `排到的日子早于 Shipment ETA ${f.beforeArrival}` : `Slot is before the Shipment ETA ${f.beforeArrival}`}><strong>{r.auEnd}</strong><small className="pl-late">{zh ? `早于到港 ETA ${f.beforeArrival}` : `before ETA ${f.beforeArrival}`}</small></div>;
-          if (r.auEnd && f) return <div className="pl-two" title={zh ? `${KIND_NAME[f.kind || 'towable']} 第 ${f.seq} 台 · 当天 ${KIND_NAME[f.kind || 'towable']} 产能 ${f.perDay} 台` : ''}><strong>{r.auEnd}</strong><small>{zh ? '预计' : 'expected'} · {KIND_NAME[f.kind || 'towable']} #{f.seq}</small></div>;
-          return r.auEnd ? <strong>{r.auEnd}</strong> : <span className="pl-quiet">{zh ? '待排' : 'To schedule'}</span>; } },
+      { colId: 'auEnd', headerName: zh ? '澳洲下线（完工）时间' : 'AU finish', pinned: 'left', width: 158, valueGetter: p => p.data?.auEnd || '',
+        headerTooltip: zh ? '上行是完工日，下行是预计上线日。Towable 从第一台 Received 起按工作日产能安排上线。SRM / SRV 上线后 25 个自然日完工。' : 'Finish above, estimated start below. Towable starts use daily capacity from the first Received vehicle. SRM / SRV finish 25 calendar days after their scheduled start.',
+        cellRenderer: (p: any) => p.data && <AuFinish r={p.data} zh={zh} /> },
       { field: 'chassis', headerName: zh ? '车架号 / 订单' : 'Chassis / order', pinned: 'left', width: 150, cellRenderer: (p: any) => p.data && <div className="pl-two">{p.data.planningRequest ? <><strong>{zh ? '补单建议' : 'New order needed'}</strong><small>{zh ? '未建单 · 未占实际产能' : 'Not ordered · not booked'}</small></> : p.data.build ? <><strong>{`${p.data.build.month} #${p.data.build.seq}`}</strong><small>{zh ? `第 ${p.data.build.day} 个工作日 · 当天 ${p.data.build.perDay} 台` : `working day ${p.data.build.day} · ${p.data.build.perDay} that day`}</small></> : <><button className="chassis-link" onClick={() => setDetail(p.data)}>{p.data.empty ? 'Empty slot' : p.value}</button><small>{p.data.line} · {p.data.source}{p.data.returnedToPool ? (zh ? ' · 取消排产退回' : ' · returned from cancelled production') : ''}</small></>}</div> },
       { colId: 'issues', headerName: zh ? '异常' : 'Issues', pinned: 'left', width: 128, valueGetter: p => (p.data?.issues || []).map(i => ISSUE_SHORT[i.code]?.[zh ? 0 : 1] || i.code).join(zh ? '、' : ', '),
         tooltipValueGetter: p => (p.data?.issues || []).map(i => (zh ? i.zh : i.en)).join(zh ? '；' : '; ') || undefined,
@@ -367,7 +378,15 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
       : data.plan.fallback ? (zh ? `⚠ 飞书里没有读到任何「钣焊计划上线日期」，暂时沿用 Excel 排产计划表的顺序（${data.plan.files.join('、')}，到 ${data.plan.activeUntil}）` : `⚠ No 钣焊计划上线 date could be read from Feishu: still ordered by the plan workbooks (until ${data.plan.activeUntil})`)
       : (zh ? `按 ${data.plan.files.join('、')} 的顺序排（一次性，${data.plan.activeUntil} 后恢复 Portal 规则）` : `Ordered by the Longtree Nov / Dec plan (one-off, until ${data.plan.activeUntil})`);
   const dl = data?.dealership;
-  const fc = data?.auForecast, fcNote = fc && group === 'au' ? (zh ? `${fc.today ? `${fc.today.date} 预计下线 ${fc.today.towable + fc.today.srm + fc.today.srv} 台（Towable ${fc.today.towable} · SRM ${fc.today.srm} · SRV ${fc.today.srv}）` : ''}${fc.last ? `，排到 ${fc.last}` : ''}${fc.overflow ? `，${fc.overflow} 台超出计划产能` : ''}${data?.campervanWeeksError ? `；⚠ 没读到 Dealer Portal 房车排程（${data.campervanWeeksError}），SRV / SRM 暂按月度数量分配` : ''}${fc.campervanWeeks ? `；SRV / SRM 按 Dealer Portal 房车排程的周（Month / week commencing），Towable 排在剩下的产能里${fc.notInPortal ? `，${fc.notInPortal} 台 SRV / SRM 在 Portal 排程里没有` : ''}` : ''}` : `${fc.today ? `${fc.today.date}: ${fc.today.towable + fc.today.srm + fc.today.srv} expected (Towable ${fc.today.towable} · SRM ${fc.today.srm} · SRV ${fc.today.srv})` : ''}${fc.last ? `, last ${fc.last}` : ''}`) : '';
+  const fc = data?.auForecast, next = fc?.today;
+  const fcNote = fc && group === 'au' ? [
+    zh ? `今日 Towable 预计上线 ${fc.towableStartsToday} 台` : `Towable starts today ${fc.towableStartsToday}`,
+    next && (zh ? `${next.date} 预计下线 ${next.towable + next.srm + next.srv} 台（Towable ${next.towable} · SRM ${next.srm} · SRV ${next.srv}）` : `${next.date} finishes ${next.towable + next.srm + next.srv} (Towable ${next.towable} · SRM ${next.srm} · SRV ${next.srv})`),
+    fc.last && (zh ? `排到 ${fc.last}` : `Last finish ${fc.last}`),
+    fc.overflow && (zh ? `${fc.overflow} 台超出计划产能` : `${fc.overflow} beyond capacity`),
+    data?.campervanWeeksError && (zh ? `⚠ 没读到 Dealer Portal 房车排程（${data.campervanWeeksError}），SRV / SRM 暂按月度数量安排上线` : '⚠ Portal schedule unavailable. SRV / SRM starts use monthly capacity.'),
+    fc.notInPortal && (zh ? `${fc.notInPortal} 台 SRV / SRM 在 Portal 排程里没有` : `${fc.notInPortal} SRV / SRM missing from the Portal schedule`),
+  ].filter(Boolean).join(' · ') : '';
   const note = searching ? (zh ? '在所有分组里搜索' : 'Searching every group') : [planNote, fcNote, g?.note].filter(Boolean).join(' · ');
 
   return <section className="table-panel schedule-panel pl-panel">
@@ -418,7 +437,12 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
     {detail && <aside className="pl-detail" role="dialog" aria-label={detail.chassis || 'slot'}>
       <header><div><strong>{detail.empty ? 'Empty slot' : detail.chassis}</strong><span>{detail.model} · {detail.dealer || '—'} · {detail.customer || '—'}</span></div><button className="icon-button" aria-label={zh ? '关闭' : 'Close'} onClick={() => setDetail(null)}><X size={16} /></button></header>
       <div className="pl-plan">
-        {([[zh ? '国内上线' : 'CN start', detail.cnActual || detail.cnStart, detail.cnActual ? (zh ? '实际' : 'actual') : (zh ? '预计' : 'expected')], [zh ? '国内下线' : 'CN finish', detail.cnEndActual ? detail.cnEnd : (zh ? '未下线' : 'not finished'), detail.cnEndActual ? (zh ? '实际' : 'actual') : planDetail(detail, zh)], [zh ? '澳洲上线' : 'AU start', detail.auActual || detail.auStart, detail.auActual ? (zh ? '实际' : 'actual') : (zh ? '预计' : 'expected')], [zh ? '澳洲下线（完工）' : 'AU finish', detail.auEnd || (detail.auForecast?.note === 'overflow' ? (zh ? '超出计划产能' : 'beyond plan') : (zh ? '待排' : 'to schedule')), detail.auForecast?.seq && detail.auEnd ? `${zh ? '预计' : 'expected'} · ${KIND_NAME[detail.auForecast.kind || 'towable']} #${detail.auForecast.seq}` : '']] as string[][])
+        {([
+          [zh ? '国内上线' : 'CN start', detail.cnActual || detail.cnStart, detail.cnActual ? (zh ? '实际' : 'actual') : (zh ? '预计' : 'expected')],
+          [zh ? '国内下线' : 'CN finish', detail.cnEndActual ? detail.cnEnd : (zh ? '未下线' : 'not finished'), detail.cnEndActual ? (zh ? '实际' : 'actual') : planDetail(detail, zh)],
+          [zh ? '澳洲上线' : 'AU start', detail.auActual || detail.auForecast?.start || '', detail.auActual ? (zh ? '实际' : 'actual') : detail.auForecast?.start ? (zh ? '预计' : 'expected') : ''],
+          [zh ? '澳洲下线（完工）' : 'AU finish', detail.auEnd || (detail.auForecast?.note === 'overflow' ? (zh ? '超出计划产能' : 'beyond plan') : (zh ? '待排' : 'to schedule')), ''],
+        ] as string[][])
           .map(([l, v, n]) => <div key={l}><span>{l}</span><b>{v || '—'}</b><em>{n}</em></div>)}
       </div>
       {detail.live && <ol className="pl-timeline">

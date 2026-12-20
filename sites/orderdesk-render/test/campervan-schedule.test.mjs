@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { campervanWeeks, fitCampervanWeeks, loadMotorhomeScheduleCode, mondayOf } from '../lib/campervan-schedule.mjs';
+import { stockInputFingerprint } from '../lib/stock-rolling.mjs';
 import { forecastAuFinish } from '../lib/production-line.mjs';
 import { replayInventoryBasis } from '../lib/inventory-basis-replay.mjs';
 
@@ -48,24 +49,27 @@ test('Towable gets each week\'s capacity minus that week\'s Portal slots; SRV / 
 });
 
 const van = (chassis, model, group, extra = {}) => ({ chassis, model, group, ...extra });
-test('AU finish: SRV / SRM take their Portal week whatever their place in the queue; Towable fills the rest in order', () => {
+test('SRV / SRM start in their Portal week and finish 25 calendar days later; Towable keeps its daily slots', () => {
   const capacity = new Map([['2027-01-04', { towable: 1, srm: 1, srv: 0 }], ['2027-01-05', { towable: 1, srm: 0, srv: 0 }], ['2027-01-11', { towable: 1, srm: 1, srv: 1 }]]);
   const rows = [
     van('SRC1', 'SRC22', 'au'), van('SRM1', 'SRM 22.1', 'au', { portalWeek: '2027-01-11' }), van('SRC2', 'SRC20', 'sea'),
     van('SRV1', 'SRV19.1', 'cn', { portalWeek: '2027-01-11' }), van('SRM2', 'SRM 24.1', 'locked', { portalWeek: '2027-01-04', planOrder: 1 }),
-    van('SRM3', 'SRM 25.1', 'locked', { portalWeek: '', planOrder: 2 }), van('SRC3', 'SRT16', 'locked', { planOrder: 3 }),
+    van('SRM3', 'SRM 25.1', 'locked', { portalWeek: '', auStart: '2027-02-01', planOrder: 2 }), van('SRC3', 'SRT16', 'locked', { planOrder: 3 }),
   ];
   const f = forecastAuFinish(rows, capacity, '2027-01-04');
   const by = Object.fromEntries(rows.map(r => [r.chassis, r]));
   assert.deepEqual(['SRC1', 'SRC2', 'SRC3'].map(c => by[c].auEnd), ['2027-01-04', '2027-01-05', '2027-01-11'], 'Towable in queue order on the Towable capacity');
-  assert.deepEqual(['SRM1', 'SRV1', 'SRM2'].map(c => by[c].auEnd), ['2027-01-11', '2027-01-11', '2027-01-04'], 'SRV / SRM on their Portal week');
+  assert.deepEqual(['SRM1', 'SRV1', 'SRM2'].map(c => by[c].auStart), ['2027-01-11', '2027-01-11', '2027-01-04']);
+  assert.deepEqual(['SRM1', 'SRV1', 'SRM2'].map(c => by[c].auEnd), ['2027-02-05', '2027-02-05', '2027-01-29']);
+  assert.deepEqual(f.today, { date: '2027-01-04', towable: 1, srm: 0, srv: 0 });
+  assert.equal(f.last, '2027-02-05');
   assert.equal(by.SRM2.auForecast.fixed, 'portal');
-  assert.deepEqual([by.SRM3.auEnd, by.SRM3.auForecast.note], ['', 'notInPortal']);
+  assert.deepEqual([by.SRM3.auStart, by.SRM3.auEnd, by.SRM3.auForecast.note], ['', '', 'notInPortal']);
   assert.deepEqual([f.srm, f.srv, f.towable, f.notInPortal, f.campervanWeeks], [2, 1, 3, 1, true]);
   // without Portal weeks (schedule not read) the old monthly SRM / SRV split stays
   const old = [van('SRM9', 'SRM 22.1', 'locked', { planOrder: 1 })];
   forecastAuFinish(old, capacity, '2027-01-04');
-  assert.equal(old[0].auEnd, '2027-01-04'); assert.equal(old[0].auForecast.fixed, undefined);
+  assert.deepEqual([old[0].auStart, old[0].auEnd], ['2027-01-04', '2027-01-29']); assert.equal(old[0].auForecast.fixed, undefined);
 });
 
 test('stock adjustments never move an SRV / SRM off its Portal week', () => {
@@ -73,8 +77,33 @@ test('stock adjustments never move an SRV / SRM off its Portal week', () => {
   const rows = [van('SRM1', 'SRM 22.1', 'locked', { portalWeek: '2027-01-11', planOrder: 1 }), van('SRM2', 'SRM 22.1', 'cn', { portalWeek: '' }), van('SRC1', 'SRC22', 'locked', { planOrder: 2, dealer: 'Frankston', customer: 'Stock' })];
   forecastAuFinish(rows, capacity, '2027-01-04');
   const report = { own: { actions: [] }, jv: { actions: [] }, independent: { actions: [] }, auProduction: {} };
-  const { line } = replayInventoryBasis({ line: { rows, today: '2027-01-04' }, report, capacity, dealers: [] });
-  assert.equal(line.rows.find(r => r.chassis === 'SRM1').auEnd, '2027-01-11');
+  const { line, used } = replayInventoryBasis({ line: { rows, today: '2027-01-04' }, report, capacity, dealers: [] });
+  assert.equal(used.get('2027-01-11:srm'), 1);
+  assert.equal(used.has('2027-02-05:srm'), false);
+  assert.equal(line.rows.find(r => r.chassis === 'SRM1').auStart, '2027-01-11');
+  assert.equal(line.rows.find(r => r.chassis === 'SRM1').auEnd, '2027-02-05');
   assert.equal(line.rows.find(r => r.chassis === 'SRM2').auEnd, '');
   assert.equal(line.rows.find(r => r.chassis === 'SRC1').auEnd, '2027-01-04');
+});
+
+test('motorhome dates survive both scheduling passes and inventory replay across the year boundary', () => {
+  const today = '2026-12-21', capacity = new Map([[today, { towable: 1, srm: 0, srv: 1 }]]);
+  for (const portal of [true, false]) {
+    const rows = [van('SRV1', 'SRV19.1', 'sea', {
+      ...(portal ? { portalWeek: today } : {}), live: { ship: { eta: '2026-12-23', arrived: false } },
+    })];
+    const fingerprint = rows => stockInputFingerprint({ line: { rows, today }, capacity });
+    const prior = fingerprint([{ ...rows[0], auEnd: today }]);
+    forecastAuFinish(rows, capacity, today);
+    const summary = forecastAuFinish(rows, capacity, today);
+    assert.deepEqual([rows[0].auStart, rows[0].auEnd], [today, '2027-01-15']);
+    assert.equal(rows[0].auForecast.beforeArrival, '2026-12-23');
+    assert.deepEqual(summary.today, { date: '2027-01-15', towable: 0, srm: 0, srv: 1 });
+    assert.equal(fingerprint(rows), prior, 'unchanged slots keep the saved Towable plan valid');
+    for (const report of [{}, { auProduction: {} }]) {
+      const { line, used } = replayInventoryBasis({ line: { rows, today }, report, capacity });
+      assert.equal(used.get(today + ':srv'), 1);
+      assert.equal(line.rows[0].auEnd, '2027-01-15');
+    }
+  }
 });

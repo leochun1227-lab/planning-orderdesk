@@ -41,7 +41,7 @@ function spread(total, days) {
   return days.map((_, i) => { const upto = Math.round((total * (i + 1)) / days.length), n = upto - made; made = upto; return n; });
 }
 
-/** AU finish capacity per working day: Map date → { towable, srm, srv }. */
+/** AU capacity per working day (Towable finishes, SRM/SRV starts): Map date → { towable, srm, srv }. */
 export function dailyCapacity(quantities, calendar) {
   const out = new Map();
   if (!calendar) return out;
@@ -58,6 +58,13 @@ export function dailyCapacity(quantities, calendar) {
 export function capacityKind(model) {
   const m = String(model || '').trim().toUpperCase();
   return m.startsWith('SRV') ? 'srv' : m.startsWith('SRM') ? 'srm' : 'towable';
+}
+
+/** AU capacity stays on the booked date even when completion falls in another month.
+ * Unscheduled rows and older snapshots have no separate motorhome start slot. */
+export function auCapacityDate(r) {
+  const kind = r.auForecast?.kind;
+  return (kind === 'srm' || kind === 'srv') && r.auStart ? r.auStart : r.auEnd;
 }
 
 export function buildPlanSlots(quantities, calendar) {

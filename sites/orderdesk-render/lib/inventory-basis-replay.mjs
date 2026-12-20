@@ -1,4 +1,4 @@
-import { capacityKind } from './build-plan.mjs';
+import { auCapacityDate, capacityKind } from './build-plan.mjs';
 import { dealerSlug, leadDays } from './dealership.mjs';
 import { effectiveSimulationCapacity } from './stock-production-plan.mjs';
 import { isSRH2026 } from './stock-simulation-metrics.mjs';
@@ -54,9 +54,10 @@ export function replayInventoryBasis({ line, report, capacity, dealers = [], inc
   const pendingCn = [];
   for (const r of line.rows.filter(r => fixed.has(r.group) && !r.empty)) {
     const a = by.get(norm(r.chassis));
-    // SRV / SRM on Portal weeks keep them (stock adjustments are Towable-only); one without a week has no date to hold.
-    if (r.portalWeek !== undefined && capacityKind(r.model) !== 'towable') {
-      if (r.auEnd && !take(r.auEnd, capacityKind(r.model))) throw new Error(`前序产能冲突 / Fixed capacity conflict: ${r.auEnd}`);
+    // Both fixed weeks and fallback slots reserve motorhome starts. Stock adjustments only move Towables.
+    if (capacityKind(r.model) !== 'towable') {
+      const day = auCapacityDate(r);
+      if (day && !take(day, capacityKind(r.model))) throw new Error(`前序产能冲突 / Fixed capacity conflict: ${day}`);
       continue;
     }
     if (r.group === 'locked') {
@@ -146,8 +147,8 @@ function replayStockSlots({ line, report, capacity, dealers, includeRolling }) {
   const boundary = lastLocked || physicalEnd;
   for (const r of dated) {
     if (!r.auEnd) throw new Error('Fixed or locked production date is unresolved');
-    const kind = capacityKind(r.model), key = `${r.auEnd}:${kind}`, n = (used.get(key) || 0) + 1;
-    if (n > (capacity.get(r.auEnd)?.[kind] || 0) || includeRolling && r.group === 'rolling' && r.auEnd < boundary) throw new Error(`已确认排产超过模拟AU产能 / Confirmed slot capacity conflict: ${r.auEnd} ${kind} ${n}/${capacity.get(r.auEnd)?.[kind] || 0}`);
+    const kind = capacityKind(r.model), day = auCapacityDate(r), key = `${day}:${kind}`, n = (used.get(key) || 0) + 1;
+    if (n > (capacity.get(day)?.[kind] || 0) || includeRolling && r.group === 'rolling' && r.auEnd < boundary) throw new Error(`已确认排产超过模拟AU产能 / Confirmed slot capacity conflict: ${day} ${kind} ${n}/${capacity.get(day)?.[kind] || 0}`);
     used.set(key, n);
   }
   const replay = { cancelled: cancelled.length, shifted: 0, reallocated: changed.length, scheduledFromPool: admitted.length, returnedToPool: released.length,
@@ -168,7 +169,7 @@ export function appendRollingToBasis({ rows, capacity, today, basis }) {
     offsets.set(`${day}:${kind}`, totals[kind]); totals[kind] += capacity.get(day)?.[kind] || 0;
   }
   for (const r of rows.filter(r => fixed.has(r.group) && !r.empty && r.auEnd)) {
-    const key = `${r.auEnd}:${capacityKind(r.model)}`; used.set(key, (used.get(key) || 0) + 1);
+    const key = `${auCapacityDate(r)}:${capacityKind(r.model)}`; used.set(key, (used.get(key) || 0) + 1);
   }
   for (const r of rows.filter(r => r.group === 'rolling' && !r.empty)) {
     const day = r.rollingNotBefore, kind = capacityKind(r.model), key = `${day}:${kind}`, occupied = used.get(key) || 0;
