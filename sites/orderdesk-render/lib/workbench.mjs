@@ -11,12 +11,12 @@
 //              Portal (independent dealers) or typed in Orderdesk.
 // Read-only: nothing here changes an order. The decisions are saved through /api/request-decision.
 import { normalizeChassis, COMMERCE_NAME_DEALERS } from './order-engine.mjs';
+import { CAMPERVAN } from './campervan-plan.mjs';
 import { requestDateOf, currentDecision, canDecide, needsApproval, APPROVAL_SINCE } from './request-decision.mjs';
 import { portStatus } from './port-status.mjs';
 
 export const SAP_REQUIRED_GROUPS = ['sea', 'au'];          // a Production order must exist
 export const SAP_INFO_GROUPS = ['cn', 'locked'];           // listed for information
-const isCampervan = c => /^SR[MV]/.test(c);
 const addDays = (day, n) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /** 'none' | 'plan' | 'undated' | '' (a Production order with MRP dates). */
@@ -29,13 +29,16 @@ export function sapOrderProblem(sap) {
 export function buildWorkbench({ state, lineRows = [], sapOrders = new Map(), today, days = 30 }) {
   const orders = state?.orders || {}, since = addDays(today, -days);
 
-  // ---- SAP ----
-  const sap = [], seen = new Set();
+  // Match every group shown on 产线 before narrowing to the stages used for SAP.
+  // The customer editor loads separately and uses the same normalized chassis list.
+  const lineCampervans = new Set(), sap = [], seen = new Set();
   for (const r of lineRows) {
     if (!r || r.empty || !r.chassis || r.planningExcluded) continue;
+    const c = normalizeChassis(r.chassis);
+    if (CAMPERVAN.test(c)) { lineCampervans.add(c); continue; }
     const required = SAP_REQUIRED_GROUPS.includes(r.group);
     if (!required && !SAP_INFO_GROUPS.includes(r.group)) continue;
-    const c = normalizeChassis(r.chassis); if (!c || seen.has(c)) continue; seen.add(c);
+    if (!c || seen.has(c)) continue; seen.add(c);
     const x = sapOrders.get(c), problem = sapOrderProblem(x); if (!problem) continue;
     const o = orders[c], ship = r.live?.ship || null, port = ship ? portStatus(ship, today) : null;
     const note = state?.workbenchNotes?.[c];
@@ -52,11 +55,13 @@ export function buildWorkbench({ state, lineRows = [], sapOrders = new Map(), to
   const newOrders = [];
   for (const o of Object.values(orders)) {
     if (!o || o.status !== 'active') continue;
+    const chassis = normalizeChassis(o.chassis || o.id);
+    if (lineCampervans.has(chassis)) continue;
     const received = String(o.receivedAt || '').slice(0, 10), date = requestDateOf(o), decision = currentDecision(o);
     const pending = Boolean(date && !decision && canDecide(o) && needsApproval(o)), recent = received >= since;
     if (!pending && !recent) continue;
     newOrders.push({ id: o.id, chassis: o.chassis || o.id, dealer: o.dealer || '', customer: o.customer || '', model: o.model || '', modelYear: o.modelYear || '', receivedAt: received, signedAt: o.signedAt || '',
-      requestDate: date, requestText: date ? '' : String(o.requestDate ?? ''), decision, pending, needsApproval: needsApproval(o), campervan: isCampervan(o.id),
+      requestDate: date, requestText: date ? '' : String(o.requestDate ?? ''), decision, pending, needsApproval: needsApproval(o), campervan: CAMPERVAN.test(chassis),
       decidedBy: decision ? o.requestDecision?.by || '' : '', decidedAt: decision ? o.requestDecision?.at || '' : '' });
   }
   newOrders.sort((a, z) => z.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(z.id));
@@ -66,6 +71,7 @@ export function buildWorkbench({ state, lineRows = [], sapOrders = new Map(), to
   for (const e of Object.values(state?.events || {})) {
     if (!e || String(e.date || '') < since) continue;
     const ch = (e.changes || []).find(x => x?.field === 'customer'); if (!ch) continue;
+    if (lineCampervans.has(normalizeChassis(e.chassis || e.orderId))) continue;
     const edit = e.customerEdit, source = !edit ? 'commerce' : String(edit.source || '').startsWith('portal') || String(edit.source || '').startsWith('dealer-portal') ? 'portal' : 'orderdesk';
     const o = orders[e.orderId], dealer = o?.dealer || e.dealer || '';
     customers.push({ id: e.id, at: e.at || e.date, date: e.date, chassis: e.chassis || e.orderId, dealer, own: COMMERCE_NAME_DEALERS.includes(dealer), source, by: edit?.by || '',
@@ -75,7 +81,7 @@ export function buildWorkbench({ state, lineRows = [], sapOrders = new Map(), to
 
   const count = (list, f) => list.filter(f).length;
   return {
-    today, days, approvalSince: APPROVAL_SINCE, sap, newOrders, customers: customers.slice(0, 1500),
+    today, days, approvalSince: APPROVAL_SINCE, sap, newOrders, customers: customers.slice(0, 1500), lineCampervans: [...lineCampervans],
     counts: {
       sapSea: count(sap, x => x.group === 'sea'), sapAu: count(sap, x => x.group === 'au'), sapInfo: count(sap, x => !x.required),
       pending: count(newOrders, x => x.pending), newOrders: count(newOrders, x => x.receivedAt >= since), newCampervan: count(newOrders, x => x.campervan && x.receivedAt >= since),

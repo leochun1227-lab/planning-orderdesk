@@ -279,13 +279,18 @@ npm test
 
 ## 工作台（2026-12-18）
 
-导航「工作台」是 Planning 自己操作人员的待办清单，三张表（`lib/workbench.mjs`，接口 `GET /api/workbench`，只读）：
+工作台按车架号与「产线」页所有可见分组比对，忽略大小写、连字符和空格。已在产线页出现的 SRV / SRM 从工作台各列表、计数、搜索和 CSV 导出中隐藏，其他车型照常显示。刷新工作台会重新比对。过滤只影响工作台，订单、审批记录、产线和独立的「更改客户名字」页保持不变。
+
+四个标签共用 `GET /api/workbench`（`lib/workbench.mjs`）。改名列表另从 `GET /api/dealer-customers?all=1` 加载，按工作台返回的 `lineCampervans` 过滤。
 
 | 表 | 内容 |
 |---|---|
-| 新订单 | 近 30 天收到的订单，可筛「有需求交付日期」「SRV / SRM」。**2026-12-18 起收到的订单，需求交付日期要在这里点「同意」，排产表和 Dealer Portal 的 schedule 才显示；「不同意」的不显示**（数据还在，只是不显示）。更早的订单没决定时照旧显示。起始日期是 `lib/request-decision.mjs` 的 `APPROVAL_SINCE`。 |
+| 其他新订单 | 除 SRV / SRM 以外的新订单，默认筛选「有需求交付日期」。 |
+| SRV / SRM 新订单 | 只显示未在产线页出现的 SRV / SRM，默认显示全部，包括未填交期的订单。 |
 | SAP 待办 | 海运中 / 已到澳洲的车里，SAP 没有可用 Production order 的：完全没有订单、只有 Plan order、Production order 的 MRP 日期还是 2050。带集装箱号、船名航次、墨尔本 ETA。国内的车也能看，仅供参考。 |
-| 客户名变更 | 近 30 天的客户名变化，标明来源：SAP Commerce、Dealer Portal、Orderdesk 手改。 |
+| 改客户名 | 修改在排订单的客户名，查看近 30 天来自 SAP Commerce、Dealer Portal 和 Orderdesk 手改的变更。 |
+
+两个新订单标签分别统计近 30 天收到的订单和待确认交期的订单。超过 30 天仍待确认的订单也保留在清单中。**2026-12-18 起收到的订单，点「同意」后排产表和 Dealer Portal 的 schedule 才显示需求交付日期。** 更早的订单没决定时照旧显示。点「不同意」后隐藏日期，原始数据保留。起始日期由 `lib/request-decision.mjs` 的 `APPROVAL_SINCE` 控制。
 
 客户名的规则：
 

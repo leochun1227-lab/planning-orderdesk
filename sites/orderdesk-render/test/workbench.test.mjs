@@ -5,6 +5,7 @@ import { applyReport } from '../lib/order-engine.mjs';
 import { canDecide, needsApproval, shownRequestDate, decideRequestDate, APPROVAL_SINCE } from '../lib/request-decision.mjs';
 import { applyPortalCustomerEdits, pendingPortalCustomerEdits, editDealerCustomer, dealerCustomerView } from '../lib/dealer-customers.mjs';
 import { buildPortalSchedule } from '../lib/portal-schedule.mjs';
+import { productionLineDisplay } from '../lib/stock-rolling.mjs';
 
 const o = (id, extra = {}) => ({ id, chassis: id.slice(0, 3) + '-' + id.slice(3), dealer: 'Toowoomba', customer: 'Stock', model: 'SRC22F', modelYear: '2027', status: 'active', receivedAt: '2026-11-20', signedAt: null, requestDate: null, ...extra });
 const ship = (eta, extra = {}) => ({ container: 'TCKU1234567', voyage: 'ANL WARRNAMBOOL 123S', eta, arrived: false, containerGr: '', vesselStatus: 'On water', ...extra });
@@ -26,6 +27,42 @@ test('SAP list: shipped vans need a Production order with real MRP dates; contai
   assert.deepEqual(w.sap.map(x => [x.id, x.group, x.problem, x.required]), [['SRC000002', 'sea', 'plan', true], ['SRC000001', 'sea', 'none', true], ['SRC000004', 'au', 'undated', true], ['SRC000005', 'cn', 'none', false]]);
   assert.deepEqual([w.sap[0].container, w.sap[0].voyage, w.sap[0].eta, w.sap[0].port.code], ['TCKU1234567', 'ANL WARRNAMBOOL 123S', '2026-12-22', 'onWater']);
   assert.deepEqual([w.counts.sapSea, w.counts.sapAu, w.counts.sapInfo], [2, 1, 1]);
+});
+
+test('workbench hides matching SRV/SRM across all visible line groups, including outside the SAP stages', () => {
+  const today = '2026-12-20';
+  const ids = ['SRV000001', 'SRM000002', 'SRV000003', 'SRM000004', 'SRC000005', 'SRV000006', 'SRM000007'];
+  const orders = Object.fromEntries(ids.map(id => [id, o(id, { receivedAt: today, requestDate: '2027-05-01' })]));
+  const events = Object.fromEntries(ids.map(id => [id, { id, date: today, orderId: id,
+    chassis: id === 'SRM000002' ? undefined : orders[id].chassis, changes: [{ field: 'customer', before: 'Stock', after: 'Sam' }] }]));
+  const state = { orders, events };
+  const lineRows = productionLineDisplay({ rows: [
+    { chassis: ' srv-000 001 ', group: 'sea' }, { chassis: 'SRV000001', group: 'au' },
+    { chassis: 'srm-000002', group: 'later' }, { chassis: 'SRV000003', group: 'processing', customer: 'Sam' },
+    { chassis: 'SRM000004', group: 'dealership' }, { chassis: 'SRC-000005', group: 'sea' },
+    { chassis: 'SRV000006', group: 'cn', empty: true }, { chassis: 'SRV000006', group: 'locked', planningExcluded: true },
+    { chassis: 'SRM000007', group: 'processing', customer: '  ' },
+  ] }).rows;
+  const w = buildWorkbench({ state, lineRows, today });
+  assert.deepEqual(w.lineCampervans, ids.slice(0, 4), 'the name editor receives unique normalized IDs');
+  assert.deepEqual(w.sap.map(x => x.id), ['SRC000005']);
+  assert.deepEqual(w.newOrders.map(x => [x.id, x.campervan]), [['SRC000005', false], ['SRM000007', true], ['SRV000006', true]]);
+  assert.deepEqual(w.customers.map(x => x.id), ids.slice(4));
+  assert.deepEqual(w.counts, { sapSea: 1, sapAu: 0, sapInfo: 0, pending: 3, newOrders: 3, newCampervan: 2, customers: 3 });
+  assert.equal(dealerCustomerView(state, { all: true }).rows.length, ids.length, 'the shared dealer editor still has all the orders');
+  const after = buildWorkbench({ state, lineRows: [], today });
+  assert.equal(after.newOrders.length, ids.length);
+  assert.equal(after.customers.length, ids.length);
+});
+
+test('a campervan awaiting a decision beyond the recent window is counted only until it appears on the line', () => {
+  const order = o('SRM000001', { receivedAt: APPROVAL_SINCE, requestDate: '2027-05-01' });
+  const state = { orders: { [order.id]: order } }, today = '2027-02-01';
+  const before = buildWorkbench({ state, today });
+  assert.deepEqual([before.counts.pending, before.counts.newCampervan, before.counts.newOrders], [1, 0, 0]);
+  const after = buildWorkbench({ state, today, lineRows: [{ chassis: order.chassis, group: 'customers' }] });
+  assert.equal(after.counts.pending, 0);
+  assert.deepEqual(after.newOrders, []);
 });
 
 test('request date of a new order is shown only once accepted; a declined date is never shown; older orders are unchanged', () => {
