@@ -15,7 +15,7 @@ import { replayInventoryBasis, appendRollingToBasis } from './inventory-basis-re
 import { signedPlansDate } from './order-signoff.mjs';
 import { dealerSnapshot, dealerNeeds, pickRolling, dealerMonthly, withTransport, dealerOverview, dealerSlug, isStockCustomer, isRollingCustomer, isMotorhomeOrder, slugify, ROLLING_SIZE, DISPATCH_DAYS, IDEAL_STOCK_SOURCE, HANDOVER_MONTHS } from './dealership.mjs';
 import { DISPLAY_MODELS, NOT_ON_YARD, modelPolicy } from './stock-forecast.mjs';
-import { loadWorkCalendar, towableQuantities, planQuantities, dailyCapacity, capacityKind, buildPlanSlots } from './build-plan.mjs';
+import { loadWorkCalendar, planQuantities, dailyCapacity, capacityKind, buildPlanSlots } from './build-plan.mjs';
 import { loadCnCalendar, deriveCnFinish } from './cn-calendar.mjs';
 import { campervanWeeks, fitCampervanWeeks, loadMotorhomeScheduleCode } from './campervan-schedule.mjs';
 
@@ -811,8 +811,14 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
     let weeks = null, weeksError = '';
     try { const code = await motorhomeCode; if (code?.error) throw code.error; weeks = r.motorhome ? campervanWeeks(r.motorhome, code) : null; if (!weeks) weeksError = 'no motorhomeSchedule'; }
     catch (e) { weeksError = e instanceof Error ? e.message : String(e); }
-    const monthly = dailyCapacity(planQuantities({ ...plans, modelNames: r.mhModels }), calendar);
-    planCache = { key: plan.key, buildPlan: buildPlanSlots(towableQuantities(plans), calendar), auCapacity: weeks ? fitCampervanWeeks(monthly, weeks) : monthly, campervanWeeks: weeks, campervanWeeksError: weeksError,
+    const quantities = planQuantities({ ...plans, modelNames: r.mhModels });
+    const monthly = dailyCapacity(quantities, calendar);
+    const missingMonths = [...quantities.keys()].filter(key => {
+      const [year, month] = key.split('-'), i = Number(month) - 1;
+      return r.dispatchPlan?.[year]?.totalProduction?.[i] == null || !plans.motorhomePlans[year]?.[i]?.models;
+    });
+    planCache = { key: plan.key, buildPlan: buildPlanSlots(quantities, calendar), auCapacity: weeks ? fitCampervanWeeks(monthly, weeks) : monthly, campervanWeeks: weeks, campervanWeeksError: weeksError,
+      seaDays: r.dispatchPlan?.['2027']?.seaDays, missingMonths,
       updatedAt: [r.dispatchPlan?.['2026']?.updatedAt, r.dispatchPlan?.['2027']?.updatedAt].filter(Boolean).sort().pop() || '' };
     return planCache;
   }
@@ -826,6 +832,7 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
       const pb = { ...(await portalBoard(copy, today)), ...(await portalPlan(copy.plan)) };
       const sapCopy = sap ? await sap.current() : { rows: new Map(), at: '', count: 0, error: 'not configured' };
       return { refreshing: Boolean(inflight) || copy.refreshing, longtree: state.longtree.data, prod: state.prod.data, portal: sapCopy.rows, board: pb.board, settings: pb.settings, tms: pb.tms, buildPlan: pb.buildPlan, auCapacity: pb.auCapacity, campervanWeeks: pb.campervanWeeks, campervanWeeksError: pb.campervanWeeksError, dealers: pb.dealers, forecastDealers: pb.forecastDealers,
+        seaDays: pb.seaDays, missingMonths: pb.missingMonths,
         status: { ...Object.fromEntries(Object.entries(state).map(([k, v]) => [k, { at: v.at, error: v.error, count: v.count, configured: sources[k].configured }])), portal: { at: copy.at, error: copy.error || '', count: pb.board.rows.length, configured: true }, sap: { at: sapCopy.at, error: sapCopy.error, count: sapCopy.count, configured: Boolean(sap) }, tms: { at: pb.tmsAt, error: pb.tms.size ? '' : (copy.error || 'no data'), count: pb.tms.size, configured: true }, plan: { at: copy.plan?.at || '', updatedAt: pb.updatedAt || '', error: copy.planError || '', count: pb.auCapacity?.size || 0, configured: true }, dealers: { at: copy.at, error: pb.dealersError || '', count: pb.dealers ? pb.dealers.reduce((n, d) => n + d.vehicles.length, 0) : 0, configured: true } } };
     },
   };

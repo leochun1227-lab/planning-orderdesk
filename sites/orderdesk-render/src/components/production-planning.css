@@ -1,0 +1,53 @@
+/* Keep the full tab label within the existing expanded sidebar. */
+.compact.nav-expanded .nav-item[aria-label="Production Planning"]{font-size:12.5px;gap:7px;white-space:nowrap;letter-spacing:-.2px}
+.compact .sidebar nav:has([aria-label="Production Planning"]){overflow-y:auto;min-height:0;scrollbar-width:thin}
+.view-planning .header-actions .import-small{display:none}
+.pp{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:#20334f;font-size:13px;font-variant-numeric:tabular-nums}
+.pp-tools,.pp-card header,.pp-card h2,.pp-tools a,.pp-refresh,.pp-dispatch summary{display:flex;align-items:center}
+.pp-tools,.pp-card header{gap:12px;flex-wrap:wrap}
+.pp-tools>span,.pp-card header small,.pp-note{font-size:12px;color:#586b84}
+.pp-tools a{gap:3px;margin-left:auto;color:#3159ba;text-decoration:none;font-weight:600}
+.pp-tools a:hover{text-decoration:underline}
+.pp-refresh{gap:6px;background:#fff;border:1px solid #ccd7e7;border-radius:6px;padding:6px 12px;font-weight:600}
+.pp-refresh:hover{background:#eff4ff}
+.pp-switch{display:inline-flex;gap:2px;background:#e8edf5;padding:3px;border-radius:7px}
+.pp-switch button{background:transparent;border:0;padding:5px 12px;color:#546681;border-radius:5px;font-size:12px;line-height:16px;font-weight:600}
+.pp-switch button[aria-pressed=true]{background:#fff;color:#254fb6;box-shadow:0 1px 3px #203b6624}
+.pp-card{min-width:0;border-radius:9px;border:1px solid #d7e0eb;background:#fff;overflow:hidden}
+.pp-card header{padding:9px 14px;min-height:48px}
+.pp-card header small{margin-left:auto}
+.pp-card header strong{color:#94620f;font-size:12px}
+.pp-card h2{margin:0;gap:9px;font-size:16px;font-weight:700}
+.pp-card h2 span{display:inline-block;padding:3px 7px;border-radius:5px;color:#2855b2;background:#e7efff;font-size:12px;letter-spacing:.5px}
+.pp-china h2 span{color:#057467;background:#dff4ee}
+.pp-scroll{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+.pp-scroll table{min-width:100%;width:max-content;border-collapse:separate;border-spacing:0;line-height:17px;white-space:nowrap;font-size:13px}
+.pp-scroll th,.pp-scroll td{text-align:center;padding:5px 8px;min-width:52px;border-bottom:1px solid #e4e9f1;background:#fff}
+.pp-scroll tr>:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:106px;padding-left:15px;box-shadow:1px 0 #dbe3ef}
+.pp-scroll tr>:last-child{position:sticky;right:0;z-index:1;min-width:100px;font-weight:700;box-shadow:-1px 0 #dbe3ef}
+.pp-scroll thead th{color:white;font-size:12px;font-weight:600;background:#253c5c;border:0;padding-block:6px}
+.pp-scroll thead small{display:block;font-size:10px;font-weight:400;line-height:11px;color:#d4e1fa}
+.pp-scroll thead th[aria-current]{background:#315dbe}
+.pp-scroll tbody th{font-weight:600}
+.pp-scroll tbody tr>:last-child{background:#f3f6fb}
+.pp-scroll tr.pp-total>*{font-weight:700;color:#1d4c9b;background:#eef4ff}
+.pp-china .pp-scroll tr.pp-total>*{color:#05695d;background:#ecf8f4}
+.pp-scroll tbody td.pp-now{box-shadow:inset 1px 0 #bfceea,inset -1px 0 #bfceea}
+.pp-scroll tbody tr:hover>*{background:#e8f0ff}
+.pp-scroll .pp-days,.pp-scroll .pp-actual{color:#60738c;font-size:12px}
+.pp-note,.pp-empty,.pp-notice{margin:0;padding:8px 14px;line-height:1.5}
+.pp-empty{text-align:center;padding-block:24px;color:#617592}
+.pp-notice{background:#fff5df;color:#835207}
+.pp-dispatch summary{cursor:pointer;gap:9px;padding:13px 15px;font-weight:650}
+.pp-dispatch summary span{font-size:12px;font-weight:500;color:#586b84}
+.pp-dispatch summary::after{content:'＋';margin-left:auto;font-size:16px}
+.pp-dispatch[open] summary::after{content:'−'}
+@media(max-width:760px){
+  .pp-tools,.pp-card header{gap:8px}
+  .pp-tools>span{order:1;flex-basis:100%}
+  .pp-card header small{margin-left:0}
+  .pp-scroll tr>:first-child{min-width:80px;padding-left:8px}
+  .pp-scroll tr>:last-child{position:static;min-width:82px}
+  .pp-scroll th,.pp-scroll td{padding-inline:6px}
+  .pp-switch button{padding-inline:8px}
+}

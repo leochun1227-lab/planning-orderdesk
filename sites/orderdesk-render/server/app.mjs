@@ -14,6 +14,7 @@ import { forecastResolver } from '../lib/schedule.mjs';
 import { createCampervanPlanSource } from '../lib/campervan-plan.mjs';
 import { createProductionLineSource, buildProductionLine, loadRollingPlan, longtreePlan, STAGES, BOARD_GROUPS, sortLineRows } from '../lib/production-line.mjs';
 import { loadCnCalendar } from '../lib/cn-calendar.mjs';
+import { productionPlanning } from '../lib/production-planning.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits, DEALER_PORTAL_BY } from '../lib/dealer-customers.mjs';
 import { buildWorkbench, collectDealerPortalNames, setWorkbenchNote, DEALER_PORTAL_NAMES_PATH } from '../lib/workbench.mjs';
@@ -205,6 +206,14 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     for (const row of line.rows) { const a = recommendations.get(String(row.chassis).replace(/[-\s]/g, '').toUpperCase()); if (a) row.stockRecommendation = a; }
     return { sources, sourceCapacity, line, baseLine, state, etag, fingerprint, rolling, balanced, stockAdjustments };
   }
+  app.get('/api/production-planning', async c => {
+    try {
+      const { sources, line } = await currentLine(c.req.query('refresh') === '1');
+      return json(productionPlanning({ line: productionLineDisplay(line), sources, cnCalendar }));
+    } catch {
+      return json({ error: '生产计划暂时读取不到，请稍后重试。 / Production planning is temporarily unavailable.' }, 502);
+    }
+  });
   app.get('/api/production-line', async c => {
     try {
       const { sources, line, rolling, balanced, stockAdjustments } = await currentLine(c.req.query('refresh') === '1');

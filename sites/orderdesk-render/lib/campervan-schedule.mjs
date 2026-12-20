@@ -17,7 +17,7 @@ export async function loadMotorhomeScheduleCode() {
 }
 
 /**
- * motorhomeSchedule (raw Portal node) → { slots: [{ date, kind: 'srm' | 'srv', model, chassis }], byChassis: Map chassis →
+ * motorhomeSchedule (raw Portal node) → { slots: [{ month, date, kind: 'srm' | 'srv', model, chassis }], byChassis: Map chassis →
  * { date, kind, model } }. `code` = the bundled Portal module.
  */
 export function campervanWeeks(motorhome, code) {
@@ -29,7 +29,8 @@ export function campervanWeeks(motorhome, code) {
     const date = ymd(r.date); if (!date) continue;
     const kind = String(r.model || '').trim().toUpperCase().startsWith('SRV') ? 'srv' : 'srm';
     const chassis = normalizeChassis(r.order?.chassis || '');
-    slots.push({ date, kind, model: r.model, chassis });
+    // The plan month can differ from the Monday's calendar month.
+    slots.push({ month: `${r.year}-${pad(r.monthIndex + 1)}`, date, kind, model: r.model, chassis });
     if (chassis && !byChassis.has(chassis)) byChassis.set(chassis, { date, kind, model: r.model });
   }
   return { slots, byChassis };
