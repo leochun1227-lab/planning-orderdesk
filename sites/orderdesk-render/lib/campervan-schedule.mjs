@@ -33,7 +33,10 @@ export function campervanWeeks(motorhome, code) {
     slots.push({ month: `${r.year}-${pad(r.monthIndex + 1)}`, date, kind, model: r.model, chassis });
     if (chassis && !byChassis.has(chassis)) byChassis.set(chassis, { date, kind, model: r.model });
   }
-  return { slots, byChassis };
+  // A legacy Campervan forecast or a line group is not a Motorised allocation.
+  const waiting = new Set((state.orders || []).map(o => normalizeChassis(o.chassis))
+    .filter(chassis => /^SR[VM]/.test(chassis) && !byChassis.has(chassis)));
+  return { slots, byChassis, waiting };
 }
 
 const DAY = 86400000;

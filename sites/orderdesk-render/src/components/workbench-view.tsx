@@ -1,4 +1,4 @@
-// 工作台 (Planning's own operator): SRV / SRM already on the production line are hidden throughout.
+// 工作台 (Planning's own operator): Motorised orders without a slot stay on the new-orders tab.
 //   新订单      separate SRV / SRM and other orders, with the same request-date decisions
 //   SAP 待办    vans at sea / in Australia without a usable Production order, with container and Melbourne ETA
 //   改客户名    customer editor and changes made by SAP Commerce, the Dealer Portal or by hand
@@ -14,7 +14,7 @@ import './dealer-customers.css';
 import './workbench.css';
 
 type Sap = { chassis: string; id: string; group: string; required: boolean; problem: 'none' | 'plan' | 'undated'; dealer: string; customer: string; model: string; orderType: string; orderNumber: string; mrpStart: string; mrpFinish: string; salesOrder: string; container: string; voyage: string; eta: string; arrived: boolean; port: { code: string; zh: string; en: string } | null; auEnd: string; note: string; noteAt: string; noteBy: string };
-type NewOrder = { id: string; chassis: string; dealer: string; customer: string; model: string; modelYear: string; receivedAt: string; signedAt: string; requestDate: string; requestText: string; decision: '' | 'accepted' | 'declined'; pending: boolean; needsApproval: boolean; campervan: boolean; decidedBy: string; decidedAt: string };
+type NewOrder = { id: string; chassis: string; dealer: string; customer: string; model: string; modelYear: string; receivedAt: string; signedAt: string; requestDate: string; requestText: string; decision: '' | 'accepted' | 'declined'; pending: boolean; needsApproval: boolean; campervan: boolean; waitingForSlot?: boolean; decidedBy: string; decidedAt: string };
 type Change = { id: string; at: string; date: string; chassis: string; dealer: string; own: boolean; source: 'commerce' | 'portal' | 'orderdesk'; by: string; before: string; after: string; shown: string };
 type Payload = { today: string; days: number; approvalSince: string; sap: Sap[]; newOrders: NewOrder[]; customers: Change[]; lineCampervans: string[]; counts: Record<string, number>; sapOrders: { at: string; count: number; error: string }; dealerNames: { enabled: boolean; at: string; error: string; edits: number } };
 type OrderTab = 'new' | 'campervan';
@@ -129,7 +129,7 @@ export default function WorkbenchView({ zh, exportSlot, onChanged, onOpenOrder }
         const pending = data ? orderGroups[key].filter(o => o.pending).length : '—';
         const recent = !data ? '—' : key === 'campervan' ? c.newCampervan : c.newOrders - c.newCampervan;
         return <button key={key} className={tab === key ? 'selected' : ''} onClick={() => setTab(key)}>
-          <strong>{orderTitles[key]}</strong>
+          <strong>{orderTitles[key]}{key === 'campervan' && data && ` · ${orderGroups.campervan.length}`}</strong>
           <span><b>{pending}</b>{L('单待确认交期', 'dates to decide')} · {L(`近 ${data?.days ?? 30} 天新增 ${recent}`, `${recent} new in ${data?.days ?? 30} days`)}</span>
         </button>;
       })}
@@ -153,7 +153,7 @@ export default function WorkbenchView({ zh, exportSlot, onChanged, onOpenOrder }
 
     {orderTab && <div className="dc-card"><div className="dc-title">{orderTitles[orderTab]}{filters[orderTab] === 'dated' && L(' · 有需求交付日期', ' · With a request date')} <span>{orders.length}</span></div>
       <div className="dc-scroll wb-scroll"><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('客户', 'Customer')}</th><th>{L('车型', 'Model')}</th><th>{L('收到订单', 'Received')}</th><th>{L('签字', 'Signed')}</th><th>{L('需求交付日期', 'Request delivery')}</th><th>{L('是否同意', 'Decision')}</th></tr></thead>
-        <tbody>{orders.map(o => <tr key={o.id} className={o.pending ? 'dirty' : ''}><td>{open(o.id, o.chassis)}</td><td>{o.dealer}</td><td>{o.customer}</td><td>{o.modelYear} {o.model}</td><td>{day(o.receivedAt)}</td><td>{day(o.signedAt) || L('未签', 'No')}</td><td><strong>{day(o.requestDate)}</strong></td><td>{decisionCell(o)}</td></tr>)}
+        <tbody>{orders.map(o => <tr key={o.id} className={o.pending ? 'dirty' : ''}><td>{open(o.id, o.chassis)}{o.waitingForSlot && <span className="wb-tag amber">{L('待分配档期', 'Awaiting slot')}</span>}</td><td>{o.dealer}</td><td>{o.customer}</td><td>{o.modelYear} {o.model}</td><td>{day(o.receivedAt)}</td><td>{day(o.signedAt) || L('未签', 'No')}</td><td><strong>{day(o.requestDate)}</strong></td><td>{decisionCell(o)}</td></tr>)}
           {!orders.length && <tr><td colSpan={8} className="dc-empty">{data ? L('没有符合的订单', 'Nothing here') : L('正在读取…（第一次可能要一分钟）', 'Loading…')}</td></tr>}</tbody></table></div></div>}
 
     {tab === 'sap' && <div className="dc-card"><div className="dc-title">{group === 'all' ? L('全部', 'All') : GROUPS[group]?.[zh ? 0 : 1]} · {L('没有可用 Production order 的车', 'vans without a usable production order')} <span>{sap.length}</span></div>

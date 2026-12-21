@@ -131,3 +131,17 @@ test('工作台 is where Planning works: a follow-up note on a SAP row, and the 
   assert.deepEqual(dealerCustomerView(state, { all: true }).rows.map(r => r.id), ['SRC000001', 'SRC000002']);
   assert.deepEqual(dealerCustomerView(state).rows.map(r => r.id), ['SRC000002']);
 });
+
+test('Motorised queue survives line matches and age window until a slot and a visible line row coexist', () => {
+  const today = '2026-12-21', a = 'SRM265148', b = 'SRV267005', c = 'SRM266909';
+  const orders = { [a]:o(a,{receivedAt:'2026-05-01'}), [b]:o(b,{receivedAt:today}), [c]:o(c,{status:'cancelled'}) };
+  const lineRows = [{chassis:'srm-265 148',group:'locked'}, {chassis:b,group:'later',auStart:'2027-07-05'}];
+  const run=(waiting,rows=lineRows)=>buildWorkbench({today,state:{orders},lineRows:rows,campervanWeeks:{waiting:new Set(waiting),byChassis:new Map([[a,{date:"2027-07-05"}]])}});
+  const before=run([a,b,c]);
+  assert.deepEqual(before.newOrders.map(x=>[x.id,x.waitingForSlot]),[[b,true],[a,true]]);
+  assert.equal(before.counts.newCampervan,1);
+  assert.deepEqual(before.lineCampervans,[a,b]);
+  assert.deepEqual(run([a]).newOrders.map(x=>x.id),[a]);
+  assert.deepEqual(run([],[]).newOrders.map(x=>x.id),[b,a]);
+  assert.deepEqual(run([]).newOrders,[]);
+});
