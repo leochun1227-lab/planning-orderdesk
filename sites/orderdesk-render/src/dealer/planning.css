@@ -1,0 +1,12 @@
+.dealer-planning {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #0f172a;
+}
+.dealer-planning :where(button:not(:disabled), select) { cursor: pointer; }
+.dealer-planning :where(button:disabled) { cursor: not-allowed; opacity: .55; }
+.dealer-planning :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+.dealer-planning :where(table) { border-collapse: collapse; }
+.dealer-planning :where(a) { color: #1d4ed8; }
+.dealer-planning :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

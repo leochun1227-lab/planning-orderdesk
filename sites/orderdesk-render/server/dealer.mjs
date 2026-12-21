@@ -1,0 +1,173 @@
+import { createHash } from 'node:crypto';
+import { getSignedCookie, setSignedCookie } from 'hono/cookie';
+import { bodyLimit } from 'hono/body-limit';
+import { streamSSE } from 'hono/streaming';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getDatabase } from 'firebase-admin/database';
+import { PORTAL_DATABASE_URL } from '../lib/campervan-plan.mjs';
+import { registerDealerUpload, matchesTicket } from './dealer-upload.mjs';
+import { writeDealer } from './dealer-writes.mjs';
+
+const cookie = 'planning_device';
+const shared = ['schedule', 'campervanSchedule', 'dateTrack', 'datetrack', 'spec_plan', 'specPlan', 'specplan', 'mes/requisitionTickets'];
+const spec = ['planningTargets/chinesespec', 'planningTargets/vinChassisMap'];
+const settings = 'planningintegration/requisitionEmailSettings';
+
+const lifetime = 30 * 86400;
+// No Dealer passwords or account records enter Orderdesk. The one-time link
+// is exchanged for a signed, expiring HttpOnly cookie. Removing a digest in
+// Render revokes access even if a cookie hasn't expired.
+function policy(env, hash) {
+  if (!/^[a-f0-9]{64}$/.test(hash)) return null;
+  const grant = JSON.parse(env.PLANNING_DEVICE_HASHES || '{}')[hash];
+  if (!grant || !['manager', 'operator', 'mobile'].includes(grant.role)) return null;
+  const mobileOnly = grant.role === 'mobile';
+  return {
+    username: 'Orderdesk · ' + hash.slice(0, 8), type: grant.role === 'manager' ? 'admin' : 'user',
+    canWrite: true, canMarkProductionUnreachable: !mobileOnly, mobileOnly,
+    pages: mobileOnly ? ['spec'] : ['spec', 'request', 'status'],
+  };
+}
+
+function mobileSummary(path, value) {
+  if (path === 'mes/requisitionTickets') {
+    return Object.values(value || {}).flatMap(ticket => {
+      const chassis = String(ticket?.chassis ?? ticket?.Chassis ?? ticket?.vinNumber ?? '').trim().toUpperCase();
+      return chassis && matchesTicket(ticket, chassis)
+        ? [{chassis, type: 'after-signed-off-change', status: 'approved'}] : [];
+    });
+  }
+  return Object.fromEntries(Object.entries(value || {}).filter(([, row]) => row?.replacementVoucherUrl)
+    .map(([key]) => [key, {replacementVoucherUrl: true}]));
+}
+
+function connect(env) {
+  const raw = env.PORTAL_FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) throw new Error('Missing Portal configuration');
+  const serviceAccount = JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString());
+  const app = getApps().find(a => a.name === 'dealer-planning') || initializeApp({
+    credential: cert(serviceAccount), databaseURL: env.PORTAL_DATABASE_URL || PORTAL_DATABASE_URL,
+  }, 'dealer-planning');
+  const db = getDatabase(app);
+  return {
+    check: path => db.ref(path).limitToFirst(1).once('value'),
+    get: async path => (await db.ref(path).once('value')).val(),
+    patch: (path, value) => db.ref(path).update(value),
+    async transaction(path, change) {
+      const ref = db.ref(path);
+      // Transactions can start with a cold cache. Pin the value for the transaction.
+      const keep = () => {};
+      ref.on('value', keep);
+      try {
+        await ref.once('value');
+        return (await ref.transaction(change, undefined, false)).committed;
+      } finally { ref.off('value', keep); }
+    },
+    listen(path, emit, fail) {
+      const ref = db.ref(path);
+      const handler = snap => emit(snap.val());
+      ref.on('value', handler, fail);
+      return () => ref.off('value', handler);
+    },
+  };
+}
+
+export function registerDealer(app, env, originOk, firebase, portal = null) {
+  const db = () => portal ??= connect(env);
+  // Verify the service account against the real paths without consuming an
+  // invitation, writing production data or logging customer records.
+  if (env.NODE_ENV === 'production' && env.PLANNING_DEVICE_HASHES && !portal) {
+    void Promise.all(['schedule', 'mes/requisitionTickets', 'planningTargets/chinesespec'].map(async path => {
+      await db().check(path);
+    })).then(() => console.info('Dealer planning: schedule, tickets and specs readable'),
+      () => console.warn('Dealer planning: database check failed'));
+  }
+  const denied = c => c.json({error: '请先授权此设备'}, 403);
+  const limit = bodyLimit({maxSize: 1024 * 1024, onError: c => c.json({error: '请求过大'}, 413)});
+  app.use('/api/dealer/*', async (c, next) => {
+    c.header('Cache-Control', 'private, no-store');
+    if (c.req.method !== 'GET' && !originOk(c)) return denied(c);
+    if (c.req.header('sec-fetch-site') === 'cross-site') return denied(c);
+    if (c.req.path !== '/api/dealer/activate') {
+      if (!env.SESSION_SECRET) return denied(c);
+      const signed = await getSignedCookie(c, env.SESSION_SECRET, cookie);
+      const [hash, expiry] = (signed || '').split(':');
+      if (!(Number(expiry) > Date.now())) return denied(c);
+      c.set('deviceExpiry', Number(expiry));
+      const session = policy(env, hash);
+      if (!session) return denied(c);
+      c.set('planning', session);
+    }
+    await next();
+  });
+  app.post('/api/dealer/activate', limit, async c => {
+    const {token} = await c.req.json().catch(() => ({})) || {};
+    if (typeof token !== 'string' || !/^[\w-]{43}$/.test(token) || !env.SESSION_SECRET) return denied(c);
+    const hash = createHash('sha256').update(token).digest('hex');
+    const grant = JSON.parse(env.PLANNING_DEVICE_HASHES || '{}')[hash];
+    if (!policy(env, hash) || !(grant.activateBefore > Date.now())) return denied(c);
+    const expires = Date.now() + lifetime * 1000;
+    // Conditional PUT prevents concurrent browsers from claiming the same link.
+    try {
+      if (!await firebase.claim('orderdesk/planning-devices/' + hash, {expires})) return denied(c);
+    } catch { return c.json({error: '暂时无法激活设备'}, 503); }
+    await setSignedCookie(c, cookie, hash + ':' + expires, env.SESSION_SECRET, {
+      httpOnly: true, path: '/api/dealer', sameSite: 'Strict',
+      secure: env.NODE_ENV === 'production', maxAge: lifetime,
+    });
+    return c.json({ok: true});
+  });
+  app.get('/api/dealer/session', c => c.json(c.get('planning')));
+  app.get('/api/dealer/read', async c => {
+    if (!c.get('planning').pages.some(p => p !== 'spec') || c.req.query('path') !== settings) return denied(c);
+    try { return c.json({value: await db().get(settings)}); }
+    catch { return c.json({error: '无法读取通知设置'}, 502); }
+  });
+  app.get('/api/dealer/events', c => {
+    const mobile = c.get('planning').mobileOnly;
+    const allowed = new Set(mobile ? ['mes/requisitionTickets', 'planningTargets/chinesespec'] : [...shared, ...spec]);
+    const paths = [...new Set((c.req.query('paths') || '').split(','))];
+    if (paths.some(path => !allowed.has(path))) return denied(c);
+    let source;
+    try { source = db(); }
+    catch { return c.json({error: '未配置计划数据源'}, 503); }
+    return streamSSE(c, async stream => {
+      const subscriptions = [];
+      let finish;
+      const closed = new Promise(resolve => { finish = resolve; });
+      const keepAlive = setInterval(() => { void stream.write(': ping\n\n'); }, 20000);
+      const expiry = setTimeout(finish, Math.min(2147483647, c.get('deviceExpiry') - Date.now()));
+      stream.onAbort(finish);
+      try {
+        await stream.write(': ready\n\n');
+        for (const path of paths) {
+          subscriptions.push(source.listen(path, value => {
+            void stream.writeSSE({ data: JSON.stringify({path, value: mobile ? mobileSummary(path, value) : value}) }).catch(finish);
+          }, finish));
+        }
+        await closed;
+      } finally {
+        clearInterval(keepAlive);
+        clearTimeout(expiry);
+        subscriptions.forEach(stop => stop());
+      }
+    });
+  });
+  app.post('/api/dealer/write', limit, async c => {
+    if (c.get('planning').mobileOnly) return denied(c);
+    const action = await c.req.json().catch(() => null);
+    try {
+      await writeDealer(db(), c.get('planning'), action, env);
+      return c.json({ok: true});
+    } catch (e) {
+      if ([400, 403, 409].includes(e.status)) return c.json({error: e.message}, e.status);
+      return c.json({error: '无法保存计划数据，请核对连接与权限'}, 502);
+    }
+  });
+  app.use('/api/dealer/upload', async (c, next) => {
+    const session = c.get('planning');
+    if (!session.canWrite || !session.pages.includes('spec')) return denied(c);
+    await next();
+  });
+  registerDealerUpload(app, env, {get: path => db().get(path), patch: (path, data) => db().patch(path, data)});
+}

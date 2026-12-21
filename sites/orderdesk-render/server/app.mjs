@@ -46,6 +46,7 @@ import { syncMail, mailConfig, mailStatus } from '../lib/mail-sync.mjs';
 import { MailSyncError } from '../lib/outlook-report.mjs';
 import { loginPage } from './auth.mjs';
 import { createPortalScheduleSync } from './portal-schedule-sync.mjs';
+import { registerDealer } from './dealer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(here, '../dist');
@@ -126,6 +127,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     if (!auth.user(c.req.raw)) return json({ error: '请先登录' }, 401);
     await next();
   });
+  registerDealer(app, env, originOk, firebase);
   app.use('/api/*', compress());
 
   app.get('/api/session', c => json({ user: auth.user(c.req.raw), signIn: auth.enabled !== false, store: store.info() }));

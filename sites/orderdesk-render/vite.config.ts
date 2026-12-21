@@ -6,6 +6,7 @@ const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: [
+    { find: '@dealer', replacement: r('./src/dealer') },
     { find: '@/lib', replacement: r('./lib') },
     { find: '@/components', replacement: r('./src/components') },
   ] },

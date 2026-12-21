@@ -42,10 +42,10 @@ export function createFirebase(env = process.env) {
     for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
     return u;
   };
-  async function call(method, path, body, query) {
+  async function call(method, path, body, query, headers = {}) {
     const response = await fetch(endpoint(path, query), {
       method, signal: AbortSignal.timeout(120000),
-      headers: { ...(await authHeaders()), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { ...(await authHeaders()), ...headers, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
@@ -60,6 +60,15 @@ export function createFirebase(env = process.env) {
     get: (path, query) => call('GET', path, undefined, query),
     patch: (path, value) => call('PATCH', path, value),
     put: (path, value) => call('PUT', path, value),
+    async claim(path, value) {
+      try {
+        await call('PUT', path, value, undefined, { 'if-match': 'null_etag' });
+        return true;
+      } catch (e) {
+        if (e.status === 412) return false;
+        throw e;
+      }
+    },
   };
 }
 
@@ -118,6 +127,10 @@ export function createMemoryFirebase(file) {
       prune(); save(); return value;
     },
     async put(path, value) { set(path, value); prune(); save(); return value; },
+    async claim(path, value) {
+      if (at(path) != null) return false;
+      set(path, value); save(); return true;
+    },
     dump: () => structuredClone(root),
   };
 }
