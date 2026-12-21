@@ -118,6 +118,16 @@ Dealer Portal（dealerportal.onrender.com）的 Firebase `scheduling-dd672` 里�
 
 侧栏最上方的「待办工作」分组依次包含「转配核对」和「工作台」。「排程」分组从「排产表」开始。
 
+### 维护 → SAP 名称维护（`/#sap-names`）
+
+同一页维护三组规则。页面读取当前的 SAP Commerce 索引、已导入的订单、原始对照表和系统预设。名称归类以实际取到的 Customer 原文为准。SAP 读取失败时，页面提示数据来源并继续显示可用的记录。
+
+- **BP → Dealer** 按 `dealerCode` 匹配新订单和转配申请。点击 Stock 名称数量，可查看该 BP 关联的库存名称。标为「仅转配核对」的旧代码原先只用于核对，明确保存后也用于新订单。
+- **Customer 归类** 默认列出 Stock 名称，可切换到全部已收录的名称。可以指定 Stock 或保留原名，优先于品牌和公司名自动识别。同名规则跨 BP 生效，沿用大小写、标点、重复名称和末尾 Stock 的归一化逻辑。保留原名只控制导入文本，原文以 Stock 结尾时看板仍沿用原来的库存判断。
+- **门店别名** 在转配核对时作为 BP 未匹配的后备，适用于 SAP 门店名和已导入的原始 Customer 门店名。
+
+保存和恢复默认使用 `/api/sap-names`，校验会话、请求来源和数据版本。只更新 `refs.sapNames`，不回写 SAP 或 Portal，不批量修改订单或排产位。规则在下一次导入、客户改名或转配核对时使用，既有手动改名保护和转配流程保持不变。单台车改名仍在「工作台」中操作。
+
 ### 转配核对（`/#reallocation`）
 
 把 Dealer Portal（schedule-final「Reallocation」页，Firebase `scheduling-dd672/reallocation`）的转配申请，逐台和邮件 CRM 报告核对，确认后才改 Orderdesk 排产表。每台车只看最新一条申请（×n 表示申请过 n 次，悬停看历史）。

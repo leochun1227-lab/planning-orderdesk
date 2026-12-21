@@ -29,34 +29,11 @@
 //   deleted    History   deleted on the Portal (separate list: view.deleted). applied = Orderdesk had already moved the
 //              order for that very request and it still stands at the new dealer — Planning decides whether to undo.
 import { normalizeChassis } from './order-engine.mjs';
-
-const norm = v => String(v ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+import { codeDealer, storeDealer, storeKey as norm } from './name-rules.mjs';
+export { STORE_DEALERS, EXTRA_DEALER_CODES } from './name-rules.mjs';
 
 // Portal / request spellings that differ from Orderdesk's dealer names.
 export const DEALER_ALIASES = { 'vanari': 'Marsden Point', 'newcastle caravans': 'Newcastle Caravans & RV', 'newcastle caravans and rv': 'Newcastle Caravans & RV', 'motorhub': 'MotorHub', 'perth': 'ST James', 'st james': 'ST James' };
-
-// CRM / SAP Commerce store names (and their CRM "C Customer" variants) → Orderdesk dealer. Only names that
-// identify one dealer: generic company names (e.g. "REGENT RV PTY LTD", "VANARI CARAVANS") are left out on purpose.
-export const STORE_DEALERS = {
-  'regent rv perth': 'ST James', 'snowy river perth': 'ST James', 'snowy river st james': 'ST James',
-  'snowy river geelong': 'Geelong', 'regent rv frankston': 'Frankston', 'snowy river frankston': 'Frankston', 'united rv pty ltd': 'Frankston',
-  'regent rv traralgon': 'Traralgon', 'snowy river traralgon': 'Traralgon', 'snowy river launceston': 'Launceston',
-  'leisure lion newcastle': 'Heatherbrae', 'leisure lion heatherbrae': 'Heatherbrae', 'leisure lion toowoomba': 'Toowoomba', 'regentrv toowoomba': 'Toowoomba',
-  'leisure lion gympie': 'Gympie', 'leisure lion bundaberg': 'Bundaberg', 'snowy river bundaberg': 'Bundaberg',
-  'green rv forest glen': 'Forest Glen', 'green rv slacks creek': 'Slacks Creek', 'green rv show': 'Green Show',
-  'snowy river wangaratta': 'Wangaratta', 'snowy river wangaratta store': 'Wangaratta',
-  'regent rv townsville': 'Townsville', 'snowy river townsville': 'Townsville', 'snowy river townsville stock': 'Townsville', 'the caravan hub townsville': 'Townsville',
-  'vanari caravans marsden point': 'Marsden Point', 'vanari caravans christchurch': 'Christchurch', 'vanari christchurch': 'Christchurch',
-  'destiny rv': 'Destiny RV', 'destiny rv store': 'Destiny RV', 'abco caravan services pty ltd': 'ABCO', 'abco caravans boambee valley': 'ABCO',
-  'regent rv factory': 'Snowy Stock', 'regent rv factory regent rv factory': 'Snowy Stock',
-  'caravan and camper sales wa': 'Caravan and Camper WA', 'caravan and camper sales wa store': 'Caravan and Camper WA',
-  'newcastle caravans and rvs': 'Newcastle Caravans & RV', 'newcastle caravans and rv store': 'Newcastle Caravans & RV',
-  'cmg campers christchurch': 'CMG Campers', 'motorhub ltd store': 'MotorHub', 'bendigo caravan group bendigo': 'Bendigo',
-  'newcastle rv super centre beresfield': 'Newcastle RV', 'auswide caravans south nowra': 'Auswide', 'dario caravans pooraka': 'Dario',
-  'great ocean road rv and caravans wmb': 'Warrnambool', 'great ocean road rv and caravans': 'Warrnambool',
-};
-// SAP Commerce store codes that are missing from Orderdesk's refs.dealers (seen in the Commerce index 2026-11-30).
-export const EXTRA_DEALER_CODES = { '201223': 'Bendigo', '204646': 'Newcastle RV', '204669': 'Auswide', '204676': 'Dario', '204025': 'Warrnambool', '204680': 'CMG Campers' };
 
 /** Orderdesk spelling of a dealer written by the Portal, a request or a person. */
 export function canonicalDealer(name, known = []) {
@@ -67,15 +44,13 @@ export function canonicalDealer(name, known = []) {
 }
 export const sameDealer = (a, b) => Boolean(norm(a)) && norm(canonicalDealer(a)) === norm(canonicalDealer(b));
 
-const codeDealer = (code, refs) => { const c = String(code ?? '').replace(/[<>]/g, '').trim(); return c ? (refs?.dealers?.[c] || EXTRA_DEALER_CODES[c] || '') : ''; };
-
 /** What the latest CRM report says the dealer is: {dealer, via} or null when the report does not tell. */
 export function crmDealer(order, refs) {
   if (!order) return null;
   const byCode = codeDealer(order.crmDealerCode, refs);
   if (byCode) return { dealer: byCode, via: 'code', raw: String(order.crmDealerCode) };
   const raw = order.crmCustomer && order.crmCustomer !== '%%null' ? String(order.crmCustomer).trim() : '';
-  const byName = STORE_DEALERS[norm(raw)];
+  const byName = storeDealer(raw, refs);
   return byName ? { dealer: byName, via: 'store', raw } : null;
 }
 
@@ -156,12 +131,14 @@ export function portalScheduleIndex(schedule) {
   for (const r of Array.isArray(schedule) ? schedule : Object.values(schedule || {})) if (r?.Chassis) map.set(normalizeChassis(r.Chassis), r);
   return map;
 }
-/** Commerce /commerce/index ({key: [chassis, so, po, soStatus, poStatus, active, dealer, dealerCode, ...]}) → Map(chassis → {dealer, code, storeName, realloc, updated}). */
-export function commerceIndex(index, refs) {
+/** Commerce /commerce/index ({key: [chassis, so, po, soStatus, poStatus, active, dealer, dealerCode, ...]}) → Map(chassis → raw names). Resolve against the current refs after each save. */
+export function commerceIndex(index) {
   const map = new Map();
   for (const r of Object.values(index || {})) {
-    if (!Array.isArray(r) || !r[0]) continue;
-    map.set(normalizeChassis(r[0]), { dealer: codeDealer(r[7], refs) || STORE_DEALERS[norm(r[6])] || '', code: r[7] || '', storeName: r[6] || '', active: r[5] === 1, realloc: r[21] === 1, updated: r[18] || '' });
+    if (!Array.isArray(r)) continue;
+    // Pre-chassis orders still supply names. Keep each distinct without matching any chassis lookup.
+    const key = normalizeChassis(r[0]) || Symbol();
+    map.set(key, { code: r[7] ?? '', storeName: r[6] || '', customer: r[9] || '', active: r[5] === 1, realloc: r[21] === 1, updated: r[18] || '' });
   }
   return map;
 }
@@ -179,7 +156,8 @@ export function buildReallocations({ requests, deleted = [], state, portalSchedu
   const rows = [];
   for (const [chassis, list] of byChassis) {
     list.sort((a, b) => (b.at || '').localeCompare(a.at || '') || (a.source === 'manual' ? -1 : 1));
-    const req = list[0], order = orders[chassis] || null, portalRow = portalSchedule.get(chassis) || null, com = commerce?.get(chassis) || null;
+    const req = list[0], order = orders[chassis] || null, portalRow = portalSchedule.get(chassis) || null, rawCommerce = commerce?.get(chassis);
+    const com = rawCommerce && { ...rawCommerce, dealer: codeDealer(rawCommerce.code, refs) || storeDealer(rawCommerce.storeName, refs) };
     const to = canonicalDealer(req.to, knownDealers), from = canonicalDealer(req.from, knownDealers);
     const crm = crmDealer(order, refs), conf = confirmed[chassis] || null, slot = slotDealer.get(chassis) || null;
     const dispatched = isDispatched(order, portalRow);
@@ -265,6 +243,10 @@ export function createReallocationSource({ portalUrl, deletedUrl = portalUrl ? p
     await s.inflight;
   }
   return {
+    async commerceOnly({ force = false } = {}) {
+      await refresh(commerce, force);
+      return { rows: commerce.data, status: commerce.url ? { at: commerce.at, error: commerce.error } : null };
+    },
     async current({ force = false } = {}) {
       await Promise.all([refresh(portal, force), refresh(gone, force).catch(() => {}), refresh(commerce, force).catch(() => {})]);
       return { requests: portal.data || {}, deleted: gone.data || {}, commerce: commerce.data,

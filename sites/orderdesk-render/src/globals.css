@@ -162,7 +162,19 @@ body {
 .compact.nav-expanded .brand strong{font-size:21px}
 .compact.nav-expanded .brand{padding-bottom:25px}
 .compact.nav-expanded .nav-label{padding-bottom:12px}
+.compact .sidebar > nav{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#506785 transparent}
 .compact .nav-group+.nav-group{margin-top:10px;padding-top:14px;border-top:1px solid #30415c}
+@media(max-height:860px){
+  .compact.nav-expanded .brand{padding-bottom:12px}
+  .compact.nav-expanded .nav-label{padding:0 11px 5px;font-size:13px}
+  .compact .nav-group+.nav-group{margin-top:5px;padding-top:7px}
+  .compact .sidebar .nav-item{min-height:35px;margin-bottom:2px;padding-block:6px}
+  .compact .user-block{padding:12px 5px}
+  .compact .sidebar-bottom{margin-bottom:6px}
+}
+@media(max-width:600px){
+  .compact.nav-expanded .nav-toggle{position:relative;left:140px;z-index:31}
+}
 .compact .topbar{height:50px;min-height:50px;padding:0 16px;gap:12px}
 .topbar-leading{display:flex;align-items:center;gap:12px;min-width:0}
 .nav-toggle{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border:1px solid #e2e7ef;border-radius:5px;background:#fff;color:#6c7d94}
