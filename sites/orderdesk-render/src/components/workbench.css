@@ -25,3 +25,5 @@
 .wb-select{margin-left:12px;height:30px;border:1px solid #c8d0dd;border-radius:6px;padding:0 8px;font-size:13px;font-weight:400;background:#fff;color:#1d2433}
 .wb-names{height:calc(55vh - 150px);min-height:240px}
 .wb-history{max-height:calc(45vh - 150px);min-height:150px}
+.wb-dealer{height:30px;max-width:190px;border:1px solid #d3dae6;border-radius:6px;padding:0 6px;font-size:13px;background:#fff;color:#1d2433}
+.wb-dealer:focus{outline:0;border-color:#2f5be0}

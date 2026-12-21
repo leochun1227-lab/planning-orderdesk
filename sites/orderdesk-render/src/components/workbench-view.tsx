@@ -59,6 +59,18 @@ export default function WorkbenchView({ zh, exportSlot, onChanged, onOpenOrder }
       await Promise.all([loadNames(), load()]); onChanged?.();
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setSaving(''); }
   }
+  // Move one order to another dealer (listed in 转配核对 › History, where it can be undone).
+  async function saveDealer(r: NameRow, dealer: string) {
+    if (!dealer || dealer === r.dealer || saving) return;
+    if (!window.confirm(L(`把 ${r.chassis} 的 Dealer 从「${r.dealer}」改成「${dealer}」？`, `Move ${r.chassis} from "${r.dealer}" to "${dealer}"?`))) return;
+    setSaving(r.id); setError(''); setNotice('');
+    try {
+      const res = await fetch('/api/order-dealer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chassis: r.id, dealer }) });
+      const b: any = await readApiResponse(res); if (!res.ok) throw new Error(b.error || 'Error');
+      setNotice(L(`${r.chassis} 的 Dealer 已改为「${dealer}」（可在「转配核对 › History」撤回）`, `${r.chassis}: dealer is now "${dealer}" (undo under Reallocation › History)`));
+      await Promise.all([loadNames(), load()]); onChanged?.();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setSaving(''); }
+  }
   // SAP 待办: 跟进备注, saved when the field is left or Enter is pressed
   const [noteDraft, setNoteDraft] = useState<Record<string, string>>({});
   async function saveNote(x: Sap) {
@@ -134,7 +146,7 @@ export default function WorkbenchView({ zh, exportSlot, onChanged, onOpenOrder }
         </button>;
       })}
       <button className={tab === 'sap' ? 'selected' : ''} onClick={() => setTab('sap')}><strong>{L('SAP 待办 · Production order', 'SAP to do · Production order')}</strong><span><b>{c.sapSea ?? '—'}</b>{L('台海运中', 'at sea')} · {L(`已到澳洲 ${c.sapAu ?? '—'}`, `in Australia ${c.sapAu ?? '—'}`)}</span></button>
-      <button className={tab === 'customers' ? 'selected' : ''} onClick={() => setTab('customers')}><strong>{L('改客户名', 'Customer names')}</strong><span><b>{c.customers ?? '—'}</b>{L(`次变更（近 ${data?.days ?? 30} 天）`, `changes in ${data?.days ?? 30} days`)}</span></button>
+      <button className={tab === 'customers' ? 'selected' : ''} onClick={() => setTab('customers')}><strong>{L('改客户 / Dealer', 'Customer / dealer')}</strong><span><b>{c.customers ?? '—'}</b>{L(`次变更（近 ${data?.days ?? 30} 天）`, `changes in ${data?.days ?? 30} days`)}</span></button>
     </div>
     <div className="dc-bar">
       <label className="ra-search"><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={L('搜索车架号 / Dealer / 客户 / 集装箱', 'Search chassis / dealer / customer / container')}/></label>
@@ -166,12 +178,12 @@ export default function WorkbenchView({ zh, exportSlot, onChanged, onOpenOrder }
             onChange={e => setNoteDraft(d => ({ ...d, [x.id]: e.target.value }))} onBlur={() => void saveNote(x)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}/></td></tr>)}
           {!sap.length && <tr><td colSpan={12} className="dc-empty">{data ? L('这一段没有待办', 'Nothing to do here') : L('正在读取…（第一次可能要一分钟）', 'Loading…')}</td></tr>}</tbody></table></div></div>}
 
-    {tab === 'customers' && <div className="dc-card"><div className="dc-title">{L('改客户名', 'Change a customer name')} <span>{nameRows.length}</span>
+    {tab === 'customers' && <div className="dc-card"><div className="dc-title">{L('改客户名 / 改 Dealer', 'Change customer or dealer')} <span>{nameRows.length}</span>
         <select className="wb-select" value={selectedDealer} onChange={e => setNameDealer(e.target.value)} aria-label="Dealer"><option value="">{L('全部 Dealer', 'All dealers')}</option>{nameDealers.map(d => <option key={d} value={d}>{d}</option>)}</select>
-        <small className="dc-note" style={{ marginLeft: 10, fontWeight: 400 }}>{L('改完回车或点保存。直营店的车：以后 Commerce 里的名字再变，会以 Commerce 为准；其他 dealer 的车：改完不再跟 Commerce 走。', 'Enter or Save. Own dealerships follow SAP Commerce again when Commerce changes; other dealers keep the typed name.')}</small></div>
-      <div className="dc-scroll wb-names"><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('车型', 'Model')}</th><th>{L('生产状态', 'Status')}</th><th className="wide">{L('客户名（直接改）', 'Customer (edit here)')}</th><th>{L('上次修改', 'Last edit')}</th></tr></thead>
+        <small className="dc-note" style={{ marginLeft: 10, fontWeight: 400 }}>{L('Dealer：在下拉里选新的 Dealer 即可。客户名：改完回车或点保存。直营店的车：以后 Commerce 里的名字再变，会以 Commerce 为准；其他 dealer 的车：改完不再跟 Commerce 走。', 'Enter or Save. Own dealerships follow SAP Commerce again when Commerce changes; other dealers keep the typed name.')}</small></div>
+      <div className="dc-scroll wb-names"><table><thead><tr><th>{L('车架号', 'Chassis')}</th><th>{L('Dealer（直接改）', 'Dealer (edit here)')}</th><th>{L('车型', 'Model')}</th><th>{L('生产状态', 'Status')}</th><th className="wide">{L('客户名（直接改）', 'Customer (edit here)')}</th><th>{L('上次修改', 'Last edit')}</th></tr></thead>
         <tbody>{nameRows.slice(0, NAME_ROWS).map(r => { const value = draft[r.id] ?? r.customer, dirty = draft[r.id] !== undefined && draft[r.id].trim() !== r.customer;
-          return <tr key={r.id} className={dirty ? 'dirty' : ''}><td>{open(r.id, r.chassis)}</td><td>{r.dealer}</td><td>{r.model}</td><td>{r.productionStatus || L('未开始', 'Not started')}</td>
+          return <tr key={r.id} className={dirty ? 'dirty' : ''}><td>{open(r.id, r.chassis)}</td><td><select className="wb-dealer" value={r.dealer} disabled={!!saving} aria-label={`${r.chassis} dealer`} onChange={e => void saveDealer(r, e.target.value)}>{!nameDealers.includes(r.dealer) && <option value={r.dealer}>{r.dealer}</option>}{nameDealers.map(d => <option key={d} value={d}>{d}</option>)}</select></td><td>{r.model}</td><td>{r.productionStatus || L('未开始', 'Not started')}</td>
             <td className="wide"><form className="dc-edit" onSubmit={e => { e.preventDefault(); if (dirty) void saveName(r); }}>
               <input value={value} maxLength={120} aria-label={`${r.chassis} customer`} onChange={e => setDraft(d => ({ ...d, [r.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Escape') setDraft(d => { const n = { ...d }; delete n[r.id]; return n; }); }}/>
               {dirty && <button type="submit" className="ra-btn small primary" disabled={!!saving || !value.trim()}>{saving === r.id ? '…' : L('保存', 'Save')}</button>}</form></td>

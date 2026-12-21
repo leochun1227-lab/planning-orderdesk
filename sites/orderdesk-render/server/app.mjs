@@ -35,7 +35,7 @@ import { PORTAL_DATABASE_URL } from '../lib/campervan-plan.mjs';
 import { createCommerceImportSource, commerceRecords, runDay, REQUIRED_FIELDS } from '../lib/commerce-import.mjs';
 import { editSapName, sapNameView } from '../lib/sap-name-maintenance.mjs';
 import { STALE_MESSAGE } from './store.mjs';
-import { COMMERCE_DATABASE_URL } from '../lib/reallocation.mjs';
+import { COMMERCE_DATABASE_URL, changeOrderDealer } from '../lib/reallocation.mjs';
 import { createReallocationSource, collectRequests, collectDeleted, collectCustomerEdits, buildReallocations, portalScheduleIndex, commerceIndex, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation } from '../lib/reallocation.mjs';
 import { createSapSource, SAP_MAX_BYTES } from '../lib/sap-grgi.mjs';
 import { createSapOrdersSource, sapOrderView, SAP_ORDERS_MAX_BYTES } from '../lib/sap-orders.mjs';
@@ -462,7 +462,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       for (const r of ready) {
         const o = next.orders?.[r.chassis];
         if (!o || o.status === 'cancelled' || o.dealer === r.to) continue;
-        next = confirmReallocation(next, { chassis: r.chassis, requestId: r.requestId, to: r.to, by: '自动 · SAP + Portal 一致', now, auto: true });
+        next = confirmReallocation(next, { chassis: r.chassis, requestId: r.requestId, to: r.to, by: '自动 · SAP 已是新 Dealer', now, auto: true });
         applied.push(r.chassis);
       }
       if (!applied.length) return { applied: 0 };
@@ -602,6 +602,8 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     }
     return next;
   }));
+  // 工作台 › 改客户 / Dealer: move one order to another dealer by hand; the Dealer Portal /schedule follows about a minute later.
+  app.post('/api/order-dealer', reallocationWrite('保存失败', (state, body, who) => { const next = changeOrderDealer(state, { chassis: body.chassis, to: body.dealer, ...who }); portalScheduleSoon('自动 · Orderdesk 改 Dealer 后'); return next; }));
   app.post('/api/reallocations/undo', reallocationWrite('撤回失败', (state, body, who) => revertReallocation(state, { chassis: body.chassis, ...who })));
   app.post('/api/reallocations/manual', reallocationWrite('添加失败', (state, body, who) => addManualReallocation(state, { chassis: body.chassis, to: body.to, from: body.from, note: body.note, ...who })));
   app.post('/api/reallocations/manual/delete', reallocationWrite('删除失败', (state, body) => deleteManualReallocation(state, { id: String(body.id || '') })));

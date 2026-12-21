@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { portalTime, melbourneTime, collectRequests, collectDeleted, collectCustomerEdits, createReallocationSource, buildReallocations, crmDealer, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation, portalScheduleIndex, commerceIndex } from '../lib/reallocation.mjs';
+import { changeOrderDealer, portalTime, melbourneTime, collectRequests, collectDeleted, collectCustomerEdits, createReallocationSource, buildReallocations, crmDealer, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation, portalScheduleIndex, commerceIndex } from '../lib/reallocation.mjs';
 import { applyReport } from '../lib/order-engine.mjs';
 import { reconcileSchedule } from '../lib/schedule.mjs';
 
@@ -123,7 +123,7 @@ test('SAP + Portal schedule (API): 待确认 / 等待确认 / ready, and an auto
   const sched = portalScheduleIndex([{ Chassis: 'SRC000002', Dealer: 'Heatherbrae', 'Regent Production': 'Van on the sea' }, { Chassis: 'SRC000001', Dealer: 'Marsden Point' }]);
   let v = view(baseState(), { portalSchedule: sched });
   const r2 = row(v, 'SRC000002');
-  assert.equal(r2.bucket, 'awaiting'); assert.equal(r2.sapMatches, true); assert.equal(r2.apiMatches, false); assert.equal(r2.ready, false, 'API still shows the old dealer');
+  assert.equal(r2.bucket, 'awaiting'); assert.equal(r2.sapMatches, true); assert.equal(r2.apiMatches, false); assert.equal(r2.ready, true, 'SAP shows the new dealer: applied automatically, the Portal schedule (API) is not waited for');
   assert.equal(row(v, 'SRC000001').bucket, 'checking', 'API agrees but SAP does not: stays 待确认'); assert.equal(row(v, 'SRC000001').ready, false);
   v = view(baseState(), { portalSchedule: portalScheduleIndex([{ Chassis: 'SRC000002', Dealer: 'Perth', 'Regent Production': 'Van on the sea' }]) });
   const ready = row(v, 'SRC000002');
@@ -197,4 +197,14 @@ test('customer names typed on the Portal page: the newest edit per chassis, snap
   };
   assert.deepEqual(collectCustomerEdits(node), [{ chassis: 'SRC000001', requestId: 'c', name: 'Sam Smith', at: '2026-12-02T01:00:00.000Z', previous: 'Old Name' }]);
   assert.deepEqual(collectCustomerEdits(portal), []);
+});
+
+test('工作台: Planning moves an order to another dealer by hand; it is a confirmed manual reallocation and can be undone', () => {
+  const s0 = baseState(), moved = changeOrderDealer(s0, { chassis: 'SRC-000001', to: 'st james', by: 'Amy', now: '2026-12-22T01:00:00.000Z' });
+  assert.equal(moved.orders.SRC000001.dealer, 'ST James');
+  const conf = moved.reallocations.confirmed.SRC000001;
+  assert.equal(conf.to, 'ST James'); assert.equal(conf.by, 'Amy'); assert.equal(moved.reallocations.manual[conf.requestId].to, 'ST James');
+  assert.equal(revertReallocation(moved, { chassis: 'SRC000001' }).orders.SRC000001.dealer, s0.orders.SRC000001.dealer);
+  assert.throws(() => changeOrderDealer(s0, { chassis: 'SRC000001', to: 'Nowhere Caravans' }), /Unknown dealer/);
+  assert.throws(() => changeOrderDealer(s0, { chassis: 'SRC000001', to: s0.orders.SRC000001.dealer }), /Already/);
 });

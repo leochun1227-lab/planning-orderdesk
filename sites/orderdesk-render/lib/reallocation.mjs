@@ -22,8 +22,10 @@
 // Planning, 2026-12-01: "SAP" = the dealer SAP Commerce gives the order (store code kept by the import, or the
 // Commerce index when the order has none); "API" = the Dealer of the chassis in the Portal's /schedule (read by API).
 //   checking   待确认    not dispatched and SAP does not (yet) show the new dealer — highlighted.
-//   awaiting   等待确认  SAP shows the new dealer, but the Portal schedule (API) does not yet.
-//              ready = SAP and API both show the new dealer: applied automatically (order.dealer + Orderlist row).
+//   awaiting   (no tab)  SAP shows the new dealer: `ready`, applied automatically on the next update (order.dealer +
+//              Orderlist row). Planning, 2026-12-22: SAP alone decides; the Portal schedule (API) is no longer waited
+//              for (Orderdesk itself writes that schedule since 2026-12-15) and nobody has to confirm. A row only
+//              stays here when Orderdesk cannot apply it (no such order, or the order is cancelled).
 //   confirmed  History   order.dealer and its Orderlist row belong to the new dealer (automatic, confirmed, or already so).
 //   done       History   dispatched (Regent Production "Finished" in the Portal or in Orderdesk) — nothing to do.
 //   deleted    History   deleted on the Portal (separate list: view.deleted). applied = Orderdesk had already moved the
@@ -178,8 +180,8 @@ export function buildReallocations({ requests, deleted = [], state, portalSchedu
     if (from && order && !sameDealer(order.dealer, from) && !scheduleMatches) flags.push({ code: 'fromDiffers', level: 'warn', zh: `申请原 Dealer「${from}」与 Orderdesk「${order.dealer}」不同`, en: `Request "from" ${from} ≠ Orderdesk ${order.dealer}` });
     if (req.issue) flags.push({ code: 'issue', level: 'warn', zh: `Portal 标记问题：${req.issue}`, en: `Portal issue: ${req.issue}` });
     const bucket = dispatched ? 'done' : confirmedHere || (scheduleMatches && !conf) ? 'confirmed' : sapMatches ? 'awaiting' : 'checking';
-    // Applied automatically on the next update: SAP and the Portal schedule (API) agree on the requested dealer.
-    const ready = bucket === 'awaiting' && apiMatches === true && Boolean(order) && order.status !== 'cancelled' && !req.issue;
+    // Applied automatically on the next update, as soon as SAP shows the requested dealer.
+    const ready = bucket === 'awaiting' && Boolean(order) && order.status !== 'cancelled';
     rows.push({
       chassis, requestId: req.id, source: req.source, from, to, at: req.at, submitTime: req.submitTime, note: req.note || '', by: req.by || '',
       portalStatus: req.portalStatus, portalDone: req.portalDone, issue: req.issue, issueAt: req.issueAt, nzSpec: req.nzSpec, signedPlans: req.signedPlans,
@@ -314,4 +316,12 @@ export function deleteManualReallocation(state, { id }) {
   if (state.reallocations?.confirmed?.[key]?.requestId === id) throw fail('已确认的转配请先撤回 / Undo the confirmation first', 409);
   delete manual[id];
   return { ...state, reallocations: { ...state.reallocations, manual } };
+}
+
+/** 工作台: Planning moves an order to another dealer by hand. Recorded like a confirmed manual reallocation, so it is
+ *  listed in 转配核对 › History and can be undone there. Orderdesk's dealer is never overwritten by the SAP import. Pure. */
+export function changeOrderDealer(state, { chassis, to, note = '工作台改 Dealer', by = 'Planning', now = new Date().toISOString() }) {
+  const key = normalizeChassis(chassis), id = `m_${key}_${now.replace(/\D/g, '').slice(0, 14)}`;
+  const added = addManualReallocation(state, { chassis: key, to, note, by, now, id });
+  return confirmReallocation(added, { chassis: key, requestId: id, to: added.reallocations.manual[id].to, by, now });
 }
