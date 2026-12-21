@@ -29,7 +29,7 @@ export function buildBalancedRolling({ plan, fingerprint, line, dealers = [], ca
   maxStockMonths = Number(maxStockMonths);
   if (!Number.isFinite(maxStockMonths) || maxStockMonths <= 0 || maxStockMonths > 24) throw new Error('Stock覆盖月数须大于0且不超过24 / Invalid Stock cover target');
   const share = customerPercent / 100;
-  if (!plan || plan.fingerprint !== fingerprint || blockers.length) throw new Error('请先在库存调整预测中保存当前意见，再生成滚动排产 / Save the current stock opinion first');
+  if (!plan || plan.fingerprint !== fingerprint || blockers.length) throw new Error('滚动排产需要已保存且有效的库存调整方案 / A current inventory plan is required for rolling production');
   plan = confirmedStockPlan(plan, fingerprint);
   if (!capacity?.size) throw new Error('AU产能尚未准备');
   const replayed = replayInventoryBasis({ line, report: plan.report, capacity, dealers });

@@ -718,7 +718,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     try {
       const body = suppliedBody || await planningBody(c), ctx = await currentLine();
       if (!ctx.state || body.inputToken !== ctx.fingerprint || body.opinionId !== ctx.state.stockForecastPlan?.id || body.expectedId !== (ctx.state.rollingPlan?.id || null)) throw conflict('来源或排产意见已变化，请刷新后重试。');
-      if (!ctx.stockAdjustments.enabled || body.applicationId !== ctx.stockAdjustments.id) throw conflict('请先在产线勾选应用库存调整预测，再重新排产。');
+      if (!ctx.stockAdjustments.enabled || body.applicationId !== ctx.stockAdjustments.id) throw conflict('请先在产线应用有效的库存调整方案，再重新排产。');
       if (ctx.balanced.confirmation.status !== 'confirmed' || body.confirmationId !== ctx.balanced.confirmation.id) throw conflict('请先确认已保存的库存调整计划作为排产前提，再重新生成。');
       const proposal = await runBalancedRolling({ plan: ctx.state.stockForecastPlan, fingerprint: ctx.fingerprint, line: ctx.baseLine, dealers: ctx.sources.forecastDealers, capacity: ctx.sources.auCapacity,
         settings: ctx.sources.settings, orders: ctx.state.orders, quantity: body.quantity, customerPercent: body.customerPercent, maxStockMonths: body.maxStockMonths, blockers: sourceBlockers(ctx.sources), actor: auth.user(c.req.raw)?.name });
@@ -777,7 +777,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       if (!ctx.state || body.expectedId !== ctx.stockAdjustments.id) throw conflict('应用选项已变化，请刷新后重试。');
       if (body.enabled) {
         const plan = ctx.state.stockForecastPlan;
-        if (!ctx.stockAdjustments.canApply || body.inputToken !== ctx.fingerprint || body.planId !== plan?.id) throw conflict('请先保存当前库存调整预测，刷新后再应用。');
+        if (!ctx.stockAdjustments.canApply || body.inputToken !== ctx.fingerprint || body.planId !== plan?.id) throw conflict('当前没有可应用的库存调整方案，请刷新产线。');
         if (ctx.stockAdjustments.enabled) return json({ ok: true, applicationId: ctx.stockAdjustments.id });
         plan.confirmation = confirmStockAdjustments({ plan, fingerprint: ctx.fingerprint, actor: auth.user(c.req.raw)?.name });
         // Validate all effective rows and capacity before persisting the checkbox.
