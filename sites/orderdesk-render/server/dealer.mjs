@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, webcrypto } from 'node:crypto';
 import { getSignedCookie, setSignedCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
@@ -13,7 +13,21 @@ const shared = ['schedule', 'campervanSchedule', 'dateTrack', 'datetrack', 'spec
 const spec = ['planningTargets/chinesespec', 'planningTargets/vinChassisMap'];
 const settings = 'planningintegration/requisitionEmailSettings';
 
-const lifetime = 30 * 86400;
+const devicePath = hash => 'orderdesk/planning-devices/' + hash;
+const signingAlgorithm = { name: 'ECDSA', namedCurve: 'P-256' };
+
+async function remember(c, env, hash, seconds) {
+  const expires = Date.now() + seconds * 1000;
+  await setSignedCookie(c, cookie, hash + ':' + expires, env.SESSION_SECRET, {
+    httpOnly: true, path: '/api/dealer', sameSite: 'Strict',
+    secure: env.NODE_ENV === 'production', maxAge: seconds,
+  });
+}
+
+function deviceKey(encoded) {
+  return webcrypto.subtle.importKey('spki', Buffer.from(encoded, 'base64'), signingAlgorithm, false, ['verify']);
+}
+
 // No Dealer passwords or account records enter Orderdesk. The one-time link
 // is exchanged for a signed, expiring HttpOnly cookie. Removing a digest in
 // Render revokes access even if a cookie hasn't expired.
@@ -73,6 +87,7 @@ function connect(env) {
 }
 
 export function registerDealer(app, env, originOk, firebase, portal = null) {
+  const challenges = new Map();
   const db = () => portal ??= connect(env);
   // Verify the service account against the real paths without consuming an
   // invitation, writing production data or logging customer records.
@@ -88,7 +103,7 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
     c.header('Cache-Control', 'private, no-store');
     if (c.req.method !== 'GET' && !originOk(c)) return denied(c);
     if (c.req.header('sec-fetch-site') === 'cross-site') return denied(c);
-    if (c.req.path !== '/api/dealer/activate') {
+    if (!['/api/dealer/activate', '/api/dealer/challenge', '/api/dealer/resume'].includes(c.req.path)) {
       if (!env.SESSION_SECRET) return denied(c);
       const signed = await getSignedCookie(c, env.SESSION_SECRET, cookie);
       const [hash, expiry] = (signed || '').split(':');
@@ -96,25 +111,60 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
       c.set('deviceExpiry', Number(expiry));
       const session = policy(env, hash);
       if (!session) return denied(c);
+      if (c.req.path === '/api/dealer/session' && Number(expiry) - Date.now() < 4 * 86400000 &&
+          JSON.parse(env.PLANNING_DEVICE_HASHES)[hash].persistent === true) {
+        await remember(c, env, hash, 7 * 86400);
+      }
       c.set('planning', session);
     }
     await next();
   });
   app.post('/api/dealer/activate', limit, async c => {
-    const {token} = await c.req.json().catch(() => ({})) || {};
+    const {token, publicKey} = await c.req.json().catch(() => ({})) || {};
     if (typeof token !== 'string' || !/^[\w-]{43}$/.test(token) || !env.SESSION_SECRET) return denied(c);
     const hash = createHash('sha256').update(token).digest('hex');
     const grant = JSON.parse(env.PLANNING_DEVICE_HASHES || '{}')[hash];
     if (!policy(env, hash) || !(grant.activateBefore > Date.now())) return denied(c);
-    const expires = Date.now() + lifetime * 1000;
-    // Conditional PUT prevents concurrent browsers from claiming the same link.
+    const persistent = grant.persistent === true;
+    if (persistent) {
+      if (typeof publicKey !== 'string' || publicKey.length > 256) return denied(c);
+      try { await deviceKey(publicKey); } catch { return denied(c); }
+    }
+    const seconds = (persistent ? 7 : 30) * 86400;
+    const record = persistent ? {publicKey, enrolledAt: Date.now()} : {expires: Date.now() + seconds * 1000};
+    // A second browser cannot redeem the same invitation.
     try {
-      if (!await firebase.claim('orderdesk/planning-devices/' + hash, {expires})) return denied(c);
+      if (!await firebase.claim(devicePath(hash), record)) return denied(c);
     } catch { return c.json({error: '暂时无法激活设备'}, 503); }
-    await setSignedCookie(c, cookie, hash + ':' + expires, env.SESSION_SECRET, {
-      httpOnly: true, path: '/api/dealer', sameSite: 'Strict',
-      secure: env.NODE_ENV === 'production', maxAge: lifetime,
-    });
+    await remember(c, env, hash, seconds);
+    return c.json({ok: true});
+  });
+
+  // The device grant has no fixed expiry. Short sessions are recovered using
+  // a fresh signed challenge, never by reusing the original invitation.
+  app.post('/api/dealer/challenge', limit, async c => {
+    const {hash} = await c.req.json().catch(() => null) || {};
+    if (!env.SESSION_SECRET || typeof hash !== 'string' || !policy(env, hash) ||
+        JSON.parse(env.PLANNING_DEVICE_HASHES)[hash].persistent !== true) return denied(c);
+    const challenge = randomBytes(32).toString('base64url');
+    for (const [key, value] of challenges) if (value.until <= Date.now()) challenges.delete(key);
+    if (challenges.size >= 256) return c.json({error: '请稍后重试'}, 429);
+    challenges.set(challenge, {hash, until: Date.now() + 60000});
+    return c.json({challenge});
+  });
+  app.post('/api/dealer/resume', limit, async c => {
+    const {challenge, signature} = await c.req.json().catch(() => null) || {};
+    const proof = challenges.get(challenge);
+    challenges.delete(challenge);
+    if (!proof || proof.until <= Date.now() || !policy(env, proof.hash) ||
+        typeof signature !== 'string' || signature.length > 128) return denied(c);
+    try {
+      const record = await firebase.get(devicePath(proof.hash));
+      if (!record?.publicKey || !await webcrypto.subtle.verify(
+        {name: 'ECDSA', hash: 'SHA-256'}, await deviceKey(record.publicKey),
+        Buffer.from(signature, 'base64'), Buffer.from(challenge))) return denied(c);
+    } catch { return c.json({error: '暂时无法验证设备'}, 503); }
+    await remember(c, env, proof.hash, 7 * 86400);
     return c.json({ok: true});
   });
   app.get('/api/dealer/session', c => c.json(c.get('planning')));

@@ -7,31 +7,13 @@ import HistoryPage from './pages/planningIntegration/ChineseProductionSpecHistor
 import MobileUpload from './pages/planningIntegration/ChineseSpecVoucherUploadMobilePage';
 import RequisitionPage from './pages/planningIntegration/RequsitionPage';
 import { useRequisitionRows } from './pages/planningIntegration/useRequisitionRows';
+import { identify } from './lib/device';
 import './planning.css';
 
 function Tickets({ lang, mode }: { lang: PlanningLang; mode: 'request' | 'status' }) {
   const { rows, ready } = useRequisitionRows();
   if (!ready) return <p role="status">{lang === 'zh' ? '正在读取排产数据…' : 'Loading schedule…'}</p>;
   return <RequisitionPage lang={lang} rows={rows} pageMode={mode}/>;
-}
-
-async function identify() {
-  const token = new URLSearchParams(location.hash.split('?')[1]).get('invite');
-  if (token) {
-    history.replaceState(null, '', location.hash.split('?')[0]);
-    const exchange = await fetch('/api/dealer/activate', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
-    });
-    if (!exchange.ok) {
-      if (exchange.status >= 500) throw new Error('server');
-      const current = await fetch('/api/dealer/session', { cache: 'no-store' });
-      if (current.ok) return await current.json() as PlanningSession;
-      throw new Error('invite');
-    }
-  }
-  const response = await fetch('/api/dealer/session', { cache: 'no-store' });
-  if (!response.ok) throw new Error(response.status === 403 ? 'device' : 'server');
-  return await response.json() as PlanningSession;
 }
 
 // StrictMode mounts effects twice. Exchange a private link only once.
@@ -50,7 +32,22 @@ export default function DealerPlanning({page, lang}: {page: DealerPage; lang: Pl
       setSession(user);
       setAccount(user);
     }, e => { if (active) setError(e.message || 'server'); });
-    return () => { active = false; setSession(null); window.removeEventListener('hashchange', navigate); };
+    const refresh = () => {
+      if (document.hidden || pending) return;
+      pending = identify().finally(() => { pending = null; });
+      pending.then(user => {
+        if (active) { setSession(user); setAccount(user); setError(''); }
+      }, e => { if (active && e.message === 'device') { setSession(null); setAccount(null); setError('device'); } });
+    };
+    const timer = window.setInterval(refresh, 12 * 3600 * 1000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      setSession(null);
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('hashchange', navigate);
+    };
   }, []);
   const zh = lang === 'zh';
   if (error || (account && !account.pages.includes(page))) {
