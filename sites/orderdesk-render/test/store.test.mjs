@@ -54,3 +54,19 @@ test('cached payload follows revision', async () => {
   assert.equal(JSON.parse(p1.body).orders.length, 1);
   assert.equal(await store.ordersPayload(), p1);
 });
+
+test('reference maintenance patches only refs, checks the version and preserves every other cached node', async () => {
+  const fb = createMemoryFirebase(), patches = [];
+  const store = createStore({ ...fb, patch: (p, v) => { patches.push(Object.keys(v).sort()); return fb.patch(p, v); } });
+  await store.writeState(sample(), '0');
+  const { state, etag } = await store.viewState();
+  const refs = { ...state.refs, sapNames: { bp: { '100': { name: '100', value: 'Dealership' } } } };
+  const changes = [store.writeRefs(refs, etag), store.writeRefs(state.refs, etag)];
+  assert.deepEqual(await changes[0], { revision: 2, changed: 1 });
+  await assert.rejects(changes[1], new RegExp(STALE_MESSAGE));
+  assert.deepEqual(patches.slice(1), [['blobs/refs', 'revision', 'savedAt']]);
+  const expected = { ...sample(), refs };
+  assert.deepEqual((await store.readState()).state, expected);
+  assert.deepEqual((await createStore(fb).readState()).state, expected);
+  assert.deepEqual(await store.writeState(expected, '2'), { revision: 2, changed: 0 });
+});

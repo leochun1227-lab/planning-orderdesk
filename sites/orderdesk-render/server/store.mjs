@@ -139,6 +139,34 @@ export function createStore(firebase, { root = 'orderdesk/v2' } = {}) {
     return { updates, nextPrints, changed };
   }
 
+  // Both write paths run inside exclusive(), after checking the revision.
+  async function persist(state, revision, { updates, nextPrints, changed }) {
+    const savedAt = new Date().toISOString();
+    try {
+      await firebase.patch(base, { ...updates, revision, savedAt });
+    } catch (e) {
+      cache = null; payloadCache = null;
+      throw new Error('数据库保存失败: ' + (e instanceof Error ? e.message : String(e)));
+    }
+    cache = { revision, state, prints: nextPrints, savedAt };
+    payloadCache = null;
+    return { revision, changed };
+  }
+
+  // Reference maintenance must never reconcile slots, update an order or repack unrelated blobs.
+  function writeRefs(refs, etag) {
+    return exclusive(async () => {
+      const c = await current();
+      if (!c.state || String(c.revision) !== String(etag)) throw new Error(STALE_MESSAGE);
+      const packed = packBlob(refs), print = digest(packed);
+      if (c.prints.blobs.refs === print) return { revision: c.revision, changed: 0 };
+      const nextPrints = { ...c.prints, blobs: { ...c.prints.blobs, refs: print } };
+      return persist({ ...c.state, refs: structuredClone(refs) }, c.revision + 1, {
+        updates: { 'blobs/refs': packed }, nextPrints, changed: 1,
+      });
+    });
+  }
+
   /** Same contract as the old writeState(state, secret, etag). */
   function writeState(next, etag) {
     return exclusive(async () => {
@@ -147,20 +175,11 @@ export function createStore(firebase, { root = 'orderdesk/v2' } = {}) {
       if (etag !== undefined && etag !== null && String(remote) !== String(etag)) throw new Error(STALE_MESSAGE);
       if (!cache || cache.revision !== remote) await load();
       // Slot rules (new order -> dealer's earliest empty slot, cancellation frees its row)
-      // apply to every save, whichever path produced it.
+      // apply to every order save, whichever path produced it.
       next = reconcileSchedule(cache.state, next);
       const { updates, nextPrints, changed } = diff(next, cache.prints);
       if (!changed && cache.state) return { revision: remote, changed: 0 };
-      const revision = remote + 1, savedAt = new Date().toISOString();
-      try {
-        await firebase.patch(base, { ...updates, revision, savedAt });
-      } catch (e) {
-        cache = null; payloadCache = null;
-        throw new Error('数据库保存失败: ' + (e instanceof Error ? e.message : String(e)));
-      }
-      cache = { revision, state: structuredClone(next), prints: nextPrints, savedAt };
-      payloadCache = null;
-      return { revision, changed };
+      return persist(structuredClone(next), remote + 1, { updates, nextPrints, changed });
     });
   }
 
@@ -176,5 +195,5 @@ export function createStore(firebase, { root = 'orderdesk/v2' } = {}) {
     return payloadCache;
   }
 
-  return { readState, viewState, writeState, ordersPayload, revision: remoteRevision, exclusive, info: () => ({ root: base, backend: firebase.kind, url: firebase.url, revision: cache?.revision ?? null, savedAt: cache?.savedAt ?? null }) };
+  return { readState, viewState, writeState, writeRefs, ordersPayload, revision: remoteRevision, exclusive, info: () => ({ root: base, backend: firebase.kind, url: firebase.url, revision: cache?.revision ?? null, savedAt: cache?.savedAt ?? null }) };
 }

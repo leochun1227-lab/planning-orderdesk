@@ -31,7 +31,8 @@ test('other dealers, cancelled orders and empty names are refused; no editor nam
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000002', customer: 'A', by: 'x' }), /five dealerships/);
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000004', customer: 'A', by: 'x' }), /cancelled/);
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000001', customer: ' ', by: 'x' }), /required/);
-  assert.equal(editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'A' }).customerEdits[Object.keys(editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'A' }).customerEdits)[0]].by, 'ST James', 'no name: recorded under the dealership');
+  const { customerEdits } = editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'A' });
+  assert.equal(Object.values(customerEdits)[0].by, 'ST James', 'no name: recorded under the dealership');
   assert.throws(() => editDealerCustomer(base(), { chassis: 'SRC000001', customer: 'REGENT RV - PERTH', by: 'x' }), /No change/);
 });
 

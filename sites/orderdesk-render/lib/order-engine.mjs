@@ -1,9 +1,10 @@
+import { customerName, importDealer } from './name-rules.mjs';
+export { customerName, normalizedName, REVIEWED_STOCK_CUSTOMERS } from './name-rules.mjs';
 import {parseProductionSources,createProductionResolver} from './production-rules.mjs';
 export const FIELD_LABELS = {modelYear:'Model Year',model:'Model',dealer:'Dealer',customer:'Customer',requestDate:'Request date',specAt:'Plans Sent to Dealer',signedAt:'Signed Plans Received',purchaseAt:'Purchase Order Sent',status:'状态',productionStatus:'Regent Production',receivedAt:'Order Received Date',sentLongtreeAt:'Order Sent to Longtree',requestDecision:'Request date decision'};
 export const statusFromProduction = (productionStatus,status='active') => status==='cancelled'?'cancelled':String(productionStatus??'').trim().toLowerCase()==='finished'?'completed':status;
 export const normalizeChassis = v => String(v ?? '').replace(/[-\s]/g,'').toUpperCase();
 export const displayChassis = v => {const k=normalizeChassis(v);return k.length>3?k.slice(0,3)+'-'+k.slice(3):k;};
-export const normalizedName = v => String(v??'').toLowerCase().replace(/[<>]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export function dayInSydney(date=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Sydney',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);}
 export function toDay(v){
   if(v===null||v===undefined||v==='')return null;
@@ -16,22 +17,7 @@ export function toDay(v){
 export function requestDay(v){const day=toDay(v);if(!day||day==='ASAP')return day;const d=new Date(day+'T12:00:00Z');return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,1)).toISOString().slice(0,10);}
 export function waitingDays(o,today=dayInSydney()){if(!o.specAt||o.signedAt||['cancelled','completed'].includes(o.status))return null;const d=Math.floor((Date.parse(today+'T00:00:00Z')-Date.parse(o.specAt+'T00:00:00Z'))/86400000);return Number.isFinite(d)?d:null;}
 export const isOverdue = (o,today) => {const days=waitingDays(o,today);return days!==null&&days>=5;};
-export const REVIEWED_STOCK_CUSTOMERS = ['newcastle caravans rvs','the caravan hub townsville','vanari caravans marsden point','united rv pty ltd','regent rv traralgon','leisure lion pty ltd','snowy river wangaratta store','regent rv pty ltd','snowy river perth'];
-// These records identify people as well as a company; retain the full customer text.
-const PERSONAL_COMPANY_CUSTOMERS = new Set(['turnkey international pty ltd luke chant','kylie morley zaytype pty ltd','cali pty ltd damien hancock','jim selby dragonfly industries pty ltd','tjm building pty ltd tom mcinnes']);
 export const COMMERCE_NAME_DEALERS=['ST James','Geelong','Frankston','Launceston','Traralgon'];
-export function customerName(raw,refs={}){
- const s=String(raw??'').trim();let normalized=normalizedName(s);
- const words=normalized.split(' ');if(words.length%2===0){const half=words.length/2;if(words.slice(0,half).join(' ')===words.slice(half).join(' '))normalized=words.slice(0,half).join(' ');}
- normalized=normalized.replace(/ stock$/,'');
- if(PERSONAL_COMPANY_CUSTOMERS.has(normalized)||/\bcustomer\b/.test(normalized))return s;
- const names=[...(refs.dealerNames||[]).map(normalizedName),...REVIEWED_STOCK_CUSTOMERS,'dway plant hire','regent rv factory','regentrv factory','leisure lion toowoomba','leisure lion newcastle','vanari caravans','snowy river townsville','green rv forest glen','green rv slacks creek','regent rv perth','regent rv frankston','abco caravan services pty ltd','leisure lion bundaberg','vanari caravans christchurch','vanari christchurch','destiny rv store'];
- const dealerBrand=/^(?:snowy\s?river|regent\s?rv|leisure lion|vanari|destiny rv|green rv)\b/.test(normalized);
- const caravanBusiness=/\b(?:caravans?|rvs?)\b/.test(normalized);
- // Personal names with parenthesized company details remain personal records.
- const company=/\bpty\b/.test(normalized)&&(!/[()]/.test(s)||/\((?:wa|nsw|vic|qld|sa|nt|tas|act|aust|australia)\)/i.test(s));
- return normalized==='stock'||names.includes(normalized)||dealerBrand||caravanBusiness||company?'Stock':s;
-}
 export function parseReportRows(rows){
   const header=rows.findIndex(r=>r.some(v=>String(v??'').trim()==='Car Frame Number')&&r.some(v=>String(v??'').trim()==='Quote Status'));
   if(header<0)throw new Error('未找到 CRM 报告表头');
@@ -55,7 +41,7 @@ export function applyReport(state,records,{batchId,fileName,businessDate,reportD
     if(excluded.has(key)||(!old&&excludedPrefixes.some(p=>key.startsWith(p))))continue;
     const active=rs.filter(r=>r.quoteStatus!=='CANCELLED');if(!active.length)continue;const r=active[0];
     if(old?.status==='cancelled'){summary.reviewCount++;continue;}
-    const isNew=!old;const dealer=isNew?(refs.dealers?.[r.dealerCode]||''):(old.dealer||'');
+    const isNew=!old;const dealer=isNew?importDealer(r.dealerCode,refs):(old.dealer||'');
     const o=old?{...old}:{id:key,chassis:displayChassis(key),modelYear:r.description.slice(0,4),model:r.description.slice(5),dealer:dealer||'待核对',customer:customerName(r.customer,refs),requestDate:null,receivedAt:businessDate,sentLongtreeAt:businessDate,specAt:null,signedAt:null,purchaseAt:null,forecastDate:null,status:'active',productionStatus:'',createdAt:now,updatedAt:now};
     if(!dealer)summary.reviewCount++;
     const changes=[];const update=(field,value)=>{if((o[field]??null)!==(value??null)){changes.push({field,before:o[field]??null,after:value??null});o[field]=value;}};

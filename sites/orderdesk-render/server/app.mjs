@@ -33,6 +33,8 @@ import { reviewStockWithAI } from '../lib/stock-rolling-ai.mjs';
 import { createPortalSource } from '../lib/portal-source.mjs';
 import { PORTAL_DATABASE_URL } from '../lib/campervan-plan.mjs';
 import { createCommerceImportSource, commerceRecords, runDay, REQUIRED_FIELDS } from '../lib/commerce-import.mjs';
+import { editSapName, sapNameView } from '../lib/sap-name-maintenance.mjs';
+import { STALE_MESSAGE } from './store.mjs';
 import { COMMERCE_DATABASE_URL } from '../lib/reallocation.mjs';
 import { createReallocationSource, collectRequests, collectDeleted, collectCustomerEdits, buildReallocations, portalScheduleIndex, commerceIndex, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation } from '../lib/reallocation.mjs';
 import { createSapSource, SAP_MAX_BYTES } from '../lib/sap-grgi.mjs';
@@ -404,14 +406,36 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   // Memory matters here (512 MB instance, page polled every 5 minutes): the state is read without copying it, the
   // 3 MB Commerce index is reduced to a small map as soon as it arrives, and the computed view is reused until the
   // Orderdesk revision or one of the sources changes.
-  let latestRefs = null, viewCache = { key: '', view: null, body: '' };
+  let viewCache = { key: '', view: null, body: '' };
   const reallocationSource = createReallocationSource({ portalUrl: (env.PORTAL_DATABASE_URL || PORTAL_DATABASE_URL).replace(/\/+$/, '') + '/reallocation', commerceUrl: env.COMMERCE_DATABASE_URL || undefined,
-    mapCommerce: raw => commerceIndex(raw, latestRefs) });
+    mapCommerce: commerceIndex });
   const stateView = () => (store.viewState || store.readState)();
+  // Maintenance reads only the SAP index. Opening this page must not run any Portal or scheduling actions.
+  app.get('/api/sap-names', async c => {
+    try {
+      const commerce = await reallocationSource.commerceOnly({ force: c.req.query('refresh') === '1' });
+      const { state, etag } = await stateView();
+      if (!state) throw new Error('订单数据尚未导入 / No orders loaded');
+      return json({ ...sapNameView(state, commerce.rows), revision: Number(etag), commerce: commerce.status });
+    } catch (e) { return json({ error: message(e, 'SAP 名称读取失败') }, 502); }
+  });
+  app.post('/api/sap-names', async c => {
+    if (!originOk(c)) return json({ error: '请求来源无效' }, 403);
+    try {
+      const body = await planningBody(c, 2000), { state, etag } = await stateView();
+      if (!state) throw new Error('订单数据尚未导入 / No orders loaded');
+      if (body?.revision !== Number(etag)) throw conflict(STALE_MESSAGE);
+      const next = editSapName(state, body, { by: auth.user(c.req.raw)?.name || 'Planning' });
+      const saved = await store.writeRefs(next.refs, etag);
+      return json({ ok: true, revision: saved.revision });
+    } catch (e) {
+      if (e.message === STALE_MESSAGE) return json({ error: STALE_MESSAGE + ' / Data changed, refresh and retry' }, 409);
+      return json({ error: message(e, '保存失败') }, e.status || 400);
+    }
+  });
   async function reallocationView(force = false) {
     const { state, etag } = await stateView();
     if (!state) throw new Error('订单数据尚未导入');
-    latestRefs = state.refs || null;
     const [src, copy] = await Promise.all([reallocationSource.current({ force }), portal.current({ force }).catch(e => ({ raw: {}, error: message(e, 'Portal') }))]);
     const key = [etag, src.status.portal.at, src.status.deleted?.at || '', src.status.commerce?.at || '', copy.at || '', copy.error || ''].join('|');
     if (viewCache.key === key) return viewCache.view;
@@ -433,6 +457,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       const view = await reallocationView(force), ready = view.rows.filter(r => r.ready);
       if (!ready.length) return { applied: 0 };
       const { state, etag } = await store.readState(), now = new Date().toISOString();
+      if (Number(etag) !== view.revision) return { applied: 0, skipped: 'stale' };
       let next = state; const applied = [];
       for (const r of ready) {
         const o = next.orders?.[r.chassis];
