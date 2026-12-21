@@ -48,7 +48,7 @@ export async function buildForecastWorkbook(report, scope = 'all', zh = true) {
   const imported = await import('exceljs'), ExcelJS = imported.default || imported, wb = new ExcelJS.Workbook();
   for (const sheet of forecastExportSheets(report, scope, zh)) {
     const ws = wb.addWorksheet(sheet.name);
-    ws.addRow([title(zh, '库存调整预测', 'Stock adjustment forecast')]);
+    ws.addRow([title(zh, '库存调整方案', 'Inventory adjustment plan')]);
     ws.addRow([`${report.today} · Ideal × ${report.multiplier} · ${title(zh, '最多延期1个自然月；仅Towable Stock；未执行订单变更。', 'Delay ≤ one calendar month; Towable stock only; no order changes executed.')}`]);
     ws.addRow([title(zh, '库存池不计到货和取消。转配并延期会在两张明细表出现，按车架号核对。', 'Pool excluded from arrivals and cancellations. Reallocated-and-delayed vehicles appear in both lists; reconcile by chassis.')]);
     ws.addRow([]); ws.addRow(sheet.headers); sheet.rows.forEach(row => ws.addRow(row));
