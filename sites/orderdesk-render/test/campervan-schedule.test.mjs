@@ -107,3 +107,10 @@ test('motorhome dates survive both scheduling passes and inventory replay across
     }
   }
 });
+
+test('overflow orders are found by normalized chassis without consuming another model slot', async () => {
+  const overflow = {...node.orders[1],id:'o3',chassis:' srv-270 003 '};
+  const weeks = campervanWeeks({...node,orders:[...node.orders,overflow]},await loadMotorhomeScheduleCode());
+  assert.deepEqual([...weeks.waiting],['SRV270003']);
+  assert.equal(weeks.byChassis.size,2);
+});

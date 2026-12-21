@@ -26,7 +26,7 @@ export function sapOrderProblem(sap) {
   return sap.start && sap.finish ? '' : 'undated';
 }
 
-export function buildWorkbench({ state, lineRows = [], sapOrders = new Map(), today, days = 30 }) {
+export function buildWorkbench({ state, lineRows = [], campervanWeeks = null, sapOrders = new Map(), today, days = 30 }) {
   const orders = state?.orders || {}, since = addDays(today, -days);
 
   // Match every group shown on 产线 before narrowing to the stages used for SAP.
@@ -56,12 +56,17 @@ export function buildWorkbench({ state, lineRows = [], sapOrders = new Map(), to
   for (const o of Object.values(orders)) {
     if (!o || o.status !== 'active') continue;
     const chassis = normalizeChassis(o.chassis || o.id);
-    if (lineCampervans.has(chassis)) continue;
+    // A Motorised order without a dated slot stays on this tab even after 30 days.
+    // The name editor and SAP lists still use their original line membership rules.
+    const waitingForSlot = Boolean(campervanWeeks?.waiting?.has(chassis));
+    if (!waitingForSlot && lineCampervans.has(chassis)) continue;
     const received = String(o.receivedAt || '').slice(0, 10), date = requestDateOf(o), decision = currentDecision(o);
     const pending = Boolean(date && !decision && canDecide(o) && needsApproval(o)), recent = received >= since;
-    if (!pending && !recent) continue;
+    // Keep future allocations visible while the production-line cache catches up.
+    const awaitingLine = CAMPERVAN.test(chassis) && campervanWeeks?.byChassis?.get(chassis)?.date >= today;
+    if (!pending && !recent && !waitingForSlot && !awaitingLine) continue;
     newOrders.push({ id: o.id, chassis: o.chassis || o.id, dealer: o.dealer || '', customer: o.customer || '', model: o.model || '', modelYear: o.modelYear || '', receivedAt: received, signedAt: o.signedAt || '',
-      requestDate: date, requestText: date ? '' : String(o.requestDate ?? ''), decision, pending, needsApproval: needsApproval(o), campervan: CAMPERVAN.test(chassis),
+      requestDate: date, requestText: date ? '' : String(o.requestDate ?? ''), decision, pending, needsApproval: needsApproval(o), campervan: CAMPERVAN.test(chassis), waitingForSlot,
       decidedBy: decision ? o.requestDecision?.by || '' : '', decidedAt: decision ? o.requestDecision?.at || '' : '' });
   }
   newOrders.sort((a, z) => z.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(z.id));

@@ -504,7 +504,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     try {
       const days = Math.min(120, Math.max(7, Number(c.req.query('days')) || 30));
       const { line, sources } = await currentLine(c.req.query('refresh') === '1'), orders = await sapOrders.current(), { state } = await stateView();
-      const view = buildWorkbench({ state, lineRows: productionLineDisplay(line).rows, sapOrders: orders.rows, today: dayInSydney(new Date()), days });
+      const view = buildWorkbench({ state, lineRows: productionLineDisplay(line).rows, campervanWeeks: sources.campervanWeeks, sapOrders: orders.rows, today: dayInSydney(new Date()), days });
       return json({ ...view, sapOrders: { at: orders.at, count: orders.count, error: orders.error }, dealerNames: { enabled: dealerNamesSync, ...dealerNamesStatus }, sources: sources.status });
     } catch (e) { return json({ error: message(e, '工作台数据暂时读取不到') }, 502); }
   });
