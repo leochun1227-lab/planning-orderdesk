@@ -88,7 +88,6 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
     void post('/api/reallocations/confirm', { items: items.map(r => ({ chassis: r.chassis, requestId: r.requestId })) }, L(`已确认 ${items.length} 台`, `Confirmed ${items.length}`)).then(ok => ok && setPicked(new Set()));
   };
   const undo = (r: Row) => { if (window.confirm(L(`撤回 ${r.chassis}？Dealer 改回 ${r.confirmation?.previousDealer || '原 Dealer'}。`, `Undo ${r.chassis}?`))) void post('/api/reallocations/undo', { chassis: r.chassis }, L('已撤回', 'Undone')); };
-  const dismiss = (r: Row) => { if (window.confirm(L(`把 ${r.chassis} 的转配申请从这张表里删掉？（Portal 上的申请不受影响）`, `Remove the request for ${r.chassis} from this list? (The Portal keeps it.)`))) void post('/api/reallocations/dismiss', { chassis: r.chassis, requestId: r.requestId }, L('已删除', 'Removed')); };
   const removeManual = (r: Row) => { if (window.confirm(L(`删除手动转配 ${r.chassis}？`, `Delete manual entry ${r.chassis}?`))) void post('/api/reallocations/manual/delete', { id: r.requestId }, L('已删除', 'Deleted')); };
   const addManual = async () => { if (await post('/api/reallocations/manual', form, L(`已添加 ${form.chassis.toUpperCase()} → ${form.to}`, `Added ${form.chassis.toUpperCase()} → ${form.to}`))) setForm({ chassis: '', to: '', note: '' }); };
 
@@ -170,8 +169,8 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
               <td className="ra-flags">{r.ready && <span className="ra-flag ok">{L('下次更新自动改', 'Auto on next update')}</span>}{r.flags.filter(f => !(tab === 'checking' && f.code === 'crmDiffers') && f.code !== 'portalDiffers' && f.code !== 'portalMissing').map(f => <span key={f.code} className={`ra-flag ${f.level}`} title={zh ? f.zh : f.en}>{(zh ? FLAG_ZH : FLAG_EN)[f.code] || f.code}</span>)}</td>
               <td className="ra-row-actions">
                 
-                {r.source === 'manual' ? <button className="icon-button" title={L('删除', 'Delete')} onClick={() => removeManual(r)}><Trash2 size={15}/></button>
-                  : <button className="icon-button" disabled={busy} title={L('从这张表里删掉（Portal 上的申请不受影响）', 'Remove from this list (the Portal keeps the request)')} onClick={() => dismiss(r)}><Trash2 size={15}/></button>}
+                {/* 删除 for a Portal request (dismiss) is switched off for now (Planning, 2026-12-22); the API stays. */}
+                {r.source === 'manual' && <button className="icon-button" title={L('删除', 'Delete')} onClick={() => removeManual(r)}><Trash2 size={15}/></button>}
               </td></>}
             {tab === 'history' && <>
               <td>{r.orderdeskDealer || (r.bucket === 'done' ? '' : '—')}</td><td>{r.slotRow || ''}</td>
