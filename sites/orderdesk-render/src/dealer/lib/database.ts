@@ -14,13 +14,17 @@ type Reference = ReturnType<typeof ref>;
 const listeners = new Map<string, Set<Listener>>();
 let source: EventSource | undefined;
 let queued = false;
+let attemptedRecovery = false;
+export function reconnectAfterVerification() {
+  if (listeners.size && source?.readyState === EventSource.CLOSED) refresh();
+}
 function refresh() {
   if (queued) return;
   queued = true;
   queueMicrotask(() => {
     queued = false;
     source?.close();
-    if (!listeners.size) return;
+    if (!listeners.size) { attemptedRecovery = false; return; }
     const stream = new EventSource('/api/dealer/events?paths=' + encodeURIComponent([...listeners.keys()].join(',')));
     source = stream;
     stream.onmessage = event => {
@@ -28,9 +32,20 @@ function refresh() {
       const { path, value } = JSON.parse(event.data);
       for (const listener of listeners.get(path) ?? []) listener(snapshot(value));
     };
-    stream.onopen = () => toast.dismiss('planning-stream');
+    stream.onopen = () => {
+      if (stream !== source) return;
+      attemptedRecovery = false;
+      toast.dismiss('planning-stream');
+    };
     stream.onerror = () => {
       if (stream !== source || !listeners.size) return;
+      // A terminal HTTP error stops the browser's built-in EventSource retries.
+      // Verify the browser once before reconnecting. Never replay writes.
+      if (stream.readyState === EventSource.CLOSED && !attemptedRecovery) {
+        attemptedRecovery = true;
+        window.dispatchEvent(new Event('planning-recheck'));
+        return;
+      }
       toast.error(stream.readyState === EventSource.CLOSED ? '连接受限，请刷新页面检查授权。' : '数据连接中断，正在重连…',
         { id: 'planning-stream', duration: Infinity });
     };

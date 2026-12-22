@@ -4,6 +4,15 @@ import './globals.css';
 import Dashboard from '@/components/order-dashboard';
 import './polish.css';
 
+// Stable URLs still open the right page when a chat app drops the fragment.
+// Invitations stay in the fragment and never enter server request logs.
+const planningPath = location.pathname.match(/^\/planning(?:\/(chinese-production-spec|requsition-request|requsition-status))?\/?$/);
+if (planningPath) {
+  const fragment = location.hash.slice(1);
+  const params = /^[\w-]{43}$/.test(fragment) ? new URLSearchParams({invite: fragment}) : null;
+  history.replaceState(null, '', '/#' + (planningPath[1] || 'chinese-production-spec') + (params ? '?' + params : ''));
+}
+
 // Session expiry: any 401 from the API sends the user back to the sign-in page.
 const nativeFetch = window.fetch.bind(window);
 window.fetch = async (...args) => {

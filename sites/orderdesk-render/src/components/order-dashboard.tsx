@@ -36,6 +36,21 @@ type Data = {
     calendar?: any;
     revision?: number;
 };
+// Retry only this read. A failed first load leaves no revision for the change poller to compare.
+async function readOrders(retry = true): Promise<Data> {
+    try {
+        const response = await fetch('/api/orders', { cache: 'no-cache' });
+        if (response.status !== 502 || !retry) {
+            const data = await readApiResponse(response);
+            if (!response.ok) throw new Error(data?.error || '无法读取订单');
+            return data;
+        }
+    } catch (error) {
+        if (!retry || !(error instanceof TypeError)) throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 800));
+    return readOrders(false);
+}
 const DealerPlanning = lazy(() => import('@dealer/DealerPlanning'));
 const dealerPages = {
     spec: ['chinese-production-spec', '中文配置表制作', 'Chinese Production Spec'],
@@ -106,10 +121,7 @@ export default function Dashboard() {
     } | null>(null), [importing, setImporting] = useState(false), [exporting, setExporting] = useState(false);
     const input = useRef<HTMLInputElement>(null), dialogRef = useRef<HTMLDialogElement>(null), drawerRef = useRef<HTMLDialogElement>(null), grid = useRef<AgGridReact>(null);
     const load = useCallback(async () => { setBusy(true); setError(''); try {
-        const r = await fetch('/api/orders', { cache: 'no-cache' });
-        const d: any = await readApiResponse(r);
-        if (!r.ok)
-            throw new Error(d.error || '无法读取订单');
+        const d = await readOrders();
         setData(d);
         fetch('/api/session', { cache: 'no-store' }).then(async x => { if (x.ok) setSession(await x.json()); }).catch(() => { });
         if(d.meta?.localTest && d.meta?.lastImport?.businessDate)setDate(d.meta.lastImport.businessDate);

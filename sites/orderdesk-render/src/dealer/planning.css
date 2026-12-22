@@ -10,3 +10,26 @@
 .dealer-planning :where(table) { border-collapse: collapse; }
 .dealer-planning :where(a) { color: #1d4ed8; }
 .dealer-planning :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.dealer-pair {
+  max-width: 600px;
+  margin: 3vh auto;
+  padding: clamp(18px, 4vw, 34px);
+  border: 1px solid #dce4ee;
+  border-radius: 16px;
+  background: white;
+  color: #192f49;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.dealer-pair h2 { font-size: 22px; font-weight: 700; }
+.dealer-pair h3 { font-size: 16px; font-weight: 650; }
+.dealer-pair p { color: #53647b; margin: 6px 0 16px; }
+.dealer-pair [role=alert] { color: #a53c26; }
+.dealer-pair hr { border-color: #e3e8ef; margin: 24px 0; }
+.dealer-pair .pair-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.dealer-pair input, .dealer-pair code { border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.dealer-pair input { flex: 1 1 160px; border: 1px solid #c5d2e4; font-size: 16px; }
+.dealer-pair code { background: #f1f5fb; display: block; font-size: 14px; overflow-wrap: anywhere; user-select: all; }
+.dealer-pair button { background: #194fbe; color: white; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+.dealer-pair button.secondary { background: #edf3fc; color: #164588; }
+.dealer-pair button:disabled { cursor: default; opacity: .6; }

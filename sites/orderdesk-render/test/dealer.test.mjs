@@ -6,14 +6,14 @@ import { Hono } from 'hono';
 import { registerDealer } from '../server/dealer.mjs';
 
 const origin = 'https://orderdesk.test';
-function setup(role = 'operator', persistent = false) {
+function setup(role = 'operator', persistent = false, firebase = createMemoryFirebase()) {
   const token = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(token).digest('hex');
   const env = {NODE_ENV: 'production', SESSION_SECRET:randomBytes(32).toString('hex'), PLANNING_DEVICE_HASHES: JSON.stringify({[hash]: {role, persistent, activateBefore:Date.now()+60000}})};
   const app = new Hono();
   let open = 0;
   const rows = {};
-  registerDealer(app, env, c => c.req.header('origin') === origin, createMemoryFirebase(), {
+  registerDealer(app, env, c => c.req.header('origin') === origin, firebase, {
     get: async () => ({}),
     listen(path, emit) { open++; emit(rows[path] || null); return () => { open--; }; },
     async transaction(path, transform) {
@@ -24,7 +24,8 @@ function setup(role = 'operator', persistent = false) {
     },
   });
   const req = (path, cookie = '', body, source = origin) => app.request('/api/dealer/' + path, {
-    method: body ? 'POST' : 'GET', headers: { cookie, origin: source, 'Content-Type': 'application/json' },
+    method: body ? 'POST' : 'GET', headers: { cookie, origin: source, 'Content-Type': 'application/json',
+      'sec-fetch-site': source === origin ? 'same-origin' : 'cross-site' },
     body: body ? JSON.stringify(body) : undefined,
   });
   const activate = async () => {
@@ -131,7 +132,8 @@ test('owner access resumes beyond 30 days only with the original device key', as
     challenge: nonce, signature: Buffer.from(await crypto.subtle.sign(
       {name:'ECDSA',hash:'SHA-256'}, pair.privateKey, Buffer.from(nonce))).toString('base64'),
   });
-  assert.equal((await req('resume','',await sign(other, await challenge()))).status, 403);
+  const substitute = Buffer.from(await crypto.subtle.exportKey('spki',other.publicKey)).toString('base64');
+  assert.equal((await req('resume','',{...await sign(other, await challenge()), publicKey: substitute})).status, 403);
   const valid = await sign(owner, await challenge());
   const resumed = await req('resume','',valid);
   assert.equal(resumed.status, 200);
@@ -141,4 +143,71 @@ test('owner access resumes beyond 30 days only with the original device key', as
   env.PLANNING_DEVICE_HASHES = '{}';
   assert.equal((await req('session', cookie)).status, 403);
   assert.equal((await req('challenge', '', {hash})).status, 403);
+});
+
+test('optional probes return empty responses without opening access to protected endpoints', async () => {
+  const { req, activate, hash, env } = setup();
+  const unknown = randomBytes(32).toString('hex');
+  for (const response of [
+    await req('session?optional=1'),
+    await req('challenge', '', {hash: unknown, optional: true}),
+    await req('challenge', '', {hash, optional: true}),
+  ]) {
+    assert.equal(response.status, 204);
+    assert.equal(await response.text(), '');
+    assert.equal(response.headers.get('set-cookie'), null);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+  }
+  assert.equal((await req('session')).status, 403);
+  assert.equal((await req('session?optional=1', '', undefined, 'https://other.test')).status, 403);
+  assert.equal((await req('events?paths=schedule&optional=1')).status, 403);
+  assert.equal((await req('write?optional=1', '', {optional: true})).status, 403);
+  assert.equal((await req('challenge', '', {hash: unknown})).status, 403);
+  assert.equal((await req('challenge', '', {hash: 'bad', optional: true})).status, 403);
+  assert.equal((await req('challenge', '', {hash: unknown, optional: true}, 'https://other.test')).status, 403);
+  const cookie = await activate();
+  assert.deepEqual(await (await req('session?optional=1', cookie)).json(), await (await req('session', cookie)).json());
+  env.PLANNING_DEVICE_HASHES = '{}';
+  assert.equal((await req('session?optional=1', cookie)).status, 204);
+  assert.equal((await req('session', cookie)).status, 403);
+});
+
+test('approved browser key requires a fresh proof and never reads or claims an invitation', async t => {
+  const firebase = { get: t.mock.fn(), claim: t.mock.fn() };
+  const { req, env, hash: invitation, token } = setup('manager', true, firebase);
+  const generate = () => crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign','verify']);
+  const encode = async key => Buffer.from(await crypto.subtle.exportKey('spki', key.publicKey)).toString('base64');
+  const owner = await generate(), other = await generate();
+  const publicKey = await encode(owner);
+  const hash = createHash('sha256').update(publicKey, 'utf8').digest('hex');
+  const grant = {persistent: true, role: 'manager', browserKey: true};
+  env.PLANNING_DEVICE_HASHES = JSON.stringify({[hash]: grant, [invitation]: {...grant, activateBefore: Date.now()+60000}});
+  assert.equal((await req('activate', '', { token, publicKey })).status, 403);
+  const prove = async (key, encoded = publicKey) => {
+    const challengeResponse = await req('challenge', '', {hash, optional: true});
+    assert.equal(challengeResponse.status, 200);
+    const {challenge} = await challengeResponse.json();
+    const sig = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, key.privateKey, Buffer.from(challenge));
+    return {challenge, publicKey: encoded, signature: Buffer.from(sig).toString('base64')};
+  };
+  assert.equal((await req('resume', '', await prove(other))).status, 403);
+  assert.equal((await req('resume', '', await prove(other, await encode(other)))).status, 403);
+  assert.equal((await req('resume', '', await prove(owner, publicKey + '\n'))).status, 403);
+  assert.equal((await req('resume', '', await prove(owner, null))).status, 403);
+  const valid = await prove(owner);
+  const response = await req('resume', '', valid);
+  assert.equal(response.status, 200);
+  const cookie = response.headers.get('set-cookie').split(';')[0];
+  assert.equal((await (await req('session?optional=1', cookie)).json()).type, 'admin');
+  assert.equal((await req('resume', '', valid)).status, 403);
+  const expired = await prove(owner);
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 61000);
+  assert.equal((await req('resume', '', expired)).status, 403);
+  const revoked = await prove(owner);
+  env.PLANNING_DEVICE_HASHES = '{}';
+  assert.equal((await req('resume', '', revoked)).status, 403);
+  assert.equal((await req('session', cookie)).status, 403);
+  assert.equal(firebase.get.mock.callCount(), 0);
+  assert.equal(firebase.claim.mock.callCount(), 0);
 });

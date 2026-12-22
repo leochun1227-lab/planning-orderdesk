@@ -28,13 +28,17 @@ function deviceKey(encoded) {
   return webcrypto.subtle.importKey('spki', Buffer.from(encoded, 'base64'), signingAlgorithm, false, ['verify']);
 }
 
-// No Dealer passwords or account records enter Orderdesk. The one-time link
-// is exchanged for a signed, expiring HttpOnly cookie. Removing a digest in
-// Render revokes access even if a cookie hasn't expired.
-function policy(env, hash) {
+// Every request checks the current grant so removing a digest revokes access
+// even while a signed cookie or a proof challenge is outstanding.
+function deviceGrant(env, hash) {
   if (!/^[a-f0-9]{64}$/.test(hash)) return null;
   const grant = JSON.parse(env.PLANNING_DEVICE_HASHES || '{}')[hash];
   if (!grant || !['manager', 'operator', 'mobile'].includes(grant.role)) return null;
+  if (grant.browserKey === true && grant.persistent !== true) return null;
+  return grant;
+}
+
+function policy(grant, hash) {
   const mobileOnly = grant.role === 'mobile';
   return {
     username: 'Orderdesk · ' + hash.slice(0, 8), type: grant.role === 'manager' ? 'admin' : 'user',
@@ -107,15 +111,19 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
       if (!env.SESSION_SECRET) return denied(c);
       const signed = await getSignedCookie(c, env.SESSION_SECRET, cookie);
       const [hash, expiry] = (signed || '').split(':');
-      if (!(Number(expiry) > Date.now())) return denied(c);
+      const grant = deviceGrant(env, hash);
+      if (!(Number(expiry) > Date.now()) || !grant) {
+        if (c.req.method === 'GET' && c.req.path === '/api/dealer/session' && c.req.query('optional') === '1') {
+          return c.body(null, 204);
+        }
+        return denied(c);
+      }
       c.set('deviceExpiry', Number(expiry));
-      const session = policy(env, hash);
-      if (!session) return denied(c);
       if (c.req.path === '/api/dealer/session' && Number(expiry) - Date.now() < 4 * 86400000 &&
-          JSON.parse(env.PLANNING_DEVICE_HASHES)[hash].persistent === true) {
+          grant.persistent === true) {
         await remember(c, env, hash, 7 * 86400);
       }
-      c.set('planning', session);
+      c.set('planning', policy(grant, hash));
     }
     await next();
   });
@@ -123,8 +131,8 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
     const {token, publicKey} = await c.req.json().catch(() => ({})) || {};
     if (typeof token !== 'string' || !/^[\w-]{43}$/.test(token) || !env.SESSION_SECRET) return denied(c);
     const hash = createHash('sha256').update(token).digest('hex');
-    const grant = JSON.parse(env.PLANNING_DEVICE_HASHES || '{}')[hash];
-    if (!policy(env, hash) || !(grant.activateBefore > Date.now())) return denied(c);
+    const grant = deviceGrant(env, hash);
+    if (!grant || grant.browserKey === true || !(grant.activateBefore > Date.now())) return denied(c);
     const persistent = grant.persistent === true;
     if (persistent) {
       if (typeof publicKey !== 'string' || publicKey.length > 256) return denied(c);
@@ -143,27 +151,40 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
   // The device grant has no fixed expiry. Short sessions are recovered using
   // a fresh signed challenge, never by reusing the original invitation.
   app.post('/api/dealer/challenge', limit, async c => {
-    const {hash} = await c.req.json().catch(() => null) || {};
-    if (!env.SESSION_SECRET || typeof hash !== 'string' || !policy(env, hash) ||
-        JSON.parse(env.PLANNING_DEVICE_HASHES)[hash].persistent !== true) return denied(c);
+    const {hash, optional} = await c.req.json().catch(() => null) || {};
+    if (!env.SESSION_SECRET || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) return denied(c);
+    const grant = deviceGrant(env, hash);
+    if (grant?.persistent !== true) return optional === true ? c.body(null, 204) : denied(c);
     const challenge = randomBytes(32).toString('base64url');
     for (const [key, value] of challenges) if (value.until <= Date.now()) challenges.delete(key);
     if (challenges.size >= 256) return c.json({error: '请稍后重试'}, 429);
-    challenges.set(challenge, {hash, until: Date.now() + 60000});
+    challenges.set(challenge, {hash, browserKey: grant.browserKey === true, until: Date.now() + 60000});
     return c.json({challenge});
   });
   app.post('/api/dealer/resume', limit, async c => {
-    const {challenge, signature} = await c.req.json().catch(() => null) || {};
+    const {challenge, signature, publicKey} = await c.req.json().catch(() => null) || {};
     const proof = challenges.get(challenge);
     challenges.delete(challenge);
-    if (!proof || proof.until <= Date.now() || !policy(env, proof.hash) ||
+    if (!env.SESSION_SECRET || !proof || proof.until <= Date.now() ||
         typeof signature !== 'string' || signature.length > 128) return denied(c);
+    const grant = deviceGrant(env, proof.hash);
+    if (grant?.persistent !== true || (grant.browserKey === true) !== proof.browserKey) return denied(c);
+    let encoded;
+    if (proof.browserKey) {
+      // This digest is of the exact base64 SPKI text. A caller-supplied key
+      // must never replace a key bound by a one-time invitation.
+      if (typeof publicKey !== 'string' || publicKey.length > 256 ||
+          createHash('sha256').update(publicKey, 'utf8').digest('hex') !== proof.hash) return denied(c);
+      encoded = publicKey;
+    } else {
+      try { encoded = (await firebase.get(devicePath(proof.hash)))?.publicKey; }
+      catch { return c.json({error: '暂时无法验证设备'}, 503); }
+    }
     try {
-      const record = await firebase.get(devicePath(proof.hash));
-      if (!record?.publicKey || !await webcrypto.subtle.verify(
-        {name: 'ECDSA', hash: 'SHA-256'}, await deviceKey(record.publicKey),
+      if (!encoded || !await webcrypto.subtle.verify(
+        {name: 'ECDSA', hash: 'SHA-256'}, await deviceKey(encoded),
         Buffer.from(signature, 'base64'), Buffer.from(challenge))) return denied(c);
-    } catch { return c.json({error: '暂时无法验证设备'}, 503); }
+    } catch { return denied(c); }
     await remember(c, env, proof.hash, 7 * 86400);
     return c.json({ok: true});
   });
