@@ -69,12 +69,3 @@
 .ra-scroll tr.gone.bad td{background:#fff5f5}
 .ra-scroll tr.gone td .ra-flag{margin-left:6px;margin-right:0}
 .ra-deleted-note .ra-btn{margin-left:auto}
-/* History › 工作记录: one line per day */
-.ra-worklog{padding:10px 14px;border-bottom:1px solid #e3e7ee;background:#f8fafc;font-size:13px;color:#33415a;display:flex;flex-direction:column;gap:6px}
-.ra-worklog>strong{font-size:13.5px;color:#1f3352}
-.ra-worklog-day{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
-.ra-worklog-day b{min-width:110px;color:#1d2433}
-.ra-worklog-day span{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:baseline}
-.ra-worklog-day i{font-style:normal;font-weight:600;padding:1px 8px;border-radius:10px;background:#eef1f5;color:#4a5872;white-space:nowrap}
-.ra-worklog-day i.ok{background:#e3f4e8;color:#1b6b3a}.ra-worklog-day i.done{background:#e6efff;color:#1d4fd8}
-.ra-worklog-empty{color:#6b7a92}

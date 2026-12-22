@@ -12,7 +12,7 @@ import './reallocation.css';
 
 type Flag = { code: string; level: 'danger' | 'warn' | 'info'; zh: string; en: string };
 type Bucket = 'checking' | 'awaiting' | 'confirmed' | 'done' | 'deleted';
-type Row = { doneAt?: string;
+type Row = { doneAt?: string; hidden?: boolean;
   chassis: string; requestId: string; source: 'portal' | 'manual'; from: string; to: string; at: string; note?: string; by?: string;
   model: string; customer: string; orderdeskDealer?: string; slotRow?: number | null; forecastDate?: string; productionStatus: string;
   crmDealer?: string; crmMatches?: boolean | null; bucket: Bucket; flags: Flag[]; inOrderdesk?: boolean;
@@ -78,7 +78,7 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase().replace(/[-\s]/g, '');
-    const list = [...(data?.rows || []), ...(tab === 'history' ? data?.deleted || [] : [])].filter(r => inTab(r, tab) && (!q || [r.chassis, r.from, r.to, r.sapDealer, r.apiDealer, r.orderdeskDealer, r.model].some(v => String(v || '').toLowerCase().replace(/[-\s]/g, '').includes(q))));
+    const list = [...(data?.rows || []), ...(tab === 'history' ? data?.deleted || [] : [])].filter(r => !r.hidden && inTab(r, tab) && (!q || [r.chassis, r.from, r.to, r.sapDealer, r.apiDealer, r.orderdeskDealer, r.model].some(v => String(v || '').toLowerCase().replace(/[-\s]/g, '').includes(q))));
     // History: newest first by when it happened (applied / confirmed / deleted, else the request time); dispatched last.
     return tab === 'history' ? list.sort((a, b) => (a.bucket === 'done' ? 1 : 0) - (b.bucket === 'done' ? 1 : 0) || happened(b).localeCompare(happened(a))) : list;
   }, [data, query, tab]);
@@ -99,17 +99,6 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
   const sydneyDay = (iso?: string) => iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }) : '';
   const todayKey = sydneyDay(new Date().toISOString());
   const currentLog = log.find(d => d.date === logDay) || log.find(d => d.date === todayKey) || log[0];
-  // History › 工作记录: what happened per day. SAP changed → applied automatically; changed by hand; became 已发运.
-  const workLog = useMemo(() => {
-    const days = new Map<string, { date: string; auto: string[]; manual: string[]; done: string[] }>();
-    const at = (d: string) => { if (!days.has(d)) days.set(d, { date: d, auto: [], manual: [], done: [] }); return days.get(d)!; };
-    for (const r of data?.rows || []) {
-      if (r.bucket === 'confirmed' && r.confirmation?.current && r.confirmation.at) { const d = sydneyDay(r.confirmation.at); at(d)[r.confirmation.auto ? 'auto' : 'manual'].push(`${r.chassis} → ${r.to}`); }
-      if (r.bucket === 'done' && r.doneAt) at(sydneyDay(r.doneAt)).done.push(r.chassis);
-    }
-    return [...days.values()].sort((a, z) => z.date.localeCompare(a.date)).slice(0, 7);
-  }, [data]);
-
   const tabs: [Tab, string, number | string, string][] = [
     ['checking', L('待确认', 'Not in SAP'), data ? data.counts.checking + data.counts.awaiting : '—', L('SAP 还没有显示新 Dealer；SAP 一改，自动确认并改排产表', 'SAP does not show the new dealer yet; applied automatically as soon as it does')],
     ['history', 'History', data ? data.counts.confirmed + data.counts.done + (data.counts.deleted || 0) : '—', L(`已改排产表 ${data?.counts.confirmed ?? '—'} · 已发运 ${data?.counts.done ?? '—'} · Portal 已删除 ${data?.counts.deleted ?? 0}`, `In schedule ${data?.counts.confirmed ?? '—'} · dispatched ${data?.counts.done ?? '—'} · deleted on the Portal ${data?.counts.deleted ?? 0}`)],
@@ -154,12 +143,6 @@ export default function ReallocationView({ zh }: { zh: boolean }) {
       </div>
 
       <div className="ra-scroll">
-        {tab === 'history' && <div className="ra-worklog"><strong>{L('工作记录', 'Work log')}</strong>
-          {workLog.length ? workLog.map(d => <div key={d.date} className="ra-worklog-day"><b>{day(d.date)}{d.date === todayKey ? L(' 今天', ' today') : ''}</b>
-            {d.auto.length > 0 && <span><i className="ok">{L(`SAP 已改 Dealer，自动改排产表 ${d.auto.length} 台`, `SAP changed, applied automatically: ${d.auto.length}`)}</i>{d.auto.join('、')}</span>}
-            {d.manual.length > 0 && <span><i>{L(`手动改 Dealer ${d.manual.length} 台`, `Changed by hand: ${d.manual.length}`)}</i>{d.manual.join('、')}</span>}
-            {d.done.length > 0 && <span><i className="done">{L(`变成已发运 ${d.done.length} 台`, `Became dispatched: ${d.done.length}`)}</i>{d.done.join('、')}</span>}</div>)
-            : <span className="ra-worklog-empty">{L('近期没有记录。已发运从这次更新上线后开始记。', 'Nothing recent. Dispatched vans are logged from this release on.')}</span>}</div>}
         {tab === 'schedule' ? <table><thead><tr><th>{L('时间', 'Time')}</th><th>{L('车架号', 'Chassis')}</th><th>Dealer</th><th>{L('类型', 'Type')}</th><th>{L('变化', 'Change')}</th><th>{L('谁改的', 'By')}</th></tr></thead>
           <tbody>{(currentLog?.rows || []).map(c => <tr key={c.id}><td>{time(c.at)}</td><td><strong>{c.chassis}</strong></td><td>{c.dealer}</td>
             <td>{c.kind === 'dealer' ? (c.how === 'undo' ? L('撤回改 Dealer', 'Dealer undo') : c.how === 'auto' ? L('改 Dealer（SAP 已改，自动）', 'Dealer (auto, SAP)') : L('改 Dealer（手动）', 'Dealer (by hand)')) : c.kind === 'customer' ? L('改客户名', 'Customer name') : L('排产调整', 'Schedule')}</td>

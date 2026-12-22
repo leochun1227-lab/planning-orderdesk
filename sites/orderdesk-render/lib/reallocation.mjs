@@ -149,6 +149,9 @@ export function commerceIndex(index) {
  * One row per chassis that has a reallocation request.
  * state: Orderdesk state ({orders, refs, schedule, reallocations}); portalSchedule: Map from portalScheduleIndex; commerce: Map or null.
  */
+// The 48 requests applied in one go at 22/12/2026 09:52 (Sydney), the moment the rule became "SAP alone decides":
+// a one-off catch-up, not daily work, so History does not list them (Planning, 2026-12-22). Their dealers stay changed.
+export const RULE_CHANGE_BATCH_AT = '2026-12-21T22:52:01.249Z';
 export function buildReallocations({ requests, deleted = [], state, portalSchedule = new Map(), commerce = null }) {
   const orders = state?.orders || {}, refs = state?.refs || {}, confirmed = state?.reallocations?.confirmed || {};
   const dismissed = state?.reallocations?.dismissed || {}, doneSeen = state?.reallocations?.doneSeen || {};
@@ -205,7 +208,7 @@ export function buildReallocations({ requests, deleted = [], state, portalSchedu
   const order = { checking: 0, awaiting: 1, confirmed: 2, done: 3 };
   rows.sort((a, b) => order[a.bucket] - order[b.bucket] || (b.at || '').localeCompare(a.at || ''));
   const counts = { checking: 0, awaiting: 0, confirmed: 0, done: 0, deleted: 0, deletedApplied: 0, dismissed: dismissedCount };
-  for (const r of rows) counts[r.bucket]++;
+  for (const r of rows) { if (r.confirmation?.auto && r.confirmation.at === RULE_CHANGE_BATCH_AT && r.bucket === 'confirmed') r.hidden = true; else counts[r.bucket]++; }
   // Requests deleted on the Portal: listed on their own (they are no longer requests). `applied`: Orderdesk had already
   // moved the order for that very request and it still stands at the new dealer.
   const gone = deleted.map(d => {
