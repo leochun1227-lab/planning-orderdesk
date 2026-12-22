@@ -23,9 +23,9 @@ function setup(role = 'operator', persistent = false, firebase = createMemoryFir
       return true;
     },
   });
-  const req = (path, cookie = '', body, source = origin) => app.request('/api/dealer/' + path, {
-    method: body ? 'POST' : 'GET', headers: { cookie, origin: source, 'Content-Type': 'application/json',
-      'sec-fetch-site': source === origin ? 'same-origin' : 'cross-site' },
+  const req = (path, cookie = '', body, source = origin, site = source === origin ? 'same-origin' : 'cross-site') => app.request('/api/dealer/' + path, {
+    method: body ? 'POST' : 'GET', headers: { ...(cookie && {cookie}), origin: source, 'Content-Type': 'application/json',
+      'sec-fetch-site': site },
     body: body ? JSON.stringify(body) : undefined,
   });
   const activate = async () => {
@@ -111,6 +111,58 @@ test('full planning access covers all three views, approvals and deletions, scop
   assert.equal(rows[path], null);
   assert.equal((await req('events?paths=planningTargets/authUsers', cookie)).status, 403);
   assert.equal((await req('write', cookie, {op:'remove', path:'schedule'})).status, 400);
+});
+
+test('public-manager grants all three planning views and ticket actions without a cookie or device', async () => {
+  const { req, env, rows } = setup();
+  env.PLANNING_ACCESS_MODE = 'public-manager';
+  delete env.PLANNING_DEVICE_HASHES;
+  for (const url of ['session', 'session?optional=1']) {
+    const response = await req(url);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('set-cookie'), null);
+    const session = await response.json();
+    assert.equal(session.direct, true);
+    assert.equal(session.type, 'admin');
+    assert.equal(session.canWrite, true);
+    assert.equal(session.mobileOnly, false);
+    assert.deepEqual(session.pages, ['spec', 'request', 'status']);
+  }
+  const path = 'mes/requisitionTickets/-0123456789abcdefghi';
+  const value = {type:'order-cancel', chassis:'DEMO', approvals:{productionApproved:false}, createdAt:Date.now()};
+  const approval = {'approvals/productionApproved':true, 'approvals/productionUnreachable':false, earliestDepartureDate:''};
+  assert.equal((await req('write', '', {op:'set', path, value})).status, 200);
+  assert.deepEqual(rows[path], value);
+  assert.equal((await req('write', '', {op:'update', path, value:approval})).status, 200);
+  assert.equal(rows[path].approvals.productionApproved, true);
+  assert.equal((await req('write', '', {op:'remove', path})).status, 200);
+  assert.equal(rows[path], null);
+});
+
+test('public-manager still enforces the write origin and planning path allowlists', async () => {
+  const { req, env, rows } = setup();
+  env.PLANNING_ACCESS_MODE = 'public-manager';
+  const path = 'mes/requisitionTickets/-0123456789abcdefghi';
+  const action = {op:'set', path, value:{type:'order-cancel', chassis:'DEMO', approvals:{productionApproved:false}, createdAt:Date.now()}};
+  assert.equal((await req('write', '', action, 'https://other.test', 'same-site')).status, 403);
+  assert.equal((await req('write', '', action, origin, 'cross-site')).status, 403);
+  assert.equal((await req('write', '', {op:'remove', path:'schedule'})).status, 400);
+  assert.equal((await req('events?paths=planningTargets/authUsers')).status, 403);
+  assert.equal((await req('read?path=schedule')).status, 403);
+  assert.deepEqual(rows, {});
+});
+
+test('missing or invalid planning access modes never grant anonymous manager access', async () => {
+  const { req, env, activate } = setup('operator');
+  for (const mode of [undefined, '', 'public', 'manager', 'public-manager-extra']) {
+    env.PLANNING_ACCESS_MODE = mode;
+    assert.equal((await req('session')).status, 403);
+    assert.equal((await req('session?optional=1')).status, 204);
+    assert.equal((await req('write', '', {op:'remove', path:'mes/requisitionTickets/demo'})).status, 403);
+  }
+  const cookie = await activate();
+  assert.equal((await (await req('session', cookie)).json()).type, 'user');
+  assert.equal((await req('write', cookie, {op:'remove', path:'mes/requisitionTickets/demo'})).status, 403);
 });
 
 test('owner access resumes beyond 30 days only with the original device key', async t => {

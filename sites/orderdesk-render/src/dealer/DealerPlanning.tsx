@@ -117,12 +117,12 @@ export default function DealerPlanning({page, lang}: {page: DealerPage; lang: Pl
     </div>;
   }
   if (unbound) return <PairBrowser zh={zh} device={unbound} verify={verify} busy={busy}/>;
-  if (!account) return <p role="status">{zh ? '正在确认访问权限…' : 'Checking access…'}</p>;
+  if (!account) return <p role="status">{zh ? '正在加载…' : 'Loading…'}</p>;
   if (account.mobileOnly) return <section className="dealer-planning"><Toaster richColors/><MobileUpload mobileOnly/></section>;
   return <section className="dealer-planning">
     <Toaster richColors position="top-center"/>
     <div className="mb-3 flex items-center justify-between gap-4 text-sm text-slate-600">
-      <span>{account.username}{!account.canWrite && (zh ? ' · 只读' : ' · Read only')}</span>
+      <span>{account.direct ? (zh ? '所有访客均可编辑' : 'All visitors can edit') : account.username}{!account.canWrite && (zh ? ' · 只读' : ' · Read only')}</span>
       {page === 'spec' && route.includes('/') && <a href="#chinese-production-spec">{zh ? '返回中文配置表' : 'Back to production specs'}</a>}
     </div>
     {page !== 'spec' ? <Tickets lang={lang} mode={page}/> :

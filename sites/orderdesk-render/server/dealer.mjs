@@ -38,10 +38,10 @@ function deviceGrant(env, hash) {
   return grant;
 }
 
-function policy(grant, hash) {
+function policy(grant, username) {
   const mobileOnly = grant.role === 'mobile';
   return {
-    username: 'Orderdesk · ' + hash.slice(0, 8), type: grant.role === 'manager' ? 'admin' : 'user',
+    username, type: grant.role === 'manager' ? 'admin' : 'user',
     canWrite: true, canMarkProductionUnreachable: !mobileOnly, mobileOnly,
     pages: mobileOnly ? ['spec'] : ['spec', 'request', 'status'],
   };
@@ -101,13 +101,20 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
     })).then(() => console.info('Dealer planning: schedule, tickets and specs readable'),
       () => console.warn('Dealer planning: database check failed'));
   }
-  const denied = c => c.json({error: '请先授权此设备'}, 403);
+  const direct = () => env.PLANNING_ACCESS_MODE === 'public-manager';
+  const denied = c => c.json({error: direct() ? '请求来源或操作范围无效' : '请先授权此设备'}, 403);
   const limit = bodyLimit({maxSize: 1024 * 1024, onError: c => c.json({error: '请求过大'}, 413)});
   app.use('/api/dealer/*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
     if (c.req.method !== 'GET' && !originOk(c)) return denied(c);
     if (c.req.header('sec-fetch-site') === 'cross-site') return denied(c);
-    if (!['/api/dealer/activate', '/api/dealer/challenge', '/api/dealer/resume'].includes(c.req.path)) {
+    const enrollment = ['/api/dealer/activate', '/api/dealer/challenge', '/api/dealer/resume'].includes(c.req.path);
+    // Explicit service-level sharing for the three planning pages only.
+    // Keep the origin, resource and business validation used by device sessions.
+    if (direct()) {
+      if (enrollment) return c.json({error: '设备绑定已关闭'}, 404);
+      c.set('planning', { ...policy({role: 'manager'}, 'Orderdesk'), direct: true });
+    } else if (!enrollment) {
       if (!env.SESSION_SECRET) return denied(c);
       const signed = await getSignedCookie(c, env.SESSION_SECRET, cookie);
       const [hash, expiry] = (signed || '').split(':');
@@ -123,7 +130,7 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
           grant.persistent === true) {
         await remember(c, env, hash, 7 * 86400);
       }
-      c.set('planning', policy(grant, hash));
+      c.set('planning', policy(grant, 'Orderdesk · ' + hash.slice(0, 8)));
     }
     await next();
   });
@@ -207,7 +214,8 @@ export function registerDealer(app, env, originOk, firebase, portal = null) {
       let finish;
       const closed = new Promise(resolve => { finish = resolve; });
       const keepAlive = setInterval(() => { void stream.write(': ping\n\n'); }, 20000);
-      const expiry = setTimeout(finish, Math.min(2147483647, c.get('deviceExpiry') - Date.now()));
+      const deadline = c.get('deviceExpiry');
+      const expiry = deadline ? setTimeout(finish, Math.min(2147483647, deadline - Date.now())) : undefined;
       stream.onAbort(finish);
       try {
         await stream.write(': ready\n\n');
