@@ -151,13 +151,16 @@ export function commerceIndex(index) {
  */
 export function buildReallocations({ requests, deleted = [], state, portalSchedule = new Map(), commerce = null }) {
   const orders = state?.orders || {}, refs = state?.refs || {}, confirmed = state?.reallocations?.confirmed || {};
+  const dismissed = state?.reallocations?.dismissed || {}, doneSeen = state?.reallocations?.doneSeen || {};
   const knownDealers = [...new Set(Object.values(orders).map(o => o.dealer).filter(Boolean))];
   const slotDealer = new Map(); (state?.schedule?.rows || []).forEach((r, i) => { if (r.chassis) slotDealer.set(r.chassis, { dealer: r.dealer, row: i + 2 }); });
   const byChassis = new Map();
   for (const r of requests) { if (!byChassis.has(r.chassis)) byChassis.set(r.chassis, []); byChassis.get(r.chassis).push(r); }
-  const rows = [];
+  const rows = []; let dismissedCount = 0;
   for (const [chassis, list] of byChassis) {
     list.sort((a, b) => (b.at || '').localeCompare(a.at || '') || (a.source === 'manual' ? -1 : 1));
+    // Removed from the list by Planning (转配核对 › 待确认 › 删除); a newer request for the chassis shows again.
+    if (dismissed[chassis]?.requestId === list[0].id) { dismissedCount++; continue; }
     const req = list[0], order = orders[chassis] || null, portalRow = portalSchedule.get(chassis) || null, rawCommerce = commerce?.get(chassis);
     const com = rawCommerce && { ...rawCommerce, dealer: codeDealer(rawCommerce.code, refs) || storeDealer(rawCommerce.storeName, refs) };
     const to = canonicalDealer(req.to, knownDealers), from = canonicalDealer(req.from, knownDealers);
@@ -194,12 +197,14 @@ export function buildReallocations({ requests, deleted = [], state, portalSchedu
       crmMatches, scheduleMatches, dispatched, bucket, flags, inOrderdesk: Boolean(order),
       confirmation: conf ? { at: conf.at, by: conf.by, auto: Boolean(conf.auto), previousDealer: conf.previousDealer, requestId: conf.requestId, current: confirmedHere } : null,
       autoConfirmed: bucket === 'confirmed' && !confirmedHere,
+      // When Orderdesk first saw this request as dispatched ('' = it already was when the work log started).
+      doneAt: bucket === 'done' && doneSeen[chassis]?.requestId === req.id ? doneSeen[chassis].at || '' : '',
       history: list.slice(1).map(r => ({ from: r.from, to: r.to, at: r.at, source: r.source, portalStatus: r.portalStatus })),
     });
   }
   const order = { checking: 0, awaiting: 1, confirmed: 2, done: 3 };
   rows.sort((a, b) => order[a.bucket] - order[b.bucket] || (b.at || '').localeCompare(a.at || ''));
-  const counts = { checking: 0, awaiting: 0, confirmed: 0, done: 0, deleted: 0, deletedApplied: 0 };
+  const counts = { checking: 0, awaiting: 0, confirmed: 0, done: 0, deleted: 0, deletedApplied: 0, dismissed: dismissedCount };
   for (const r of rows) counts[r.bucket]++;
   // Requests deleted on the Portal: listed on their own (they are no longer requests). `applied`: Orderdesk had already
   // moved the order for that very request and it still stands at the new dealer.
@@ -324,4 +329,24 @@ export function changeOrderDealer(state, { chassis, to, note = '工作台改 Dea
   const key = normalizeChassis(chassis), id = `m_${key}_${now.replace(/\D/g, '').slice(0, 14)}`;
   const added = addManualReallocation(state, { chassis: key, to, note, by, now, id });
   return confirmReallocation(added, { chassis: key, requestId: id, to: added.reallocations.manual[id].to, by, now });
+}
+
+/** 转配核对 › 待确认 › 删除: Planning takes a request off Orderdesk's list (for example a van Orderdesk never had).
+ *  Nothing is deleted on the Portal; a newer request for the same chassis is listed again. Pure. */
+export function dismissReallocation(state, { chassis, requestId, by = 'Planning', now = new Date().toISOString() }) {
+  const key = normalizeChassis(chassis); if (!key || !requestId) throw fail('转配申请无效 / Invalid request');
+  if (state?.reallocations?.confirmed?.[key]?.requestId === requestId) throw fail('已确认的转配请先撤回 / Undo the confirmation first', 409);
+  const dismissed = { ...(state?.reallocations?.dismissed || {}), [key]: { requestId: String(requestId), at: now, by } };
+  return { ...state, reallocations: { ...(state?.reallocations || {}), dismissed } };
+}
+
+/** Work log: remember when each request was first seen as dispatched (已发运). The first run only takes stock (at: ''),
+ *  so vans dispatched long ago are not all logged as "today". Returns the same state when nothing is new. Pure. */
+export function noteDispatched(state, rows, now = new Date().toISOString()) {
+  const seen = state?.reallocations?.doneSeen, first = !seen, next = { ...(seen || {}) }; let changed = first;
+  for (const r of rows || []) {
+    if (r.bucket !== 'done' || next[r.chassis]?.requestId === r.requestId) continue;
+    next[r.chassis] = { requestId: r.requestId, at: first ? '' : now }; changed = true;
+  }
+  return changed ? { ...state, reallocations: { ...(state?.reallocations || {}), doneSeen: next } } : state;
 }

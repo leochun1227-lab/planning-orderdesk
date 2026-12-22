@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changeOrderDealer, portalTime, melbourneTime, collectRequests, collectDeleted, collectCustomerEdits, createReallocationSource, buildReallocations, crmDealer, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation, portalScheduleIndex, commerceIndex } from '../lib/reallocation.mjs';
+import { changeOrderDealer, dismissReallocation, noteDispatched, portalTime, melbourneTime, collectRequests, collectDeleted, collectCustomerEdits, createReallocationSource, buildReallocations, crmDealer, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation, portalScheduleIndex, commerceIndex } from '../lib/reallocation.mjs';
 import { applyReport } from '../lib/order-engine.mjs';
 import { reconcileSchedule } from '../lib/schedule.mjs';
 
@@ -52,7 +52,7 @@ test('buckets: checking / awaiting / confirmed / done, latest request per chassi
   assert.equal(row(v, 'SRC000004').bucket, 'confirmed'); assert.equal(row(v, 'SRC000004').autoConfirmed, true);
   const r5 = row(v, 'SRC000005');
   assert.equal(r5.to, 'Marsden Point', 'Portal "Vanari" is Orderdesk "Marsden Point"'); assert.equal(r5.bucket, 'awaiting'); assert.equal(r5.crmVia, 'code');
-  assert.deepEqual(v.counts, { checking: 1, awaiting: 2, confirmed: 1, done: 1, deleted: 0, deletedApplied: 0 });
+  assert.deepEqual(v.counts, { checking: 1, awaiting: 2, confirmed: 1, done: 1, deleted: 0, deletedApplied: 0, dismissed: 0 });
   assert.equal(v.rows[0].bucket, 'checking', 'checking rows come first');
 });
 
@@ -207,4 +207,20 @@ test('工作台: Planning moves an order to another dealer by hand; it is a conf
   assert.equal(revertReallocation(moved, { chassis: 'SRC000001' }).orders.SRC000001.dealer, s0.orders.SRC000001.dealer);
   assert.throws(() => changeOrderDealer(s0, { chassis: 'SRC000001', to: 'Nowhere Caravans' }), /Unknown dealer/);
   assert.throws(() => changeOrderDealer(s0, { chassis: 'SRC000001', to: s0.orders.SRC000001.dealer }), /Already/);
+});
+
+test('待确认 › 删除 takes a request off the list until a newer request arrives; the work log notes newly dispatched vans', () => {
+  const s0 = baseState(), v0 = view(s0), r1 = row(v0, 'SRC000001');
+  const s1 = dismissReallocation(s0, { chassis: 'SRC-000001', requestId: r1.requestId, by: 'Amy', now: '2026-12-22T02:00:00.000Z' });
+  const v1 = view(s1);
+  assert.equal(v1.rows.some(r => r.chassis === 'SRC000001'), false); assert.equal(v1.counts.dismissed, 1); assert.equal(v1.counts.checking, v0.counts.checking - 1);
+  assert.throws(() => dismissReallocation(s0, { chassis: 'SRC000001' }), /Invalid/);
+  // work log: the first run only takes stock, later ones stamp the time
+  const done0 = v0.rows.filter(r => r.bucket === 'done'); assert.ok(done0.length > 0);
+  const s2 = noteDispatched(s0, v0.rows, '2026-12-22T03:00:00.000Z');
+  assert.equal(s2.reallocations.doneSeen[done0[0].chassis].at, '', 'already dispatched when the log started');
+  assert.equal(noteDispatched(s2, v0.rows), s2, 'nothing new: same state');
+  const s3 = noteDispatched(s2, [...v0.rows, { chassis: 'SRC000099', requestId: 'x9', bucket: 'done' }], '2026-12-22T04:00:00.000Z');
+  assert.equal(s3.reallocations.doneSeen.SRC000099.at, '2026-12-22T04:00:00.000Z');
+  assert.equal(row(view(s2), done0[0].chassis).doneAt, '');
 });

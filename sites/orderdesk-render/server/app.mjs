@@ -17,6 +17,7 @@ import { loadCnCalendar } from '../lib/cn-calendar.mjs';
 import { productionPlanning } from '../lib/production-planning.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits, DEALER_PORTAL_BY } from '../lib/dealer-customers.mjs';
+import { buildScheduleChangeLog } from '../lib/schedule-change-log.mjs';
 import { buildWorkbench, collectDealerPortalNames, setWorkbenchNote, DEALER_PORTAL_NAMES_PATH } from '../lib/workbench.mjs';
 import { decideRequestDate } from '../lib/request-decision.mjs';
 import { planLiveProductionStatus, applyLiveProductionStatus, statusSourceProblems } from '../lib/live-production-status.mjs';
@@ -35,7 +36,7 @@ import { PORTAL_DATABASE_URL } from '../lib/campervan-plan.mjs';
 import { createCommerceImportSource, commerceRecords, runDay, REQUIRED_FIELDS } from '../lib/commerce-import.mjs';
 import { editSapName, sapNameView } from '../lib/sap-name-maintenance.mjs';
 import { STALE_MESSAGE } from './store.mjs';
-import { COMMERCE_DATABASE_URL, changeOrderDealer } from '../lib/reallocation.mjs';
+import { COMMERCE_DATABASE_URL, changeOrderDealer, dismissReallocation, noteDispatched } from '../lib/reallocation.mjs';
 import { createReallocationSource, collectRequests, collectDeleted, collectCustomerEdits, buildReallocations, portalScheduleIndex, commerceIndex, confirmReallocation, revertReallocation, addManualReallocation, deleteManualReallocation } from '../lib/reallocation.mjs';
 import { createSapSource, SAP_MAX_BYTES } from '../lib/sap-grgi.mjs';
 import { createSapOrdersSource, sapOrderView, SAP_ORDERS_MAX_BYTES } from '../lib/sap-orders.mjs';
@@ -442,10 +443,10 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     const key = [etag, src.status.portal.at, src.status.deleted?.at || '', src.status.commerce?.at || '', copy.at || '', copy.error || ''].join('|');
     if (viewCache.key === key) return viewCache.view;
     const result = buildReallocations({ requests: collectRequests(src.requests, state.reallocations?.manual), deleted: collectDeleted(src.deleted), state, portalSchedule: portalScheduleIndex(copy.raw?.schedule), commerce: src.commerce });
-    const view = { ...result, revision: Number(etag), crmReportDate: state.meta?.lastReportDate || '', crmImportedAt: state.meta?.lastImport?.processedAt || '',
+    const view = { ...result, workLogPending: noteDispatched(state, result.rows) !== state, revision: Number(etag), crmReportDate: state.meta?.lastReportDate || '', crmImportedAt: state.meta?.lastImport?.processedAt || '',
       sources: { ...src.status, schedule: { at: copy.at || '', error: copy.error || '' } } };
     // The page only lists dispatched vehicles in a compact, collapsed list: send them without the per-row detail.
-    const slim = { ...view, rows: view.rows.map(r => r.bucket === 'done' ? { chassis: r.chassis, requestId: r.requestId, source: r.source, from: r.from, to: r.to, at: r.at, bucket: r.bucket, productionStatus: r.productionStatus, model: r.model, customer: r.customer, flags: [], history: [] } : r) };
+    const slim = { ...view, rows: view.rows.map(r => r.bucket === 'done' ? { doneAt: r.doneAt, chassis: r.chassis, requestId: r.requestId, source: r.source, from: r.from, to: r.to, at: r.at, bucket: r.bucket, productionStatus: r.productionStatus, model: r.model, customer: r.customer, flags: [], history: [] } : r) };
     viewCache = { key, view, body: JSON.stringify(slim) };
     return view;
   }
@@ -457,19 +458,21 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     if (!reallocationAuto) return Promise.resolve({ applied: 0, disabled: true });
     autoRun ??= (async () => {
       const view = await reallocationView(force), ready = view.rows.filter(r => r.ready);
-      if (!ready.length) return { applied: 0 };
+      const newlyDone = view.workLogPending;
+      if (!ready.length && !newlyDone) return { applied: 0 };
       const { state, etag } = await store.readState(), now = new Date().toISOString();
       if (Number(etag) !== view.revision) return { applied: 0, skipped: 'stale' };
-      let next = state; const applied = [];
+      let next = noteDispatched(state, view.rows, now); const applied = [];   // work log: vans that just became 已发运
       for (const r of ready) {
         const o = next.orders?.[r.chassis];
         if (!o || o.status === 'cancelled' || o.dealer === r.to) continue;
         next = confirmReallocation(next, { chassis: r.chassis, requestId: r.requestId, to: r.to, by: '自动 · SAP 已是新 Dealer', now, auto: true });
         applied.push(r.chassis);
       }
-      if (!applied.length) return { applied: 0 };
+      if (next === state) return { applied: 0 };
       await store.writeState(next, etag);
       viewCache.key = '';
+      if (!applied.length) return { applied: 0, logged: true };
       console.log(`Reallocation auto-applied ${applied.length}: ${applied.join(', ')}`);
       return { applied: applied.length, chassis: applied };
     })().finally(() => { autoRun = null; });
@@ -575,7 +578,7 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
       let view = await reallocationView(c.req.query('refresh') === '1');
       // A write changes the revision this page sends back with its own actions: build the view again after one.
       try { const r = await app.runPortalCustomerSync(); if (r.written) view = await reallocationView(false); } catch (e) { console.error('Portal customer sync failed:', message(e, '')); }
-      if (view.rows.some(r => r.ready)) { try { const r = await app.runReallocationAuto(); if (r.applied) await reallocationView(false); } catch (e) { console.error('Reallocation auto-apply failed:', message(e, '')); } }
+      if (view.rows.some(r => r.ready) || view.workLogPending) { try { const r = await app.runReallocationAuto(); if (r.applied) await reallocationView(false); } catch (e) { console.error('Reallocation auto-apply failed:', message(e, '')); } }
       return new Response(viewCache.body, { headers: { ...noStore, 'Content-Type': 'application/json; charset=utf-8' } });
     }
     catch (e) { return json({ error: message(e, 'Reallocation 数据暂时读取不到') }, 502); }
@@ -606,6 +609,12 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   }));
   // 工作台 › 改客户 / Dealer: move one order to another dealer by hand; the Dealer Portal /schedule follows about a minute later.
   app.post('/api/order-dealer', reallocationWrite('保存失败', (state, body, who) => { const next = changeOrderDealer(state, { chassis: body.chassis, to: body.dealer, ...who }); portalScheduleSoon('自动 · Orderdesk 改 Dealer 后'); return next; }));
+  app.post('/api/reallocations/dismiss', reallocationWrite('删除失败', (state, body, who) => dismissReallocation(state, { chassis: body.chassis, requestId: body.requestId, ...who })));
+  // 转配核对 › 排产表变更: Orderdesk's own schedule changes per day (lib/schedule-change-log.mjs), read-only.
+  app.get('/api/schedule-change-log', async () => {
+    try { const { state } = await stateView(); return json(buildScheduleChangeLog(state, { today: dayInSydney(new Date()), days: 14 })); }
+    catch (e) { return json({ error: message(e, '读取失败') }, 502); }
+  });
   app.post('/api/reallocations/undo', reallocationWrite('撤回失败', (state, body, who) => revertReallocation(state, { chassis: body.chassis, ...who })));
   app.post('/api/reallocations/manual', reallocationWrite('添加失败', (state, body, who) => addManualReallocation(state, { chassis: body.chassis, to: body.to, from: body.from, note: body.note, ...who })));
   app.post('/api/reallocations/manual/delete', reallocationWrite('删除失败', (state, body) => deleteManualReallocation(state, { id: String(body.id || '') })));
