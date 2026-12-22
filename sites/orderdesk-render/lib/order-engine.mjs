@@ -40,11 +40,15 @@ export function applyReport(state,records,{batchId,fileName,businessDate,reportD
     if(isCancel){if(old&&old.status!=='cancelled'){orders[key]={...old,status:'cancelled',cancelledAt:businessDate,updatedAt:now};const id=`${batchId}_${count++}`;events[id]={id,orderId:key,chassis:old.chassis,dealer:old.dealer,type:'cancelled',date:businessDate,at:now,batchId,changes:[{field:'status',before:old.status,after:'cancelled'}],snapshot:{...old},sourceRows:rs.map(r=>r.sourceRow)};summary.cancelledCount++;}continue;}
     if(excluded.has(key)||(!old&&excludedPrefixes.some(p=>key.startsWith(p))))continue;
     const active=rs.filter(r=>r.quoteStatus!=='CANCELLED');if(!active.length)continue;const r=active[0];
-    if(old?.status==='cancelled'){summary.reviewCount++;continue;}
-    const isNew=!old;const dealer=isNew?importDealer(r.dealerCode,refs):(old.dealer||'');
-    const o=old?{...old}:{id:key,chassis:displayChassis(key),modelYear:r.description.slice(0,4),model:r.description.slice(5),dealer:dealer||'待核对',customer:customerName(r.customer,refs),requestDate:null,receivedAt:businessDate,sentLongtreeAt:businessDate,specAt:null,signedAt:null,purchaseAt:null,forecastDate:null,status:'active',productionStatus:'',createdAt:now,updatedAt:now};
+    // A cancelled order that SAP lists as live again (Planning, 2026-12-22): a reallocation in SAP cancels the order of
+    // the old dealer and creates one for the new dealer on the same chassis. The order comes back as active, with the
+    // dealer of the new SAP order when its store code is known. (Before, such a row was skipped and only counted.)
+    const revived=old?.status==='cancelled';const revivedDealer=revived?importDealer(r.dealerCode,refs):'';
+    const isNew=!old;const dealer=isNew?importDealer(r.dealerCode,refs):(revivedDealer||old.dealer||'');
+    const o=old?{...old,...(revived?{status:'active',cancelledAt:null,dealer}:{})}:{id:key,chassis:displayChassis(key),modelYear:r.description.slice(0,4),model:r.description.slice(5),dealer:dealer||'待核对',customer:customerName(r.customer,refs),requestDate:null,receivedAt:businessDate,sentLongtreeAt:businessDate,specAt:null,signedAt:null,purchaseAt:null,forecastDate:null,status:'active',productionStatus:'',createdAt:now,updatedAt:now};
     if(!dealer)summary.reviewCount++;
     const changes=[];const update=(field,value)=>{if((o[field]??null)!==(value??null)){changes.push({field,before:o[field]??null,after:value??null});o[field]=value;}};
+    if(revived){changes.push({field:'status',before:'cancelled',after:'active'});if(dealer!==(old.dealer||''))changes.push({field:'dealer',before:old.dealer||null,after:dealer});}
     if(production)update('productionStatus',production(key));
     update('status',statusFromProduction(o.productionStatus,o.status));
     // customerManual: Planning's own customer record (kept at initialisation, 2026-11-05) is not overwritten by CRM.

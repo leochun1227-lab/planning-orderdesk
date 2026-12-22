@@ -21,7 +21,7 @@ test('merchant recognition handles dealer brands, locations and businesses witho
 });
 test('spec then signoff preserves spec date across daily reports',()=>{let s=run(base(),[rec()]).state;assert.equal(s.orders.SRC001.specAt,'2026-10-29');s=run(s,[rec('BUYER ORDERED')],'next','2026-10-31').state;assert.equal(s.orders.SRC001.specAt,'2026-10-29');assert.equal(s.orders.SRC001.signedAt,'2026-10-31');assert.equal(s.orders.SRC001.purchaseAt,'2026-10-31');const r=run(s,[rec('BUYER ORDERED')],'third','2026-11-01');assert.equal(r.summary.changedCount,0);});
 test('signoff without spec fills all three dates',()=>{const o=run(base(),[rec('BUYER ORDERED')]).state.orders.SRC001;assert.deepEqual([o.specAt,o.signedAt,o.purchaseAt],['2026-10-29','2026-10-29','2026-10-29']);});
-test('cancellation is duplicate aware, archived, and replay safe',()=>{let s=base();assert.equal(run(s,[rec('CANCELLED'),rec('BUYER ORDERED')]).summary.cancelledCount,0);let r=run(s,[rec('CANCELLED')]);assert.equal(r.state.orders.SRC001.status,'cancelled');assert.equal(Object.values(r.state.events)[0].snapshot.status,'active');assert.equal(run(r.state,[rec('CANCELLED')]).duplicate,true);assert.equal(run(r.state,[rec('BUYER ORDERED')],'next').state.orders.SRC001.status,'cancelled');});
+test('cancellation is duplicate aware, archived, and replay safe',()=>{let s=base();assert.equal(run(s,[rec('CANCELLED'),rec('BUYER ORDERED')]).summary.cancelledCount,0);let r=run(s,[rec('CANCELLED')]);assert.equal(r.state.orders.SRC001.status,'cancelled');assert.equal(Object.values(r.state.events)[0].snapshot.status,'active');assert.equal(run(r.state,[rec('CANCELLED')]).duplicate,true);assert.equal(run(r.state,[rec('BUYER ORDERED')],'next').state.orders.SRC001.status,'active');});
 test('new chassis normalization, exclusions, and stock aliases',()=>{const s=base();s.refs.excluded=['SRC003'];const r=run(s,[rec('BUYER ORDERED','SRC-002'),rec('BUYER ORDERED','SRC003')]);assert.equal(r.summary.newCount,1);assert.equal(r.state.orders.SRC002.customer,'Stock');assert.equal(customerName('Dealer A Dealer A',s.refs),'Stock');assert.equal(customerName('REGENT RV-FACTORY REGENT RV-FACTORY',s.refs),'Stock');assert.equal(customerName('Alex Example',s.refs),'Alex Example');});
 test('request date preserves prior-month-first-day and ASAP and blank',()=>{assert.equal(requestDay('2026-12-20'),'2026-11-01');assert.equal(requestDay('2026-01-05'),'2025-12-01');assert.equal(requestDay(2),'ASAP');assert.equal(requestDay('1900-01-02'),'ASAP');assert.equal(run(base(),[{...rec(),expectedDate:null}]).state.orders.SRC001.requestDate,'2026-11-01');});
 test('five calendar days across a weekend and DST, excluding signed and cancelled',()=>{const o={status:'active',specAt:'2026-10-01',signedAt:null};assert.equal(waitingDays(o,'2026-10-06'),5);assert.equal(isOverdue(o,'2026-10-05'),false);assert.equal(isOverdue(o,'2026-10-06'),true);assert.equal(isOverdue({...o,signedAt:'2026-10-03'},'2026-10-06'),false);assert.equal(isOverdue({...o,status:'cancelled'},'2026-10-06'),false);assert.equal(dayInSydney(new Date('2026-10-28T13:05:00Z')),'2026-10-29');});
@@ -69,4 +69,16 @@ test('confirmed Bundaberg, Christchurch and Destiny customers become Stock witho
   assert.equal(result.state.orders.SRC001.dealer,'Preserved Dealer');
  }
  assert.equal(customerName('Destiny Smith',{}),'Destiny Smith');
+});
+
+test('a cancelled order that SAP lists as live again comes back active, under the dealer of the new SAP order',()=>{
+  let s=base();s.refs.dealers['200']='Dealer B';
+  s=run(s,[rec('CANCELLED')],'c','2026-10-30').state;assert.equal(s.orders.SRC001.status,'cancelled');
+  const again=run(s,[{...rec('BUYER ORDERED'),dealerCode:'200'}],'again','2026-11-02'),o=again.state.orders.SRC001;
+  assert.equal(o.status,'active');assert.equal(o.cancelledAt,null);assert.equal(o.dealer,'Dealer B');assert.equal(again.summary.changedCount,1);assert.equal(again.summary.reviewCount,0);
+  const ev=Object.values(again.state.events).find(e=>e.batchId==='again');
+  assert.deepEqual(ev.changes.slice(0,2),[{field:'status',before:'cancelled',after:'active'},{field:'dealer',before:'Dealer A',after:'Dealer B'}]);
+  // an unknown store code: back to active, the dealer stays
+  const keep=run(s,[{...rec('BUYER ORDERED'),dealerCode:'999'}],'keep','2026-11-02').state.orders.SRC001;
+  assert.equal(keep.status,'active');assert.equal(keep.dealer,'Dealer A');
 });
