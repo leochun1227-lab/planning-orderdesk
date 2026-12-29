@@ -15,6 +15,7 @@ import { createCampervanPlanSource } from '../lib/campervan-plan.mjs';
 import { createProductionLineSource, buildProductionLine, loadRollingPlan, longtreePlan, STAGES, BOARD_GROUPS, sortLineRows } from '../lib/production-line.mjs';
 import { loadCnCalendar } from '../lib/cn-calendar.mjs';
 import { productionPlanning } from '../lib/production-planning.mjs';
+import { readProductionScenario } from './production-scenario.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits, DEALER_PORTAL_BY } from '../lib/dealer-customers.mjs';
 import { buildScheduleChangeLog } from '../lib/schedule-change-log.mjs';
@@ -211,6 +212,16 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     for (const row of line.rows) { const a = recommendations.get(String(row.chassis).replace(/[-\s]/g, '').toUpperCase()); if (a) row.stockRecommendation = a; }
     return { sources, sourceCapacity, line, baseLine, state, etag, fingerprint, rolling, balanced, stockAdjustments };
   }
+  // Same access policy as the existing planning page. This configuration
+  // contains only monthly aggregates, never orders, credentials or uploads.
+  app.get('/api/production-planning/scenario', () => {
+    if (!env.ORDERDESK_PRODUCTION_SCENARIO) return json({ available: false });
+    try {
+      return json({ available: true, snapshot: readProductionScenario(env.ORDERDESK_PRODUCTION_SCENARIO) });
+    } catch {
+      return json({ error: 'Production scenario unavailable' }, 503);
+    }
+  });
   app.get('/api/production-planning', async c => {
     try {
       const { sources, line } = await currentLine(c.req.query('refresh') === '1');

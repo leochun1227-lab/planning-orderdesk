@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, RefreshCw, Ship } from 'lucide-react';
 import { readApiResponse } from '../../lib/api-response.mjs';
 import './production-planning.css';
+import { ProductionScenario } from './production-expected';
 
 type Month = {
   month: string; total: number; srv: number; srm: number; towable: number;
@@ -28,7 +29,7 @@ function Matrix({ title, rows, year, today, daily, zh, cn = false, dispatch = fa
     ['total', zh ? '合计' : 'Total'], ['srv', 'SRV'], ['srm', 'SRM'], ['towable', 'Towable'],
   ];
   if (cn) metrics.push(['actual', zh ? '其中已下线' : 'Completed']);
-  if (!dispatch) metrics.push(['days', zh ? '工作日' : 'Working days']);
+  if (!dispatch && !cn) metrics.push(['days', zh ? '工作日' : 'Working days']);
   const render = (items: Month[], key: Metric) => {
     if (!items.length || items.some(m => m.unavailable || m[key] == null)) return '—';
     const sum = items.reduce((s, m) => s + (m[key] ?? 0), 0);
@@ -89,9 +90,9 @@ export default function ProductionPlanningView({ zh }: { zh: boolean }) {
   const auTitle = zh ? '澳洲生产' : 'Australian production';
   const cnTitle = zh ? '国内生产' : 'China production';
   const dispatchTitle = zh ? 'Longtree 预计发运' : 'Estimated Longtree dispatch';
-  const unit = zh ? ['月产量', '日均产量'] : ['Monthly units', 'Daily average'];
+  const unit = zh ? ['澳洲月产量', '澳洲日均产量'] : ['AU monthly units', 'AU daily average'];
   const basis = zh ? ['原计划', '产线产能'] : ['Portal plan', 'Line capacity'];
-  return <div className="pp" aria-busy={busy}>
+  const records = <div className="pp" aria-busy={busy}>
     <div className="pp-tools">
       <div className="pp-switch" role="group" aria-label={zh ? '生产单位' : 'Production units'}>
         {unit.map((label, i) => <button key={label} aria-pressed={daily === !!i} onClick={() => setDaily(!!i)}>{label}</button>)}
@@ -121,7 +122,7 @@ export default function ProductionPlanningView({ zh }: { zh: boolean }) {
           {data.cnAvailable && data.cnPending > 0 && <strong>{zh ? '待定月份 ' + count(data.cnPending) + ' 台' : count(data.cnPending) + ' awaiting a month'}</strong>}
           <small>Longtree · {stamp(data.cnAt)}</small>
         </header>
-        <Matrix title={cnTitle} rows={data.cnAvailable ? data.cn : []} year={year} today={data.today} daily={daily} zh={zh} cn/>
+        <Matrix title={cnTitle} rows={data.cnAvailable ? data.cn : []} year={year} today={data.today} daily={false} zh={zh} cn/>
         <p className="pp-note">{zh ? '仅统计当前产线上的车辆，按国内实际下线、预计下线、计划或推算日期依次取值。未排月份用 — 表示，合计只含已确定月份的车。' : 'Current line only. Uses actual CN finish, then forecast, planned or calculated finish. A dash means no dated records. Undated units are excluded.'}</p>
       </section>
       <details className="pp-card pp-dispatch">
@@ -131,5 +132,13 @@ export default function ProductionPlanningView({ zh }: { zh: boolean }) {
           {!!data.undated && (zh ? ' 有 ' + data.undated + ' 台缺少发运日期。' : ' Missing dispatch dates for ' + data.undated + ' units.')}</p>
       </details>
     </>}
+  </div>;
+
+  return <div className="pp">
+    <ProductionScenario zh={zh} daily={daily} setDaily={setDaily}/>
+    <details className="pp-live">
+      <summary>{zh ? '查看原有年度计划和产线记录' : 'Annual plan and production line records'}</summary>
+      {records}
+    </details>
   </div>;
 }
