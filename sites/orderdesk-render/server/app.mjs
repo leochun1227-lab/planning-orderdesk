@@ -23,6 +23,7 @@ import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSy
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits, DEALER_PORTAL_BY } from '../lib/dealer-customers.mjs';
 import { buildScheduleChangeLog } from '../lib/schedule-change-log.mjs';
 import { buildWorkbench, collectDealerPortalNames, setWorkbenchNote, DEALER_PORTAL_NAMES_PATH } from '../lib/workbench.mjs';
+import { buildProductionOrderRelease } from '../lib/production-order-release.mjs';
 import { decideRequestDate } from '../lib/request-decision.mjs';
 import { planLiveProductionStatus, applyLiveProductionStatus, statusSourceProblems } from '../lib/live-production-status.mjs';
 import { buildDealerLogistics } from '../lib/dealer-logistics.mjs';
@@ -624,6 +625,17 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     })().finally(() => { dealerNamesRun = null; });
     return dealerNamesRun;
   };
+  app.get('/api/production-order-release', async c => {
+    try {
+      const [{ line, sources, state }, sap] = await Promise.all([currentLine(c.req.query('refresh') === '1'), sapOrders.current()]);
+      const view = buildProductionOrderRelease({ line: productionLineDisplay(line), state, sources, sapOrders: sap.rows });
+      const warnings = ['portal', 'sap', 'prod', 'longtree', 'tms'].filter(key => sources.status?.[key]?.error);
+      if (!view.weeksAvailable || sources.status?.plan?.error) warnings.push('plan');
+      if (sap.error) warnings.push('sapOrders');
+      return json({ ...view, sapAt: sap.at, scheduleAt: sources.status?.plan?.at || '', warnings });
+    } catch (e) { return json({ error: message(e, '暂时无法读取生产订单和排程') }, 502); }
+  });
+
   // ---- 工作台: SAP orders still to do, new orders / request dates to decide, customer-name changes (lib/workbench.mjs) ----
   app.get('/api/workbench', async c => {
     try {

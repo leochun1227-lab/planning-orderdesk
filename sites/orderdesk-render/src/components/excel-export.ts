@@ -9,7 +9,7 @@ type Sheet = { name: string; header: string[]; rows: Cell[][]; widths: number[] 
 
 const HEAD_FILL = 'FF1F3A5F';
 
-async function save(sheets: Sheet[], fileName: string) {
+export async function saveExcel(sheets: Sheet[], fileName: string) {
   const ExcelJS = await import('exceljs');
   const wb = new ExcelJS.Workbook(), used = new Set<string>();
   for (const s of sheets) {
@@ -53,7 +53,7 @@ export async function exportGrid<T>(api: GridApi<T> | undefined, { sheet, fileNa
     rows.push(cols.map(c => text(api.getCellValue({ rowNode: n, colKey: c, useFormatter: true }))));
   });
   const widths = cols.map((c, i) => Math.min(40, Math.max(8, Math.round((c.getActualWidth() || 100) / 7), header[i].length + 2)));
-  await save([{ name: sheet, header, rows, widths }], fileName);
+  await saveExcel([{ name: sheet, header, rows, widths }], fileName);
   return rows.length;
 }
 
@@ -96,6 +96,6 @@ export async function exportProductionLine(data: Any | null) {
   const sheets: Sheet[] = [{ name: '页签数量', header: ['页签', '数量（页签上显示的）', '明细行数', '说明'], rows: tally, widths: [22, 12, 10, 90] }];
   for (const g of groups) sheets.push({ name: g.zh || g.id, header, rows: rows.filter(r => r.group === g.id).map(line), widths });
   sheets.push({ name: '全部车辆', header, rows: rows.map(line), widths });
-  await save(sheets, `产线-${data.today || new Date().toISOString().slice(0, 10)}.xlsx`);
+  await saveExcel(sheets, `产线-${data.today || new Date().toISOString().slice(0, 10)}.xlsx`);
   return rows.length;
 }

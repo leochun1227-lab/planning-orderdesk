@@ -116,7 +116,14 @@ Dealer Portal（dealerportal.onrender.com）的 Firebase `scheduling-dd672` 里�
 
 ## 本地开发
 
-侧栏最上方的「待办工作」分组依次包含「转配核对」和「工作台」。「排程」分组从「排产表」开始。
+侧栏最上方的「待办工作」分组中，Production Order Release 在「工作台」下方。「排程」分组从「排产表」开始。
+
+### 待办工作 → Production Order Release（`/#production-order-release`）
+
+页面通过 `GET /api/production-order-release` 读取两张清单。每张表可单独下载 Excel，右上角可合并下载到同一文件的两张工作表。搜索后仅导出筛选结果，清除搜索即可下载全部车辆。页面只读，实际生产订单仍在 SAP 中处理。
+
+- **Planned Orders** 按产线的「澳洲生产」和「海运」分组，仅列出 SAP 仍为计划订单的车，显示车架号、销售订单号、阶段、集装箱、船名航次和墨尔本 ETA。销售订单号取 SAP 的 `salesOrder`。船运信息来自 Portal 的 `tmssystem`，没有船运记录时保留该车。
+- **SRV / SRM · 澳洲未上线** 按车架号合并在排订单、产线和 Portal 房车排程，包含已收货但未上线的车辆。排除取消、完工、已发运、已有实际上线日期或已进入预装及后续工序的车。澳洲生产周直接取 `motorhomeSchedule` 对应 SRV / SRM 页的 **Month / week commencing**，不加完工所用的 25 天。没有排产周的车显示「待排期」。
 
 ### 维护 → SAP 名称维护（`/#sap-names`）
 

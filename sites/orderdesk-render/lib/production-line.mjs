@@ -593,6 +593,7 @@ const MOTORHOME_AU_DAYS = 25;
 export const motorhomeFinishDay = start => addDays(start, MOTORHOME_AU_DAYS);
 const AU_STAGE = { qc: 0, production: 1, 'pre-assembly': 2, received: 3 };
 const auLocation = r => String(r.live?.location || r.production?.location || '').trim().toLowerCase();
+export const isAuLineLocation = location => ['pre-assembly', 'production', 'qc', 'transport'].includes(String(location || '').trim().toLowerCase());
 const CRM_DONE = new Set(['Finished', 'Ready for Dispatch']);
 export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, dealers = [], preparedBasis = null, planTowables = null) {
   const slots = { towable: [], srm: [], srv: [] };
@@ -672,7 +673,7 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
     if (!f || r.planningExcluded || r.group === 'customers') continue;
     const location = auLocation(r);
     const waiting = !r.auActual && (r.group === 'au' ? location === 'received'
-      : !['pre-assembly', 'production', 'qc', 'transport'].includes(location));
+      : !isAuLineLocation(location));
     if (f.kind === 'towable') {
       if (waiting && r.towablePick?.earliest) {
         while (slots.towable[nextStart]?.[0] < r.towablePick.earliest) nextStart++;
