@@ -41,3 +41,105 @@ for (const failPlan of [false, true]) {
     else assert.equal(result.plan.raw.dispatchPlan.total, 288);
   });
 }
+
+const minute = 60000;
+const check = { refreshPgi: true };
+function portal(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+  const calls = [];
+  let next = null, revision = 0;
+  const fetcher = async url => {
+    const name = new URL(url).pathname;
+    calls.push(name);
+    if (name !== '/pgirecord.json') return { ok: true, json: async () => ({}) };
+    const value = { revision: ++revision };
+    const pending = next;
+    next = null;
+    if (pending) await pending;
+    return { ok: true, json: async () => value };
+  };
+  const source = createPortalSource({ url: 'https://example.invalid', ttlMs: 10 * minute, planTtlMs: 60 * minute, fetcher });
+  return {
+    source, calls,
+    pause: () => {
+      let release, fail;
+      next = new Promise((resolve, reject) => { release = resolve; fail = reject; });
+      return { release, fail };
+    },
+  };
+}
+
+test('status checks share a fresh PGI read without extending or mutating the board snapshot', async t => {
+  const { source, calls } = portal(t);
+  const original = await source.current(check);
+  calls.length = 0;
+  t.mock.timers.tick(4 * minute);
+  assert.equal((await source.current(check)).raw, original.raw);
+  t.mock.timers.tick(2 * minute);
+  assert.equal((await source.current()).raw, original.raw);
+  assert.deepEqual(calls, []);
+  const [a, b] = await Promise.all([source.current(check), source.current(check)]);
+  assert.deepEqual(calls, ['/pgirecord.json']);
+  assert.equal(a.raw, b.raw);
+  assert.notEqual(a.raw, original.raw);
+  assert.equal(a.raw.schedule, original.raw.schedule);
+  assert.equal(a.at, original.at);
+  assert.equal(original.raw.pgi.revision, 1);
+  assert.equal(a.raw.pgi.revision, 2);
+  assert.equal((await source.current(check)).raw, a.raw);
+  t.mock.timers.tick(4 * minute + 1);
+  const fresh = await source.current(check);
+  assert.notEqual(fresh.at, original.at);
+  assert.equal(fresh.raw.pgi.revision, 3);
+  assert.ok(calls.includes('/schedule.json'));
+});
+
+test('a status check waits for an in-flight board refresh instead of using stale PGI', async t => {
+  const { source, calls, pause } = portal(t);
+  await source.current();
+  calls.length = 0;
+  t.mock.timers.tick(11 * minute);
+  const gate = pause();
+  const stale = await source.current();
+  assert.equal(stale.refreshing, true);
+  const pending = source.current(check);
+  gate.release();
+  const fresh = await pending;
+  assert.equal(stale.raw.pgi.revision, 1);
+  assert.equal(fresh.raw.pgi.revision, 2);
+  assert.equal(calls.filter(path => path === '/pgirecord.json').length, 1);
+});
+
+test('a late narrow response cannot overwrite a newer forced board refresh', async t => {
+  const { source, pause } = portal(t);
+  await source.current();
+  t.mock.timers.tick(6 * minute);
+  const gate = pause();
+  const pending = source.current(check);
+  const newer = await source.current({ force: true });
+  assert.equal(newer.raw.pgi.revision, 3);
+  gate.release();
+  assert.equal((await pending).raw, newer.raw);
+  assert.equal((await source.current()).raw, newer.raw);
+});
+
+test('status checks reject failed PGI and board reads while normal readers retain the cache', async t => {
+  const { source, pause } = portal(t);
+  const original = await source.current();
+  t.mock.timers.tick(6 * minute);
+  const gate = pause();
+  const narrow = source.current(check);
+  gate.fail(new Error('PGI unavailable'));
+  await assert.rejects(narrow, /PGI unavailable/);
+  const cached = await source.current();
+  assert.equal(cached.raw, original.raw);
+  assert.equal(cached.error, '');
+  const retry = await source.current(check);
+  assert.equal(retry.raw.pgi.revision, 3);
+  const boardGate = pause();
+  const board = source.current({ force: true });
+  const pending = source.current(check);
+  boardGate.fail(new Error('board unavailable'));
+  await assert.rejects(pending, /board unavailable/);
+  assert.equal((await board).raw, retry.raw);
+});

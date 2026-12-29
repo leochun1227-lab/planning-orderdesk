@@ -1,6 +1,7 @@
 import { dayInSydney, displayChassis, normalizeChassis } from './order-engine.mjs';
 import { capacityKind, dailyCapacity, loadWorkCalendar } from './build-plan.mjs';
-import { forecastAuFinish, sortLineRows } from './production-line.mjs';
+import { forecastAuFinish, motorhomeFinishDay, sortLineRows } from './production-line.mjs';
+import { confirmedMotorhomeDispatch, FINISHED } from './live-production-status.mjs';
 
 const calendar = loadWorkCalendar();
 const dispatchMonth = '2026-12';
@@ -46,6 +47,13 @@ function indexVehicles(line,state,sources) {
     if (o?.chassis && (o.status !== 'cancelled' || !orders.has(key(o)))) orders.set(key(o),o);
   }
   const lookup = new Map(), queue = new Map();
+  const dispatchDates = new Map();
+  for (const [id,order] of orders) {
+    const day = /^SR[MV]/.test(id)
+      ? confirmedMotorhomeDispatch(id,order,sources.motorhomeDispatch,line.today)
+      : sources.portal?.get(id)?.giAt;
+    if (order.status !== 'cancelled' && /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= line.today) dispatchDates.set(id,day);
+  }
   for (const row of line.rows) {
     const id = key(row);
     if (!id || row.empty || row.planningExcluded || row.planningRequest) continue;
@@ -53,7 +61,7 @@ function indexVehicles(line,state,sources) {
     const o = orders.get(id);
     if (!groups.has(row.group) || queue.has(id) || row.returnedToPool ||
         /^cancelled$/i.test(row.status) || o?.status === 'cancelled' ||
-        isFinished(o?.productionStatus || row.regent) || isNano(row) || isNano(o)) continue;
+        dispatchDates.has(id) || isFinished(o?.productionStatus || row.regent) || isNano(row) || isNano(o)) continue;
     queue.set(id,row);
     lookup.set(id,row);
   }
@@ -81,8 +89,17 @@ function indexVehicles(line,state,sources) {
     const location = sources.prod?.get(id)?.location;
     if (!location || /^transport$/i.test(location)) produced.set(id,event.date);
   }
+  // A dispatched motorhome can disappear from the board before a Transport
+  // movement was captured. Keep its booked month only if it predates dispatch.
+  // This reserves one slot without publishing a scheduled date as an actual.
+  for (const [id,day] of dispatchDates) {
+    if (produced.has(id) || !/^SR[MV]/.test(id)) continue;
+    const start = sources.campervanWeeks?.byChassis?.get(id)?.date;
+    const booked = start && motorhomeFinishDay(start);
+    if (booked && booked <= day) produced.set(id,booked);
+  }
   for (const id of produced.keys()) queue.delete(id);
-  return { orders,lookup,queue,produced };
+  return { orders,lookup,queue,produced,dispatchDates };
 }
 
 // The Portal books motorhome starts by chassis. Their existing +25 day finish
@@ -131,13 +148,14 @@ export function monthlyProduction({ line:original, sources, state, targets, vers
   const roster = new Set(dispatch);
   const vehicle = (id,month) => {
     const r = lookup.get(id), o = orders.get(id), p = sources.prod?.get(id);
-    const status = o?.productionStatus || r?.regent || '';
+    const dispatchDate = index.dispatchDates.get(id) || '';
+    const status = dispatchDate ? FINISHED : o?.productionStatus || r?.regent || '';
     const finished = isFinished(status);
     return {
       chassis:o?.chassis || r?.chassis || displayChassis(id),
       model:o?.model || r?.model || '', dealer:o?.dealer || r?.dealer || '',
       kind:kind(id,r || o), finished, status, location:p?.location || r?.live?.location || '',
-      actualDate:transportDate(p,line.today), finishDate:finished ? '' : queue.get(id)?.auEnd || '',
+      dispatchDate, actualDate:transportDate(p,line.today), finishDate:finished ? '' : queue.get(id)?.auEnd || '',
       matched:!!(o || r || p), carryover:month > dispatchMonth && roster.has(id),
     };
   };

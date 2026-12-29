@@ -5,7 +5,8 @@ import './monthly-schedule.css';
 
 type Vehicle = {
   chassis: string; model: string; dealer: string; kind: string; status: string;
-  location: string; finishDate: string; actualDate: string; finished: boolean; matched: boolean; carryover: boolean;
+  location: string; finishDate: string; actualDate: string; dispatchDate: string;
+  finished: boolean; matched: boolean; carryover: boolean;
 };
 type Month = {
   month: string; source: 'dispatch' | 'saved' | 'suggestion' | 'line';
@@ -54,7 +55,8 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
   const mixChanged = kinds.some(k => counts.get(k) !== lines[k]);
   const key = norm(query);
   const pool = vehicles.filter(v => (!line || v.kind === line) && (!key ||
-    [v.chassis, v.dealer, v.model, v.location, v.status].some(s => norm(s || '').includes(key))));
+    [v.chassis, v.dealer, v.model, v.location, v.status, v.dispatchDate,
+      v.dispatchDate && day(v.dispatchDate), v.dispatchDate && 'Dispatched 已发运'].some(s => norm(s || '').includes(key))));
   const filters: [Filter, string, (v: Vehicle) => boolean][] = [
     ['all', zh ? '全部' : 'All', () => true],
     ['remaining', zh ? '剩余' : 'Remaining', v => !v.finished],
@@ -88,8 +90,8 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
         '按全厂目标排车。SRM、SRV 按已订上线周加 25 个自然日计算下线日，余下名额分给 Towable。' :
         'The plant total sets capacity. SRM and SRV finish 25 calendar days after their booked starts. Towables take the remaining places.'}</p>}
       <p className="ms-hint">{zh ?
-        '进度按 Orderdesk 的 Finished 状态统计。进入 Transport 表示已下线，标记为 Finished 前仍计入剩余。' :
-        'Progress counts Orderdesk Finished only. Vehicles in Transport are off the line but remain outstanding until marked Finished.'}</p>
+        '进度按 Orderdesk 的 Finished 统计。SRM、SRV 以 Dealer Portal 的有效 PGI 确认发运，Towable 以 SAP PGI 确认。已发运（Dispatched）的车辆标记为 Finished。' :
+        'Progress counts orders marked Finished. A valid Dealer Portal PGI for SRM and SRV or SAP PGI for Towables confirms AU dispatch (Dispatched) and sets Finished.'}</p>
       {(carry > 0 || unmatched > 0 || unassigned !== 0) && <div className="ms-notes">
         {carry > 0 && <span>{zh ? '12 月顺延 '+number(carry)+' 台，已计入本月清单。' : number(carry)+' vehicles from December are included in this roster.'}</span>}
         {unmatched > 0 && <span>{zh ? number(unmatched)+' 台未匹配到系统记录，需核对完成状态。' : 'Verify the status of '+number(unmatched)+' unmatched vehicles.'}</span>}
@@ -114,15 +116,15 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
       </div>
       <div className="ms-scroll" tabIndex={0} role="region" aria-label={zh ? '车辆清单' : 'Vehicle roster'}>
         <table>
-          <thead><tr>{(zh ? ['底盘号','进度','车型','经销商','生产状态','当前位置','预计下线','实际下线'] :
-            ['Chassis','Progress','Model','Dealer','Production status','Location','Forecast finish','Actual finish'])
+          <thead><tr>{(zh ? ['底盘号','进度','车型','经销商','生产状态','当前位置','预计下线','实际下线','澳洲发运'] :
+            ['Chassis','Progress','Model','Dealer','Production status','Location','Forecast finish','Actual finish','AU dispatch'])
             .map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
           {kinds.map(k => {
             const subset = visible.filter(v => v.kind === k);
             if (!subset.length) return null;
             const group = vehicles.filter(v => v.kind === k);
             return <tbody key={k}>
-              <tr className="ms-group"><th scope="rowgroup" colSpan={8}><div>
+              <tr className="ms-group"><th scope="rowgroup" colSpan={9}><div>
                 <strong>{k}</strong>
                 <span>{zh ? '显示 ' : 'Showing '}{number(subset.length)} / {number(group.length)}</span>
                 <span>{zh ? '已完成 ' : 'Finished '}{number(finished(group))}</span>
@@ -139,6 +141,10 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
                 <td>{v.model || '—'}</td><td>{v.dealer || '—'}</td>
                 <td>{v.status || '—'}</td><td>{v.location || '—'}</td>
                 <td>{day(v.finishDate)}</td><td>{day(v.actualDate)}</td>
+                <td>{v.dispatchDate ? <>
+                  <time dateTime={v.dispatchDate}>{day(v.dispatchDate)}</time>{' '}
+                  <span className="ms-status ms-finished">{zh ? '已发运' : 'Dispatched'}</span>
+                </> : '—'}</td>
               </tr>)}
             </tbody>;
           })}
@@ -149,7 +155,7 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
         </div>}
       </div>
       <footer><span role="status">{zh ? '显示 ' : 'Showing '}{number(visible.length)} / {number(vehicles.length)}{zh ? ' 台' : ' vehicles'}</span>
-        <span>{zh ? 'Ready for Dispatch 仍计入剩余。实际下线日期取最近一次进入 Transport 的日期，PGI 是发货日期。' : 'Ready for Dispatch stays outstanding. Actual finish uses the latest Transport entry. PGI records dispatch.'}</span>
+        <span>{zh ? '实际下线取最近一次进入 Transport 的日期，澳洲发运取 PGI 日期。仅进入 Transport 时状态为 Ready for Dispatch，仍计入剩余。' : 'Actual finish uses the latest Transport entry. AU dispatch uses the PGI date. Transport alone means Ready for Dispatch and still counts as remaining.'}</span>
       </footer>
     </section>
   </>;

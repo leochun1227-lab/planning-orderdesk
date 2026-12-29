@@ -9,6 +9,7 @@
 import { effectiveSimulationCapacity } from './stock-production-plan.mjs';
 import { normalizeChassis, toDay } from './order-engine.mjs';
 import { loadPortalBoard } from './campervan-plan.mjs';
+import { motorhomeDispatchDates,confirmedMotorhomeDispatch } from './live-production-status.mjs';
 import { readFileSync } from 'node:fs';
 import { parseTms } from './tms-shipping.mjs';
 import { replayInventoryBasis, appendRollingToBasis } from './inventory-basis-replay.mjs';
@@ -383,7 +384,7 @@ export function issuesFor({ b, group, lt, au, sap = {}, regent, today }) {
   return out;
 }
 
-export function buildProductionLine({ board, orders, longtree, prod, portal, today, settings, plan = null, legacyPlan = null, tms = new Map(), buildPlan = null, auCapacity = null, campervanWeeks = null, campervanWeeksError = '', dealers = null, rollingSize = ROLLING_SIZE, rollingAdmissions = [], rollingSchedule = null, inventoryBasis = null, displayModels = DISPLAY_MODELS, notOnYardModels = NOT_ON_YARD }) {
+export function buildProductionLine({ board, orders, longtree, prod, portal, today, settings, plan = null, legacyPlan = null, tms = new Map(), buildPlan = null, auCapacity = null, campervanWeeks = null, campervanWeeksError = '', motorhomeDispatch, dealers = null, rollingSize = ROLLING_SIZE, rollingAdmissions = [], rollingSchedule = null, inventoryBasis = null, displayModels = DISPLAY_MODELS, notOnYardModels = NOT_ON_YARD }) {
   const activePlan = plan && (!plan.activeUntil || today <= plan.activeUntil) ? plan : null;
   const seen = new Map();
   for (const r of board.rows) { const c = r.empty ? '' : normalizeChassis(r.chassis); if (c) seen.set(c, [...(seen.get(c) || []), r.group]); }
@@ -395,6 +396,12 @@ export function buildProductionLine({ board, orders, longtree, prod, portal, tod
     if (raw.empty) continue; // Capacity-only slots are not orders and are not displayed on the production line.
     const chassis = raw.empty ? '' : normalizeChassis(raw.chassis);
     const order = chassis ? orderByChassis.get(chassis) : undefined;
+    // A normalized PGI key can still match when the Portal board used a
+    // different chassis format. Dealer yard and transit rows are built later.
+    if (confirmedMotorhomeDispatch(chassis, order, motorhomeDispatch, today)) {
+      crmDone.push(chassis);
+      continue;
+    }
     const signedAt = signedPlansDate([order?.signedAt, raw.signedAt], today);
     const lt = chassis ? longtree.get(chassis) : undefined, au = chassis ? prod.get(chassis) : undefined, p = (chassis && portal.get(chassis)) || {}, ship = (chassis && tms.get(chassis)) || null;
     let group = groupFor(raw, lt || {}, p, today, au, ship), source = raw, planRow = null, notInPlan = false;
@@ -583,6 +590,7 @@ function dealerRow(d, v, dealerName, today, modelYear) {
 // they are on the AU line (QC → production → pre-assembly → received → no production record), then by time at that
 // station, then GR date; the queue fills today's places first, then the next working day, and so on.
 const MOTORHOME_AU_DAYS = 25;
+export const motorhomeFinishDay = start => addDays(start, MOTORHOME_AU_DAYS);
 const AU_STAGE = { qc: 0, production: 1, 'pre-assembly': 2, received: 3 };
 const auLocation = r => String(r.live?.location || r.production?.location || '').trim().toLowerCase();
 const CRM_DONE = new Set(['Finished', 'Ready for Dispatch']);
@@ -616,7 +624,7 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
     }
     // Always derive from the slot, even on the second pass after adding rolling orders.
     if (motorhome) r.auStart = day;
-    r.auEnd = motorhome ? addDays(day, MOTORHOME_AU_DAYS) : day;
+    r.auEnd = motorhome ? motorhomeFinishDay(day) : day;
     r.auEndActual = false;
     if (!day) {
       const note = fixed ? 'notInPortal' : 'overflow';
@@ -780,7 +788,7 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
   const state = Object.fromEntries(Object.keys(sources).map(k => [k, { data: new Map(), at: '', error: '', count: 0 }]));
   const ttl = name => (typeof ttlMs === 'number' ? ttlMs : ttlMs[name] ?? 15 * 60 * 1000);
   const loaded = {};
-  let inflight = null, boardCache = null;
+  let inflight = null, boardCache = null, cachedPgi;
   const staleSources = force => Object.keys(sources).filter(name => force || !loaded[name] || Date.now() - loaded[name] > ttl(name));
   async function refresh(force = false) {
     await Promise.all(staleSources(force).map(async name => { const s = sources[name];
@@ -792,7 +800,7 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
   }
   // The board is recomputed only when the Portal copy or the day changes.
   async function portalBoard(copy, today) {
-    if (boardCache && boardCache.at === copy.at && boardCache.today === today) return boardCache;
+    if (boardCache && boardCache.at === copy.at && boardCache.today === today && cachedPgi === copy.raw.pgi) return boardCache;
     const mod = await board, raw = copy.raw;
     const built = mod.buildProductionBoard(mod.boardVehiclesFromSources(raw, today), mod.DEFAULT_BOARD_SETTINGS, today);
     const details = portalOrderDetails(raw, today);
@@ -802,6 +810,8 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
     try { dealers = raw.yard ? dealerSnapshot(raw, today, { all: true }) : null; forecastDealers = raw.yard ? dealerSnapshot(raw, today, { all: true, towableOnly: true }) : null; if (!dealers) dealersError = 'no data'; } catch (e) { dealersError = e instanceof Error ? e.message : String(e); }
     boardCache = { at: copy.at, today, board: { ...built, orderDetails: details, rows: mod.sortBoardRows(rows, 'status') }, settings: mod.DEFAULT_BOARD_SETTINGS, tms: parseTms(raw.tms), tmsAt: raw.tms?.meta?.updatedAtUTC || '', dealers, forecastDealers, dealersError,
     };
+    cachedPgi = raw.pgi;
+    boardCache.motorhomeDispatch = motorhomeDispatchDates(raw.pgi, today);
     return boardCache;
   }
   // The Production & dispatch plan is re-read every 5 minutes (portal-source); recomputed only when it changed.
@@ -827,15 +837,15 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
   }
   return {
     // First load waits; later a stale copy is returned at once and refreshed in the background.
-    async current({ force = false, today } = {}) {
+    async current({ force = false, today, refreshPgi = false } = {}) {
       const stale = staleSources(false).length > 0;
       if (force || stale) inflight ??= refresh(force).finally(() => { inflight = null; });
       const first = Object.values(loaded).length < Object.keys(sources).length;
-      const [copy] = await Promise.all([portal.current({ force }), force || first ? inflight : null]);
+      const [copy] = await Promise.all([portal.current({ force, refreshPgi }), force || first || refreshPgi ? inflight : null]);
       const pb = { ...(await portalBoard(copy, today)), ...(await portalPlan(copy.plan)) };
       const sapCopy = sap ? await sap.current() : { rows: new Map(), at: '', count: 0, error: 'not configured' };
       return { refreshing: Boolean(inflight) || copy.refreshing, longtree: state.longtree.data, prod: state.prod.data, portal: sapCopy.rows, board: pb.board, settings: pb.settings, tms: pb.tms, buildPlan: pb.buildPlan, auCapacity: pb.auCapacity, campervanWeeks: pb.campervanWeeks, campervanWeeksError: pb.campervanWeeksError, dealers: pb.dealers, forecastDealers: pb.forecastDealers,
-        seaDays: pb.seaDays, missingMonths: pb.missingMonths,
+        seaDays: pb.seaDays, missingMonths: pb.missingMonths, motorhomeDispatch: pb.motorhomeDispatch,
         status: { ...Object.fromEntries(Object.entries(state).map(([k, v]) => [k, { at: v.at, error: v.error, count: v.count, configured: sources[k].configured }])), portal: { at: copy.at, error: copy.error || '', count: pb.board.rows.length, configured: true }, sap: { at: sapCopy.at, error: sapCopy.error, count: sapCopy.count, configured: Boolean(sap) }, tms: { at: pb.tmsAt, error: pb.tms.size ? '' : (copy.error || 'no data'), count: pb.tms.size, configured: true }, plan: { at: copy.plan?.at || '', updatedAt: pb.updatedAt || '', error: copy.planError || '', count: pb.auCapacity?.size || 0, configured: true }, dealers: { at: copy.at, error: pb.dealersError || '', count: pb.dealers ? pb.dealers.reduce((n, d) => n + d.vehicles.length, 0) : 0, configured: true } } };
     },
   };

@@ -174,9 +174,9 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     // interval has passed (Portal 2 h, plan 5 min, Longtree 30 min, production 15 min).
     setInterval(() => { productionLine.current({ today: dayInSydney(new Date()) }).catch(() => {}); }, 10 * 60 * 1000).unref?.();
   }
-  async function currentLine(force = false) {
+  async function currentLine(force = false, refreshPgi = false) {
     const today = dayInSydney(new Date());
-    const [rawSources, { state, etag }] = await Promise.all([productionLine.current({ force, today }), store.readState()]);
+    const [rawSources, { state, etag }] = await Promise.all([productionLine.current({ force, today, refreshPgi }), store.readState()]);
     const sources = { ...rawSources, dealers: configureDealers(rawSources.dealers, state?.stockDealerSettings, today), forecastDealers: configureDealers(rawSources.forecastDealers, state?.stockDealerSettings, today) };
     const args = { orders: state?.orders || {}, ...sources, today, plan: planFor(sources.longtree, today), legacyPlan };
     args.displayModels = state?.stockDisplayModels ?? DISPLAY_MODELS;
@@ -610,15 +610,16 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     if (env.PRODUCTION_STATUS_SYNC === 'false') return Promise.resolve({ changed: 0, disabled: true });
     if (!force && Date.now() - statusSyncAt < STATUS_SYNC_MS) return Promise.resolve({ changed: 0, skipped: 'recent' });
     statusSyncRun ??= (async () => {
-      const { line, sources, state, etag } = await currentLine(false);
+      const { line, sources, state, etag } = await currentLine(force, true);
       const blocked = statusSourceProblems(sources.status);
       if (!state || blocked.length) return { changed: 0, skipped: 'sources', blocked };
       const now = new Date();
-      const plan = planLiveProductionStatus(state, { rows: line.rows, sap: sources.portal, prod: sources.prod, today: dayInSydney(now) });
+      const plan = planLiveProductionStatus(state, { rows: line.rows, sap: sources.portal, prod: sources.prod,
+        motorhomeDispatch:sources.motorhomeDispatch, today: dayInSydney(now) });
       const result = applyLiveProductionStatus(state, plan, { now: now.toISOString() });
+      if (result.state !== state) await store.writeState(result.state, etag);
       statusSyncAt = Date.now();
       if (result.state === state) return { changed: 0 };
-      await store.writeState(result.state, etag);
       viewCache.key = ''; lineDates = { at: 0, body: '' };
       console.log(`Production status sync: ${result.changed} updated, ${result.finished} finished`);
       return { changed: result.changed, finished: result.finished };

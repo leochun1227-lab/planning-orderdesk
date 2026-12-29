@@ -4,7 +4,7 @@
 // initialised (4 Nov 2026): nothing refreshed it, so vans that had long left still read "Ready for Dispatch" and stayed
 // in 在排. Planning, 2026-12-03: fill it from the live sources the 产线 page already reads, with the workbook's own rule.
 //
-//   Finished                      SAP goods issue (PGI) date            — SAP GR/GI pushed by the Planning PC
+//   Finished                      Dated goods issue (PGI) — Dealer Portal for SRM/SRV, SAP for Towable
 //   Ready for Dispatch            AU production system location: transport
 //   Production Commenced Regent   AU production system location: production, qc
 //   Van Arrived                   AU production system location: received, pre-assembly, caravan-store
@@ -20,9 +20,9 @@
 //   - an AU location sets its status exactly (a van sent back from Transport to QC reads Production Commenced Regent again);
 //   - a goods receipt / 海运 / 国内生产 only moves a status forward, never back, and nothing blanks one.
 // Finished makes the order completed (statusFromProduction), which is what takes it out of 在排.
-// SRV / SRM follow the current AU location even with an existing status. Without
-// a location, only blanks can be filled from Longtree. SAP completion stays separate.
-import { normalizeChassis, statusFromProduction, dayInSydney } from './order-engine.mjs';
+// SRV / SRM follow the current AU location until dispatch. Without a location
+// or a valid dispatch receipt, only blanks can be filled from Longtree.
+import { normalizeChassis, statusFromProduction, dayInSydney, toDay } from './order-engine.mjs';
 
 export const LOCATION_STATUS = {
   'caravan-store': 'Van Arrived', 'pre-assembly': 'Van Arrived', received: 'Van Arrived',
@@ -35,6 +35,32 @@ export const statusRank = v => PROGRESS.findIndex(s => s.toLowerCase() === Strin
 export const SYNC_SOURCE = 'production-live', SYNC_LABEL = '产线实时状态';
 const isCamper = id => /^SR[VM]/.test(id);
 const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+
+// Read the Portal's PGI feed before board filtering removes dispatched vans.
+// A booking, missing location, bare chassis key or historic row is insufficient
+// to close a live order. Retain only normalized keys and confirmed dates.
+export function motorhomeDispatchDates(pgi, today) {
+  const dates = new Map();
+  for (const [key, record] of Object.entries(pgi || {})) {
+    if (!record || typeof record !== 'object' || record.history || record.cancelled || record.reversed) continue;
+    const id = normalizeChassis(record.chassis || record.Chassis || key);
+    if (!isCamper(id) || (isCamper(normalizeChassis(key)) && normalizeChassis(key) !== id)) continue;
+    const raw = String(record.pgidate ?? '').trim();
+    if (!/^(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})$/.test(raw)) continue;
+    const day = toDay(raw);
+    if (!isDay(day) || day > today || !Number.isFinite(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0,10) !== day) continue;
+    if (day > (dates.get(id) || '')) dates.set(id, day);
+  }
+  return dates;
+}
+
+export function confirmedMotorhomeDispatch(id, order, dates, today) {
+  if (!isCamper(id) || order?.status === 'cancelled') return '';
+  const day = dates?.get(id);
+  if (!isDay(day) || day > today || (isDay(order?.receivedAt) && day < order.receivedAt)) return '';
+  return day;
+}
 
 /** What the live sources say about one van: { status, exact, from } or null when they say nothing. */
 export function liveProductionStatus({ sap, au, group, today } = {}) {
@@ -56,7 +82,7 @@ export function statusSourceProblems(status = {}) {
  * The changes one run would make. rows = the 产线 rows (group per chassis); sap / prod = the Maps the line is built from.
  * Returns [{ id, chassis, before, after, from, completes }].
  */
-export function planLiveProductionStatus(state, { rows = [], sap = new Map(), prod = new Map(), today = dayInSydney() } = {}) {
+export function planLiveProductionStatus(state, { rows = [], sap = new Map(), prod = new Map(), motorhomeDispatch, today = dayInSydney() } = {}) {
   const groups = new Map();
   for (const r of rows) { const id = r && !r.empty ? normalizeChassis(r.chassis) : ''; if (id && !groups.has(id)) groups.set(id, r.group); }
   const out = [];
@@ -66,6 +92,11 @@ export function planLiveProductionStatus(state, { rows = [], sap = new Map(), pr
     if (before.toLowerCase() === FINISHED.toLowerCase()) continue;
     const chassis = normalizeChassis(order.chassis || id);
     const camper = isCamper(chassis);
+    const dispatchDate = confirmedMotorhomeDispatch(chassis, order, motorhomeDispatch, today);
+    if (dispatchDate) {
+      out.push({ id, chassis:order.chassis || id, before, after:FINISHED, from:'portalPgi', dispatchDate, completes:true });
+      continue;
+    }
     const live = liveProductionStatus({
       au: prod.get(chassis),
       sap: camper ? undefined : sap.get(chassis),
@@ -93,7 +124,8 @@ export function applyLiveProductionStatus(state, plan, { now = new Date().toISOS
     orders[p.id] = { ...old, productionStatus: p.after, status, updatedAt: now };
     // migration: bookkeeping, not an order change — kept in the order's own history, left out of the daily change lists.
     events[`${batchId}_${p.id}`] = { id: `${batchId}_${p.id}`, orderId: p.id, chassis: old.chassis, dealer: old.dealer, type: 'changed', date: businessDate, at: now, batchId,
-      changes, migration: true, sourceKind: SYNC_SOURCE, sourceFile: SYNC_LABEL, statusFrom: p.from };
+      changes, migration: true, sourceKind: SYNC_SOURCE, sourceFile: SYNC_LABEL, statusFrom: p.from,
+      ...(p.dispatchDate ? {dispatchDate:p.dispatchDate} : {}) };
     changed++;
   }
   if (!changed) return { state, changed: 0, finished: 0 };
