@@ -9,6 +9,7 @@ type Month = {
   days?: number | null; actual?: number; unavailable?: boolean;
 };
 type Planning = {
+  savedAt?: string;
   today: string; au: Month[]; capacity: Month[]; cn: Month[]; dispatch: Month[];
   cnPending: number; seaDays: number; undated: number | null; cnAvailable: boolean;
   refreshing: boolean; stale: boolean; planAt: string; cnAt: string;
@@ -62,7 +63,14 @@ function Matrix({ title, rows, year, today, daily, zh, cn = false, dispatch = fa
 export default function ProductionPlanningView({ zh }: { zh: boolean }) {
   const [data, setData] = useState<Planning | null>(null);
   const [daily, setDaily] = useState(false), [line, setLine] = useState(false);
-  const [request, setRequest] = useState(0), [busy, setBusy] = useState(true), [error, setError] = useState('');
+  const [request, setRequest] = useState({force:false}), [busy, setBusy] = useState(true), [error, setError] = useState('');
+  useEffect(() => {
+    // A new shared revision needs the cached line only. Manual refresh also
+    // asks the upstream production feeds for fresh data.
+    const onSave = () => setRequest({force:false});
+    window.addEventListener('orderdesk-shared-production',onSave);
+    return () => window.removeEventListener('orderdesk-shared-production',onSave);
+  },[]);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -82,7 +90,7 @@ export default function ProductionPlanningView({ zh }: { zh: boolean }) {
         if (!controller.signal.aborted) setBusy(false);
       }
     }
-    void load(request > 0);
+    void load(request.force);
     return () => { controller.abort(); clearTimeout(timer); };
   }, [request]);
 
@@ -99,7 +107,7 @@ export default function ProductionPlanningView({ zh }: { zh: boolean }) {
       </div>
       <span>{year && (zh ? '年度列仅含 ' + year + ' 年 1–12 月' : 'Annual figures include Jan–Dec ' + year + ' only')}</span>
       <a href="https://dealerportal.onrender.com/production-dispatch-plan" target="_blank" rel="noopener noreferrer">Dealer Portal <ArrowUpRight size={14}/></a>
-      <button className="pp-refresh" disabled={busy} onClick={() => setRequest(n => n + 1)}><RefreshCw size={14}/>{busy ? (zh ? '读取中…' : 'Loading…') : (zh ? '刷新' : 'Refresh')}</button>
+      <button className="pp-refresh" disabled={busy} onClick={() => setRequest({force:true})}><RefreshCw size={14}/>{busy ? (zh ? '读取中…' : 'Loading…') : (zh ? '刷新' : 'Refresh')}</button>
     </div>
     {error && <p role="alert" className="pp-notice">{error}</p>}
     {data && <>
@@ -109,11 +117,13 @@ export default function ProductionPlanningView({ zh }: { zh: boolean }) {
           <div className="pp-switch" role="group" aria-label={zh ? '澳洲数据来源' : 'AU data source'}>
             {basis.map((label, i) => <button key={label} aria-pressed={line === !!i} onClick={() => setLine(!!i)}>{label}</button>)}
           </div>
-          <small>Dealer Portal · {stamp(data.planAt)}</small>
+          <small>{line && data.savedAt ? 'Orderdesk · '+stamp(data.savedAt) : 'Dealer Portal · '+stamp(data.planAt)}</small>
         </header>
         <Matrix title={auTitle} rows={line ? data.capacity : data.au} year={year} today={data.today} daily={daily} zh={zh}/>
         {data.au.some(m => m.unavailable) && <p className="pp-notice">{zh ? '部分月份的计划不完整，或总量小于 SRV 与 SRM 之和。' : 'Some months are incomplete or below the combined SRV and SRM quantity.'}</p>}
-        <p className="pp-note">{line
+        <p className="pp-note">{line && data.savedAt
+          ? (zh ? '2027 年 1–7 月采用 Orderdesk 保存的澳洲下线目标，其他月份沿用原产线产能。固定房车排期可能影响各车型的实际分配。' : 'Jan–Jul 2027 uses the saved Orderdesk completion targets. Other months use line capacity. Fixed motorhome bookings may change the assigned mix.')
+          : line
           ? (zh ? '按产线每日产能汇总。SRV、SRM 按上线周计，Towable 按下线日计，工作日采用维州工厂日历。' : 'Daily line capacity using VIC workdays. SRV and SRM count by start week, Towable by finish date.')
           : (zh ? '按原计划月份统计，含未配车的 SRV、SRM 车位。Towable = 总量 − SRV − SRM。' : 'Portal plan months include unassigned SRV and SRM slots. Towable = total − SRV − SRM.')}</p>
       </section>

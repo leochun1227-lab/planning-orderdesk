@@ -6,6 +6,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronRig
 import ScheduleView, { defaultScheduleFilter, periodRange, type Period, type ScheduleFilter, type Decision } from '@/components/schedule-view';
 import ProductionLineView from '@/components/production-line-view';
 import ProductionPlanningView from '@/components/production-planning-view';
+import MonthlyScheduleView from '@/components/monthly-schedule-view';
 import DealerAnalysisView from '@/components/dealer-analysis-view';
 import ReallocationView from '@/components/reallocation-view';
 import OrderlistSync from '@/components/orderlist-sync';
@@ -16,7 +17,7 @@ import WorkbenchView from './workbench-view';
 import CommerceImportPanel from '@/components/commerce-import-panel';
 import '@/components/reallocation.css';
 import { type LucideIcon, Shuffle, BookUser } from 'lucide-react';
-import { Factory, Store, CalendarDays } from 'lucide-react';
+import { Factory, Store, CalendarDays, CalendarCheck2 } from 'lucide-react';
 import { buildSchedule, buildExtraRows, actionCounts } from '@/components/schedule-model';
 import { translate, gridChinese, type Language } from '@/lib/i18n';
 import type { GridState } from 'ag-grid-community';
@@ -61,10 +62,11 @@ type DealerView = keyof typeof dealerPages;
 function isDealerView(view: View): view is DealerView {
     return Object.hasOwn(dealerPages, view);
 }
-type View = DealerView | 'overview' | 'schedule' | 'workbench' | 'production' | 'planning' | 'customers' | 'dealers' | 'reallocation' | 'orders' | 'history' | 'imports' | 'connection' | 'sapNames';
+type View = DealerView | 'overview' | 'schedule' | 'workbench' | 'production' | 'planning' | 'monthly' | 'customers' | 'dealers' | 'reallocation' | 'orders' | 'history' | 'imports' | 'connection' | 'sapNames';
 const viewHashes: Partial<Record<View, string>> = {
+    production: '#production-line',
     spec: '#chinese-production-spec', request: '#requsition-request', status: '#requsition-status',
-    reallocation: '#reallocation', customers: '#dealer-customers', planning: '#production-planning', sapNames: '#sap-names',
+    reallocation: '#reallocation', customers: '#dealer-customers', planning: '#production-planning', monthly: '#monthly-schedule', sapNames: '#sap-names',
 };
 const hashView = () => (Object.keys(viewHashes) as View[]).find(key => viewHashes[key] === window.location.hash.split(/[/?]/)[0]);
 type Filter = 'active' | 'new' | 'changed' | 'cancelled' | 'overdue' | 'signed' | 'completed' | 'pending' | 'campervan';
@@ -345,6 +347,7 @@ export default function Dashboard() {
             setExporting(false);
         }
     }
+    const monthlyLabel = language === 'zh' ? '当月与下月排程' : 'This & next month';
     const taskLabel = language === 'zh' ? '待办工作' : 'To do';
     const reallocationLabel = language === 'zh' ? '转配核对' : 'Reallocation';
     const sapNamesLabel = language === 'zh' ? 'SAP 名称维护' : 'SAP names';
@@ -361,6 +364,7 @@ export default function Dashboard() {
             ['schedule', CalendarRange, language === 'zh' ? '排产表' : 'Schedule'],
             ['production', Factory, language === 'zh' ? '产线' : 'Production line'],
             ['planning', CalendarDays, 'Production Planning'],
+            ['monthly', CalendarCheck2, monthlyLabel],
             ['dealers', Store, language === 'zh' ? 'Dealer 分析' : 'Dealer analysis'],
             ['orders', FileSpreadsheet, t("全部订单")],
             ['history', History, t("变更日志")],
@@ -372,7 +376,7 @@ export default function Dashboard() {
     ];
     const sectionTitle = navigation.find(group => group.items.some(([id]) => id === view))?.label ?? t("PLANNING");
     const titles: Record<View, string> = {
-        spec: dealerTitle('spec'), request: dealerTitle('request'), status: dealerTitle('status'),
+        monthly: monthlyLabel, spec: dealerTitle('spec'), request: dealerTitle('request'), status: dealerTitle('status'),
         overview: t("订单总览"), schedule: language === 'zh' ? '排产表 · Orderlist' : 'Production schedule · Orderlist', workbench: language === 'zh' ? '工作台 · 新订单 / SAP 待办 / 改客户 · Dealer' : 'Workbench · new orders / SAP to do / customer names', production: language === 'zh' ? '产线 · 国内 → 海运 → 澳洲 → GI' : 'Production line · China → sea → AU → GI', planning: 'Production Planning', customers: language === 'zh' ? '更改客户名字' : 'Edit customer names', dealers: language === 'zh' ? 'Dealer 分析 · 五家直营店' : 'Dealer analysis · our five dealerships', reallocation: reallocationLabel, sapNames: sapNamesLabel, orders: t("全部订单"), history: t("变更日志"), imports: t("导入记录"), connection: t("数据连接") };
     const filterTitles: Record<Filter, string> = { active: t("在排订单"), new: t("新订单"), changed: t("订单变更"), cancelled: t("取消订单"), overdue: t("逾期未签字"), signed: t("已签字订单"), completed: t("已完成订单"), pending: language === 'zh' ? '待排位订单' : 'Orders not placed', campervan: language === 'zh' ? 'Campervan（SRV / SRM）· 排产来自 Dealer Portal' : 'Campervans (SRV / SRM) · schedule from Dealer Portal' };
     return <div className={`app-shell compact ${sidebarExpanded ? 'nav-expanded' : ''}`}>
@@ -389,7 +393,7 @@ export default function Dashboard() {
     </nav>
     <div className="sidebar-bottom"><button title={t("数据连接")} aria-label={t("数据连接")} className={view === 'connection' ? 'nav-item selected' : 'nav-item'} onClick={() => choose('connection')}><Settings2 size={20}/><span>{t("数据连接")}</span></button><div className="user-block"><span className="avatar">{String(session?.user?.name || 'P').slice(0, 1).toUpperCase()}</span><div>{session?.user?.name && session.user.name !== 'Planning' ? session.user.name : t("Planning Team")}<span>Regent RV</span></div>{session?.signIn !== false && <a href="/logout" title={language === 'zh' ? '退出登录' : 'Sign out'} aria-label={language === 'zh' ? '退出登录' : 'Sign out'}><LogOut size={18}/></a>}</div></div></aside>
   <main className="main"><div className="topbar"><div className="topbar-leading"><button className="nav-toggle" title={t(sidebarExpanded?"收起导航":"展开导航")} aria-label={t(sidebarExpanded?"收起导航":"展开导航")} aria-expanded={sidebarExpanded} onClick={()=>setSidebarExpanded(v=>!v)}><PanelLeftClose size={19}/></button><div className="breadcrumb">{sectionTitle}<ChevronRight size={16}/><span>{titles[view]}</span></div></div><div className="topbar-actions"><div className="language-switch" role="group" aria-label="Language / 语言"><button type="button" aria-pressed={language === 'zh'} onClick={() => changeLanguage('zh')}>中文</button><button type="button" aria-pressed={language === 'en'} onClick={() => changeLanguage('en')}>English</button></div><button className="sync-status" onClick={() => choose('connection')}><span className={`status-dot ${commerce?.enabled && commerce.last && !commerce.pending ? 'green' : 'amber'}`}/>{commerce?.enabled ? commerceLabel(language === 'zh') : mailLabel(mail,language === 'zh')}<ChevronRight size={16}/></button></div></div>
-   <div className={`workspace view-${view}`}><header className="page-header"><div><div className="eyebrow">{t("ORDER MANAGEMENT")}</div><h1>{titles[view]}</h1></div><div className="header-actions"><span ref={setExportSlot} className="export-slot"/>{!isDealerView(view) && view !== 'schedule' && view !== 'workbench' && view !== 'production' && view !== 'planning' && view !== 'customers' && view !== 'dealers' && view !== 'reallocation' && view !== 'sapNames' && <Button variant="outline" className="action" onClick={() => void exportExcel()} disabled={!data || exporting || view === 'connection' || view === 'imports'}><ArrowDownToLine size={18}/>{exporting ? t("正在导出") : t("导出 Excel")}</Button>}{view === 'schedule' && <><OrderlistSync zh={language === 'zh'} onChanged={() => void load()}/><PortalScheduleSync zh={language === 'zh'}/></>}{!isDealerView(view) && view !== 'sapNames' && <Button variant="ghost" className="action import-small" onClick={() => input.current?.click()} disabled={importing} title={t("导入报告")}><Plus size={13}/>{importing ? t("正在读取") : t("导入报告")}</Button>}<input ref={input} type="file" accept=".xlsx,.xlsm" hidden onChange={e => void readFile(e.target.files?.[0])}/></div></header>
+   <div className={`workspace view-${view}`}><header className="page-header"><div><div className="eyebrow">{t("ORDER MANAGEMENT")}</div><h1>{titles[view]}</h1></div><div className="header-actions"><span ref={setExportSlot} className="export-slot"/>{!isDealerView(view) && view !== 'schedule' && view !== 'workbench' && view !== 'production' && view !== 'planning' && view !== 'monthly' && view !== 'customers' && view !== 'dealers' && view !== 'reallocation' && view !== 'sapNames' && <Button variant="outline" className="action" onClick={() => void exportExcel()} disabled={!data || exporting || view === 'connection' || view === 'imports'}><ArrowDownToLine size={18}/>{exporting ? t("正在导出") : t("导出 Excel")}</Button>}{view === 'schedule' && <><OrderlistSync zh={language === 'zh'} onChanged={() => void load()}/><PortalScheduleSync zh={language === 'zh'}/></>}{!isDealerView(view) && view !== 'monthly' && view !== 'sapNames' && <Button variant="ghost" className="action import-small" onClick={() => input.current?.click()} disabled={importing} title={t("导入报告")}><Plus size={13}/>{importing ? t("正在读取") : t("导入报告")}</Button>}<input ref={input} type="file" accept=".xlsx,.xlsm" hidden onChange={e => void readFile(e.target.files?.[0])}/></div></header>
    {error && <div role="alert" className="message error"><AlertTriangle size={19}/><span>{t(error)}</span><button aria-label={t("关闭错误")} onClick={() => setError('')}><X size={18}/></button></div>}
    {notice && <div role="status" className="message success"><Check size={19}/><span>{notice.duplicate ? t('这份报告已经处理，无重复更新') : notice.summary.kind === 'production' ? `${t('生产状态已重新计算')} · ${notice.summary.changedCount} ${t('个变更')}` : language === 'zh' ? `导入成功 · ${notice.summary.newCount} 个新订单 · ${notice.summary.changedCount} 个变更 · ${notice.summary.cancelledCount} 个取消` : `Imported · ${notice.summary.newCount} new · ${notice.summary.changedCount} changed · ${notice.summary.cancelledCount} cancelled`}</span><button aria-label={t("关闭通知")} onClick={() => setNotice(null)}><X size={18}/></button></div>}
    {view === 'history' && <div className="date-row"><div className="date-select"><Clock3 size={18}/><input aria-label={t("查看日期")} type="date" max={today} value={date} onChange={e => setDate(e.target.value || today)}/>{date === today && <span className="today-tag">{t("今天")}</span>}</div><div className="report-stamp">{t("报告日期 ")}<strong>{fmt(data?.meta.lastReportDate)}</strong><button aria-label={t("刷新订单")} className={busy ? 'icon-button spinning' : 'icon-button'} disabled={busy} onClick={() => void load()}><RefreshCw size={17}/></button></div></div>}
@@ -402,6 +406,7 @@ export default function Dashboard() {
    {view === 'customers' && <DealerCustomersView zh={language === 'zh'}/>}
    {view === 'workbench' && <WorkbenchView zh={language === 'zh'} exportSlot={exportSlot} onChanged={() => void load()} onOpenOrder={id => { const o = orderById.get(id); if (o) setSelected(o); }}/>}
    {view === 'planning' && <ProductionPlanningView zh={language === 'zh'}/>}
+   {view === 'monthly' && <MonthlyScheduleView zh={language === 'zh'} revision={data?.revision}/>}
    {view === 'production' && <ProductionLineView zh={language === 'zh'} exportSlot={exportSlot} onOpenOrder={id => { const o = orderById.get(id); if (o) setSelected(o); }}/>}
    {view === 'schedule' && <ScheduleView exportSlot={exportSlot} rows={scheduleRows} extras={extraRows} zh={language === 'zh'} filter={scheduleFilter} setFilter={setScheduleFilter} onOpen={setSelected} counts={scheduleCounts} date={date} setDate={setDate} today={today} dayEvents={periodEvents} period={period} setPeriod={setPeriod} reportDate={data?.meta.lastReportDate} busy={busy} onRefresh={() => void load()} onDecide={decideRequestDate} campervanSource={camperPlan?.at ? (language === 'zh' ? '更新于 ' : 'updated ') + formatTime(camperPlan.at) : null}/>}
    {view === 'orders' && <section className="table-panel"><div className="panel-heading"><div><h2>{filterTitles[filter]}</h2><span className="count-chip">{data ? rows.length.toLocaleString() : '—'}</span></div><div className="table-tabs">{([['active', t("在排")], ['signed', t("已签字")], ['campervan', 'Campervan'], ['completed', t("已完成")], ...(view === 'orders' ? [['cancelled', t("已取消")]] : [])] as [

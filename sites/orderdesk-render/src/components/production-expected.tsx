@@ -3,6 +3,7 @@ import { FileSpreadsheet, RotateCcw, TriangleAlert, Check, ChevronDown, Calendar
 import { createProjection, lines, quantity } from '../../lib/production-expected.mjs';
 import { adopt, editMonth, parseAdopted, validEdits, type Edit } from '../../lib/production-adopted.mjs';
 import { readExpectedFile } from '../../lib/production-expected-import.mjs';
+import { useSharedPlan, type SharedDraft } from './production-shared';
 import './production-expected.css';
 
 type Series = number[];
@@ -62,7 +63,8 @@ function createView(snapshot:Snapshot) {
   const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
   const month = (i: number,zh: boolean) => zh ? (i+1)+'月' : labels[i];
   const storageKey = 'orderdesk.cn-dispatch.2027.v9';
-  const initial = () => ({fields:expected.cn.map(String), ready:true, basis:'expected'});
+  type Draft = {fields:string[]; ready:boolean; basis:SharedDraft['basis']};
+  const initial = ():Draft => ({fields:expected.cn.map(String), ready:true, basis:'expected'});
 
   const blankEdits = ():Edit[] => months.map(()=>({}));
   const auStorage = storageKey+'.adopted';
@@ -73,9 +75,9 @@ function createView(snapshot:Snapshot) {
     } catch { return {}; }
   }
 
-  function AdoptedRow({zh,daily,line,values,suggestion,applied,edits,save}:{
+  function AdoptedRow({zh,daily,line,values,suggestion,applied,edits,save,setInvalid}:{
     zh:boolean; daily:boolean; line:Line|'all'; values:Series; suggestion:Plan; applied:Applied;
-    edits:Edit[]; save:(next:Edit[])=>void;
+    edits:Edit[]; save:(next:Edit[])=>void; setInvalid:(invalid:boolean)=>void;
   }) {
     const [typing,setTyping] = useState<{i:number; value:string}|null>(null);
     const label = daily ? (zh?'采用日均':'My daily rate') : (zh?'采用月产量':'My monthly units');
@@ -83,6 +85,10 @@ function createView(snapshot:Snapshot) {
     const format = (n:number,d:number) => daily ? decimal(n/d) : String(n);
     const invalid = typing && typing.value!=='' &&
       parseAdopted(typing.value,daily?days[typing.i]:null)===null;
+    useEffect(()=>{
+      setInvalid(!!invalid);
+      return ()=>setInvalid(false);
+    },[invalid,setInvalid]);
     const update = (i:number, value:string) => {
       const text=value.normalize('NFKC').trim();
       setTyping({i,value:text});
@@ -105,15 +111,18 @@ function createView(snapshot:Snapshot) {
               aria-invalid={!!invalid&&typing?.i===i} className={changed?'v9-changed':''}
               title={(zh?'建议 ':'Suggested ')+format(auto,days[i])}
               onFocus={e=>e.target.select()} onChange={e=>update(i,e.target.value)}
-              onBlur={()=>setTyping(null)}
-              onKeyDown={e=>{if (e.key==='Enter') e.currentTarget.blur();}}/>
+              onBlur={()=>{ if (!invalid) setTyping(null); }}
+              onKeyDown={e=>{
+                if (e.key==='Enter') e.currentTarget.blur();
+                if (e.key==='Escape') setTyping(null);
+              }}/>
           </td>;
         })}
         <td>{daily?decimal(sum(values)/sum(days)):num(sum(values))}</td>
       </tr>
       {invalid&&<tr><td colSpan={9} className="v9-input-issue" role="alert">{zh?
-        (daily?'请输入非负数，最多两位小数。':'月产量请填非负整数。')+'无效输入不计入库存，暂用上次有效值。':
-        'Enter a non-negative '+(daily?'rate with up to two decimals.':'whole number.')+' Stock uses the last valid value.'}</td></tr>}
+        (daily?'请输入非负数，最多两位小数。':'月产量请填非负整数。')+'按 Esc 恢复上次有效值。':
+        'Enter a non-negative '+(daily?'rate with up to two decimals.':'whole number.')+' Press Esc to restore the last valid value.'}</td></tr>}
     </>;
   }
 
@@ -156,9 +165,9 @@ function createView(snapshot:Snapshot) {
     </tr>;
   }
 
-  function Output({zh,data,raw,suggestion,edits,save,mode,setMode,daily,setDaily}:Props & {
+  function Output({zh,data,raw,suggestion,edits,save,mode,setMode,daily,setDaily,setInvalid}:Props & {
     data:Applied; raw:Base; suggestion:Plan; edits:Edit[]; save:(next:Edit[])=>void;
-    mode:Mode; setMode:(m:Mode)=>void;
+    mode:Mode; setMode:(m:Mode)=>void; setInvalid:(invalid:boolean)=>void;
   }) {
     const [line,setLine] = useState<Line | 'all'>('all');
     const all = line==='all';
@@ -223,7 +232,7 @@ function createView(snapshot:Snapshot) {
         <Row name={daily?unitsLabel:rateLabel} values={advised} daily={!daily} kind="v9-suggestion v9-peer"/>
         <Row name={daily?rateLabel:unitsLabel} values={advised} daily={daily} kind="v9-suggestion v9-suggested"/>
         <AdoptedRow key={line+String(daily)+mode} zh={zh} daily={daily} line={line} values={actual}
-          suggestion={suggestion} applied={data} edits={edits} save={save}/>
+          suggestion={suggestion} applied={data} edits={edits} save={save} setInvalid={setInvalid}/>
         <Row name={daily?(zh?'采用月产量':'My monthly units'):(zh?'采用日均':'My daily rate')} values={actual} daily={!daily} kind="v9-rate"/>
         {data.manual&&<Row name={zh?'较建议':'vs suggestion'} values={actual.map((n:number,i:number)=>n-advised[i])} signed daily={daily} kind="v9-delta"/>}
         {adjusted&&!data.manual&&<Row name={zh?'较调平前':'vs before'} values={actual.map((n:number,i:number)=>n-before[i])} signed daily={daily} kind="v9-delta"/>}
@@ -310,7 +319,7 @@ function createView(snapshot:Snapshot) {
     </section>;
   }
 
-  function loadDraft() {
+  function loadDraft():Draft {
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
       if (Array.isArray(saved?.fields) && saved.fields.length === months.length &&
@@ -328,26 +337,54 @@ function createView(snapshot:Snapshot) {
       return 'balanced';
     });
     const [plans,setPlans] = useState(loadEdits);
+    const [localVersion] = useState(()=>{
+      try { return Number(sessionStorage.getItem(storageKey+'.revision')) || 0; }
+      catch { return 0; }
+    });
+    const [invalidAu,setInvalidAu] = useState(false);
+    const [loadKey,setLoadKey] = useState(0);
     const slot = draft.basis+'-'+mode;
     const edits = plans[slot] ?? blankEdits();
-    const save = (next:Edit[])=>{
-      const updated={...plans,[slot]:next};
-      setPlans(updated);
-      try { sessionStorage.setItem(auStorage,JSON.stringify(updated)); } catch {}
-    };
-    const selectMode = (next:Mode)=>{
-      setMode(next);
-      try { sessionStorage.setItem(auStorage+'.mode',next); } catch {}
-    };
+    const save = (next:Edit[])=>setPlans({...plans,[slot]:next});
     const [preview,setPreview] = useState<Record<string,string> | null>(null);
     const [inputStatus,setInputStatus] = useState<'idle'|'reading'|'error'>('idle');
     const input = useRef<HTMLInputElement>(null);
     const {fields, ready} = draft;
-    const current = fields.map((s:string,i:number)=> s==='' ? expected.cn[i] : quantity(s));
+    const current = fields.map((s:string,i:number)=>{
+      const n = s==='' ? expected.cn[i] : quantity(s);
+      return n!==null && n<=5000 ? n : null;
+    });
     const valid = !current.includes(null);
     const raw = valid ? project(current as number[],ready) : null;
     const suggestion = raw ? schedule(raw,mode) : null;
     const data = suggestion ? adopt(snapshot,suggestion,edits) : null;
+    const excessive = data?.output.findIndex(n=>n>5000) ?? -1;
+    const shared = useSharedPlan({
+      zh,localVersion,
+      value: data ? {cn:data.cn,ready,basis:draft.basis,mode,edits} : null,
+      initial: {cn:expected.cn,ready:true,basis:'expected',mode:'balanced',edits:blankEdits()},
+      blocked:invalidAu || excessive>=0,
+      importing:inputStatus==='reading' || !!preview,
+      load:latest=>{
+        setDraft({fields:latest.cn.map(String),ready:latest.ready,basis:latest.basis});
+        setMode(latest.mode);
+        setPlans({[latest.basis+'-'+latest.mode]:latest.edits});
+        setPreview(null);
+        setInputStatus('idle');
+        setInvalidAu(false);
+        setLoadKey(k=>k+1);
+      },
+    });
+    useEffect(()=>{
+      if (shared.loading || !valid) return;
+      try {
+        // Keep local alternatives only while their shared revision is current.
+        sessionStorage.setItem(storageKey,JSON.stringify({...draft,fields:draft.fields.map((s,i)=>s||String(expected.cn[i]))}));
+        sessionStorage.setItem(auStorage,JSON.stringify(plans));
+        sessionStorage.setItem(auStorage+'.mode',mode);
+        sessionStorage.setItem(storageKey+'.revision',String(shared.version));
+      } catch { /* Storage may be disabled. Saving to the server still works. */ }
+    },[shared.loading,shared.version,draft,plans,mode,valid]);
     const scenario = !data ? (zh?'待修正':'Check input') : data.preset==='expected' ? 'Expected' :
       data.preset==='upper' ? 'Upper' : (zh?'自定义试算':'Custom estimate');
     const change = data ? sum(data.difference) : 0;
@@ -355,11 +392,6 @@ function createView(snapshot:Snapshot) {
       setDraft(next);
       setPreview(null);
       if(inputStatus==='error') setInputStatus('idle');
-      try {
-        if (next.fields.every((s:string)=>s==='' || quantity(s)!==null)) {
-          sessionStorage.setItem(storageKey,JSON.stringify({...next,fields:next.fields.map((s:string,i:number)=>s||String(expected.cn[i]))}));
-        }
-      } catch { /* Keep editing in memory. */ }
     };
     const edit = (index:number,value:string) => {
       const next = [...fields];
@@ -375,6 +407,7 @@ function createView(snapshot:Snapshot) {
         setInputStatus('idle');
       } catch { setInputStatus('error'); }
     };
+    if (shared.loading) return <p className="pp-note" role="status">{zh?'正在读取共享生产计划…':'Loading shared production plan…'}</p>;
     return <div className="v9">
       <div className="v9-top">
         <strong><CalendarDays size={17}/>{zh?'2027 年 1–7 月':'Jan–Jul 2027'}</strong>
@@ -385,6 +418,10 @@ function createView(snapshot:Snapshot) {
         </div>
         <button className="v9-btn" type="button" onClick={()=>update(initial())}><RotateCcw size={14}/>{zh?'恢复 Expected':'Reset to Expected'}</button>
       </div>
+      {shared.toolbar}
+      {excessive>=0&&<p role="alert" className="v9-alert">{zh?
+        month(excessive,zh)+'澳洲各线产量合计超过 5,000 台。请调整后再保存。':
+        month(excessive,zh)+' AU output exceeds 5,000 units. Reduce the monthly total before saving.'}</p>}
       <div className="v9-kpis" aria-live="polite">
         <div><span>{zh?'澳洲原计划':'AU original plan'}</span><strong>{num(sum(totals(plan.au)))}</strong></div>
         <div><span>{data?.manual?(zh?'采用下线量':'My output'):(zh?'澳洲下线':'AU completions')} · {scenario}</span><strong>{data?num(sum(data.output)):'—'}</strong></div>
@@ -422,8 +459,8 @@ function createView(snapshot:Snapshot) {
         {data ? <p className="v9-note">{zh?
           '2026 年 12 月已发运 '+source.december+' 台，原计划 '+source.decemberPlan+' 台。12 月至次年 2 月累计 '+num(source.december+data.cn[0]+data.cn[1])+' 台，'+(data.dispatchGap===0?'与原计划一致。':'比原计划'+(data.dispatchGap>0?'少 ':'多 ')+num(Math.abs(data.dispatchGap))+' 台。'):
           'Dec 2026 shipped '+source.december+' of '+source.decemberPlan+' planned units. Dec–Feb total '+num(source.december+data.cn[0]+data.cn[1])+' ('+sign(-data.dispatchGap)+num(-data.dispatchGap)+' vs plan).'}
-          {' '}{zh?'清空恢复该月 Expected，填 0 表示不发运。修改仅在当前标签页生效。':'Clear a month to restore Expected. Enter 0 for no dispatches. Changes stay in this tab.'}</p>
-          : <p role="alert" className="v9-alert">{zh?'请输入 0 至 999,999,999 的整数。修正后将重新计算澳洲下线量。':'Enter a whole number from 0 to 999,999,999 to recalculate AU output.'}</p>}
+          {' '}{zh?'清空恢复该月 Expected，填 0 表示不发运。保存共享计划后，月度排产会采用这组数量。':'Clear a month to restore Expected. Enter 0 for no dispatches. Save to update the monthly schedule.'}</p>
+          : <p role="alert" className="v9-alert">{zh?'请输入 0 至 5,000 的整数。修正后将重新计算澳洲下线量。':'Enter a whole number from 0 to 5,000 to recalculate AU output.'}</p>}
         {data?.isUpper&&<label className="v9-ready"><input type="checkbox" checked={ready} onChange={e=>update({...draft,ready:e.target.checked})}/>
           {zh?'Upper 的 '+pending+' 台待核拖挂底盘能在 6 月 10 日前发运并于 7 月到厂':pending+' pending Towables ship by 10 June and arrive in July'}
           {data.missingChassis&&(zh?'　未到厂时，全期最多下线 '+num(sum(suggestion!.output))+' 台。':'　Without these arrivals, at most '+num(sum(suggestion!.output))+' units can finish.')}</label>}
@@ -432,7 +469,8 @@ function createView(snapshot:Snapshot) {
         {data.preset==='custom'&&<div className="v9-estimate" role="status">{zh?
           '自定义试算采用第 9 版的车型和到厂比例，按工作日调平受影响月份。7 月发运在本期后到厂。逐车排期仍需核对底盘、到厂日期和工序。':
           'Estimate using v9 line and receipt shares, balanced over affected workdays. July dispatches arrive after July. Confirm chassis, arrival dates and production slots before scheduling.'}</div>}
-        <Output zh={zh} daily={daily} setDaily={setDaily} data={data} raw={raw} mode={mode} setMode={selectMode} suggestion={suggestion} edits={edits} save={save}/>
+        <Output key={loadKey} zh={zh} daily={daily} setDaily={setDaily} data={data} raw={raw} mode={mode} setMode={setMode}
+          suggestion={suggestion} edits={edits} save={save} setInvalid={setInvalidAu}/>
         <div className="v9-equation">
           <span>{zh?'期初厂存':'Opening'} <b>{sum(Object.values(source.opening))}</b></span>+
           <span>{zh?'到厂':'Receipts'} <b>{num(sum(data.inbound))}</b></span>−
@@ -443,7 +481,7 @@ function createView(snapshot:Snapshot) {
       </>}
       <details className="v9-detail v9-panel"><summary><ChevronDown size={16}/>{zh?'计算口径和试算限制':'Method and limitations'}</summary>
         <div className="v9-method">{zh?<>
-          <p>建议值不受澳洲手填量影响。采用值按 Expected、Upper 和澳洲排产方式分别保存在当前标签页。修改国内发运量时，手填月份保持固定，其他月份跟随新建议。“全部沿用建议”会清除本方案全厂和分线的手填量。</p>
+          <p>“保存共享计划”会把当前方案的国内发运量和澳洲各线月产量一起保存。其他人可以查看和修改。未保存的试算仅在当前标签页有效，按 Expected、Upper 和澳洲排产方式分别保留。修改发运量时，手填月份保持固定，其他月份跟随新建议。“全部沿用建议”会清除本方案全厂和分线的手填量。</p>
           <p>国内生产按发运台数计，同一台车只计一次。澳洲按完工下线计，不含 NANO。期初已完工、已送店或在店的车辆不再占产能。</p>
           <p>Expected 和 Upper 采用第 9 版已选定的逐月排期。期初在途 {incoming} 台单独计入到厂，5 月发运中的 {snapshot.transport.advanceMay} 台拖挂已从 7 月到厂提前到 6 月。新增发运按约 50 天运输估算。</p>
           <p>“调平前”保留原排期。“均衡试算”把普通库存拖挂移到日均较低的月份，优先减轻年初降幅，保留客户车、在制车、受限库存及 SRM、SRV 的排期。按现有到厂量估算，不增加四周库存缺口。5 月减少的量按上半月前移估算。</p>
@@ -452,7 +490,7 @@ function createView(snapshot:Snapshot) {
           <p>逐车复核时，请确认运输、生产周期、门户排期及各车型的月度上限。待核车架的开关仅在 1–6 月发运量与 Upper 完全相同时适用。</p>
           <p>余缺为月末厂存减去随后 28 个自然日的下线需求，最后一列显示 7 月末余缺。原年度数据与本次试算独立。</p>
         </>:<>
-          <p>AU edits leave suggestions unchanged. This tab keeps separate plans for Expected, Upper and each scheduling method. Edited months stay fixed as CN dispatches change. Use all suggestions clears the current plan’s factory and line edits.</p>
+          <p>Save shared plan updates the current CN dispatches and AU line totals for everyone. This tab keeps separate drafts for Expected, Upper and each scheduling method. Edited months stay fixed as CN dispatches change. Use all suggestions clears the current plan’s factory and line edits.</p>
           <p>Count each CN dispatch once. Australian figures count factory completions, excluding NANO and vehicles already finished or at a dealer.</p>
           <p>Expected and Upper use the two saved v9 schedules. Receipts include {incoming} in transit and move {snapshot.transport.advanceMay} May Towable dispatches from July to June receipts. New shipments assume roughly 50 days in transit.</p>
           <p>Before shows the source schedule. Balanced reduces the initial drop and smooths daily rates by moving ordinary stock Towables. It protects customer, WIP, restricted and motorised slots and avoids increasing four-week deficits. May reductions come from the first half of the month.</p>

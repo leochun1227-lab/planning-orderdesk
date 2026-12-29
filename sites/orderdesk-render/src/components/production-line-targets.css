@@ -1,0 +1,11 @@
+.pl-targets {
+  display:flex; align-items:center; gap:8px 12px; overflow-x:auto; white-space:nowrap;
+  padding:9px 14px; background:#f3f9fc; border-bottom:1px solid #d5e2ee;
+  font-size:12px; color:#465f76; font-variant-numeric:tabular-nums;
+}
+.pl-targets a { display:inline-flex; align-items:center; gap:6px; color:#1f53a4; font-weight:600; text-decoration:none }
+.pl-targets a:last-child { margin-left:auto }
+.pl-targets a:hover { text-decoration:underline }
+.pl-targets span { display:flex; align-items:baseline; gap:5px; padding-left:12px; border-left:1px solid #cedde8 }
+.pl-targets b { font-size:14px; color:#006c5e }
+.pl-targets small { font-size:11px; color:#974b0b }

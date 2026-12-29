@@ -2,6 +2,7 @@ import { readApiResponse } from '../../lib/api-response.mjs';
 // 产线: the Dealer Portal production board groups, with our own dates (Longtree CN finish, AU finish forecast from the
 // Portal Production & dispatch plan), plus live facts per vehicle: Longtree node dates, AU factory station, SAP GR/GI.
 // Data: /api/production-line (read-only).
+import './production-line-targets.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { exportProductionLine } from './excel-export';
@@ -51,7 +52,8 @@ type DealerSummary = { slug: string; name: string; target: number; yard: { stock
   sold: number; projected: number; need: number; stockPicked: number; stockAvailable: number; customerPicked: number };
 type Dealership = { deliveredBy: string; lockedLast: string; size: number; picked: number; customers: number; offsetDays: number; months: number; targetSource: string; dealers: DealerSummary[] };
 type AdjustmentApplication = { enabled: boolean; requested: boolean; status: string; id: string | null; inputToken: string; planId: string | null; canApply: boolean; summary: { cancellations: number; delays: number; reallocations: number } | null; basis: { cancelled: number; shifted: number; reallocated: number; rollingBoundary: string } | null };
-type Payload = { stockAdjustments?: AdjustmentApplication; balanced?: BalancedRolling; stockRolling?: { status: string; admitted: string[]; requested: string[] }; dealership?: Dealership | null; crmDone?: string[]; auForecast?: AuForecastSummary | null; campervanWeeksError?: string; cnForecast?: { field: string; count: number }; plan?: { name: string; source?: string; fallback?: boolean; files: string[]; activeUntil: string; count: number } | null; today: string; counts: Record<string, number>; completed: number; averages: Record<string, { days: number | null; count: number }>; rows: Row[]; groups: Group[]; stages: { id: string; zh: string; en: string; group: string }[]; refreshing?: boolean; sources: Record<string, { at: string; error: string; count: number; configured: boolean }> };
+type LineTarget = { month:string; au:number; count:number; Towable:number; SRM:number; SRV:number };
+type Payload = { sharedPlan?: {version:number; savedAt:string; targets:LineTarget[]}; stockAdjustments?: AdjustmentApplication; balanced?: BalancedRolling; stockRolling?: { status: string; admitted: string[]; requested: string[] }; dealership?: Dealership | null; crmDone?: string[]; auForecast?: AuForecastSummary | null; campervanWeeksError?: string; cnForecast?: { field: string; count: number }; plan?: { name: string; source?: string; fallback?: boolean; files: string[]; activeUntil: string; count: number } | null; today: string; counts: Record<string, number>; completed: number; averages: Record<string, { days: number | null; count: number }>; rows: Row[]; groups: Group[]; stages: { id: string; zh: string; en: string; group: string }[]; refreshing?: boolean; sources: Record<string, { at: string; error: string; count: number; configured: boolean }> };
 
 const EXEC = ['transport', 'au', 'sea', 'cn'];
 const STAGE_TONE: Record<string, string> = { cn: '#b35c00', sea: '#1971c2', au: '#2b8a3e', done: '#5c677d' };
@@ -215,6 +217,17 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setApplying(false); }
   }
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const checkPlan = async () => {
+      if (!data || busy || applying) return;
+      try {
+        const r = await fetch('/api/production-planning/shared',{cache:'no-store'});
+        if (r.ok && (await r.json()).version !== (data.sharedPlan?.version ?? 0)) void load();
+      } catch { /* Keep the last loaded line on a transient network failure. */ }
+    };
+    window.addEventListener('focus',checkPlan);
+    return () => window.removeEventListener('focus',checkPlan);
+  },[data,busy,applying]);
   const groups = data?.groups || [];
   const groupOf = (id: string) => groups.find(g => g.id === id);
   const stageName = (id?: string) => { const s = data?.stages.find(x => x.id === id); return s ? (zh ? s.zh : s.en) : ''; };
@@ -409,6 +422,16 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
       {card(['customers', 'processing'], Layers, zh ? '03 · 订单处理' : '03 · Orders', `${zh ? '库存订单池' : 'Stock order pool'} ${counts.customers ?? 0} · ${zh ? '处理中订单' : 'Orders in progress'} ${counts.processing ?? 0}`, 'customers')}
       <div className="pl-band static"><div><span>{zh ? '已排除已发运' : 'Dispatched (excluded)'}</span><strong>{(data?.completed ?? 0).toLocaleString()}</strong><p>{rows.filter(r => !r.build && !r.planningRequest).length.toLocaleString()} {zh ? '条未发运车辆' : 'open vehicles'}{data?.crmDone?.length ? <span title={data.crmDone.join(', ')}> · {zh ? `CRM 已完工移出 ${data.crmDone.length}` : `CRM finished removed ${data.crmDone.length}`}</span> : null}</p></div></div>
     </div>
+    {data?.sharedPlan && <div className="pl-targets">
+      <a href="#production-planning"><CalendarDays size={16}/>{zh?'澳洲下线目标':'AU targets'}</a>
+      {data.sharedPlan.targets.map(t => <span key={t.month}
+        title={t.month+' · Towable '+t.Towable+' · SRM '+t.SRM+' · SRV '+t.SRV}>
+        {zh?Number(t.month.slice(-2))+' 月':new Date(t.month+'-01T12:00Z').toLocaleString('en-AU',{month:'short'})}
+        <b>{t.au}</b>
+        {t.count!==t.au && <small>{zh?'已排 ':'Assigned '}{t.count}</small>}
+      </span>)}
+      <a href="#monthly-schedule">{zh?'当月与下月排程':'Monthly schedule'} ↗</a>
+    </div>}
     <div className="pl-tabs" role="tablist">
       {groups.map(x => { const on = group === x.id && !searching;
         return <button key={x.id} role="tab" aria-selected={on} className={`pl-tab ${x.id} ${on ? 'on' : ''}`} onClick={() => pick(x.id)}>{zh ? x.zh : x.en}<b>{(counts[x.id] ?? 0).toLocaleString()}</b></button>; })}
