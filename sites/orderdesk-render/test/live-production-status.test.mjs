@@ -44,8 +44,8 @@ test('a run: only evidence changes a status, and only forwards unless the AU sys
     order('SRC11', ''),                               // locked line → stays blank
     order('SRC12', 'Finished', { status: 'completed' }),
     order('SRC13', 'Van Arrived', { status: 'cancelled' }),
-    order('SRV14', ''), order('SRM15', 'Van Arrived'),    // SRV / SRM: SAP / AU data is not used; SRM15 has a status → kept
-    order('SRV18', ''), order('SRM19', ''), order('SRM20', 'Van Arrived'),   // blank SRV / SRM filled from Longtree only
+    order('SRV14', ''), order('SRM15', 'Van Arrived'),    // no AU location, SAP alone does not change SRV / SRM
+    order('SRV18', ''), order('SRM19', ''), order('SRM20', 'Van Arrived'),   // Longtree only fills blanks
     order('SRC16', 'Production Commenced Regent'),    // same as live → nothing
     order('SRC17', 'finished'),                       // Finished, however it is written, stays
   );
@@ -68,6 +68,32 @@ test('a run: only evidence changes a status, and only forwards unless the AU sys
   ]);
   assert.deepEqual(planProductionStatus(state, { rows: [], sap: new Map(), prod: new Map(), today }), [], 'no source data: nothing changes, nothing is blanked');
   assert.ok(statusRank('Finished') > statusRank('ready for dispatch') && statusRank('') === 0 && statusRank('PO sent to LT') === 0);
+});
+
+test('SRM and SRV follow AU locations even with older values, without completing orders or changing locked statuses', () => {
+  const state = stateOf(
+    order('SRM1', 'Van on the sea', {chassis:'SRM-1'}),
+    order('SRM2', 'Van Arrived'), order('SRV3', 'Production Commenced Regent'),
+    order('SRV4', 'Ready for Dispatch'), order('SRV5', 'Van on the sea'),
+    order('SRM6', 'Finished'), order('SRV7', 'Van Arrived', {status:'cancelled'}),
+    order('SRM8', 'Van on the sea', {status:'completed'}), order('SRM9','Van Arrived'),
+    order('SRV10', ''), order('SRM11','Van on the sea'),
+  );
+  const prod = new Map(Object.entries({SRM1:'production',SRM2:' QC ',SRV3:'Transport',SRV4:'qc',SRV5:'received',
+    SRM6:'received',SRV7:'production',SRM8:'qc',SRM9:'unknown',SRV10:'pre-assembly',SRM11:'caravan-store'})
+    .map(([id,location])=>[id,{location}]));
+  const options = {prod,today,rows:[row('SRM1','sea'),row('SRM9','cn'),row('SRV10','sea')]};
+  const plan = planProductionStatus(state,options);
+  assert.deepEqual(plan.map(p=>[p.id,p.after]),[
+    ['SRM1','Production Commenced Regent'],['SRM2','Production Commenced Regent'],
+    ['SRV3','Ready for Dispatch'],['SRV4','Production Commenced Regent'],
+    ['SRV5','Van Arrived'],['SRV10','Van Arrived'],['SRM11','Van Arrived'],
+  ]);
+  const result = applyProductionStatus(state,plan);
+  assert.equal(result.finished,0);
+  assert.equal(result.state.orders.SRV3.status,'active');
+  assert.ok(Object.values(result.state.events).every(e=>e.statusFrom==='auLocation'));
+  assert.deepEqual(planProductionStatus(result.state,options),[]);
 });
 
 test('applying: status and completion are written with a bookkeeping event; pure and repeatable', () => {
