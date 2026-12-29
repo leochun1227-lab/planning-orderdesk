@@ -123,3 +123,17 @@
   .v9-level {padding-inline:12px}
   .v9-level .v9-options button {padding-inline:7px}
 }
+.v9-adopt-tools {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 16px;background:#f6f9fc;border-top:1px solid #e3eaf1;font-size:12px;color:var(--caption)}
+.v9 .v9-adopt-tools .v9-btn {min-height:27px;padding-block:4px}
+.v9 .v9-adopt-tools button:disabled {opacity:.5;cursor:default}
+.v9 table .v9-suggestion>:is(td,th) {color:#395779;background:#f8fafd}
+.v9 table .v9-suggested>:is(td,th) {font-weight:600}
+.v9 .v9-adopted input.v9-changed {background:#edf4ff;border-color:#6093cc;color:#144c90}
+.v9 table .v9-input-issue:first-child {color:#9b391c;background:#fff2ed;white-space:normal;padding:6px 12px}
+.v9 .v9-stock-note {background:#f7fbfc}
+@media(max-width:650px) {
+  .v9-adopt-tools {padding-inline:10px}
+}
+@media print {
+  .v9-adopt-tools {display:none}
+}
