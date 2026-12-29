@@ -594,7 +594,7 @@ export const motorhomeFinishDay = start => addDays(start, MOTORHOME_AU_DAYS);
 const AU_STAGE = { qc: 0, production: 1, 'pre-assembly': 2, received: 3 };
 const auLocation = r => String(r.live?.location || r.production?.location || '').trim().toLowerCase();
 const CRM_DONE = new Set(['Finished', 'Ready for Dispatch']);
-export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, dealers = [], preparedBasis = null) {
+export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, dealers = [], preparedBasis = null, planTowables = null) {
   const slots = { towable: [], srm: [], srv: [] };
   for (const d of [...capacity.keys()].filter(d => d >= today).sort()) for (const k of Object.keys(slots)) for (let i = 0; i < capacity.get(d)[k]; i++) slots[k].push([d, capacity.get(d)[k]]);
   // Queue: AU production (by line progress) → shipping (by ETA) → China production → locked → rolling.
@@ -609,6 +609,15 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
   const used = { towable: 0, srm: 0, srv: 0 }, summary = { towable: 0, srm: 0, srv: 0, overflow: 0, notInPortal: 0 };
   // Both the Portal week and the monthly SRM/SRV fallback book a start. Towable slots book a finish.
   const fixedWeeks = rows.some(r => r.portalWeek !== undefined);
+  let assignments;
+  if (planTowables) {
+    const towable = queue.filter(r => capacityKind(r.model) === 'towable');
+    assignments = planTowables(towable,slots.towable);
+    const seq = r => assignments.get(r) ?? Infinity;
+    towable.sort((a,b) => seq(a)-seq(b));
+    let i = 0;
+    for (const [pos,r] of queue.entries()) if (capacityKind(r.model) === 'towable') queue[pos] = towable[i++];
+  }
   if (!preparedBasis) for (const [order, r] of queue.entries()) {
     const kind = capacityKind(r.model), motorhome = kind !== 'towable';
     const fixed = motorhome && fixedWeeks;
@@ -616,6 +625,10 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
     if (fixed) {
       day = r.portalWeek || '';
       perDay = capacity.get(day)?.[kind] || 0;
+    } else if (!motorhome && assignments) {
+      const index = assignments.get(r);
+      [day,perDay] = slots.towable[index] || ['',0];
+      if (day) used.towable = index+1;
     } else {
       if (r.group === 'rolling' && r.rollingNotBefore) {
         while (slots[kind][used[kind]] && slots[kind][used[kind]][0] < r.rollingNotBefore) used[kind]++;
@@ -661,7 +674,11 @@ export function forecastAuFinish(rows, capacity, today, inventoryBasis = null, d
     const waiting = !r.auActual && (r.group === 'au' ? location === 'received'
       : !['pre-assembly', 'production', 'qc', 'transport'].includes(location));
     if (f.kind === 'towable') {
+      if (waiting && r.towablePick?.earliest) {
+        while (slots.towable[nextStart]?.[0] < r.towablePick.earliest) nextStart++;
+      }
       r.auStart = waiting ? slots.towable[nextStart++]?.[0] || '' : r.auActual || '';
+      if (assignments && !r.auEnd && waiting) r.auStart = '';
       if (waiting && r.auStart === today) summary.towableStartsToday++;
     }
     // Keep the motorhome slot internally even if the vehicle has already started.

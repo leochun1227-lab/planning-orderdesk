@@ -2,6 +2,7 @@ import { dayInSydney, displayChassis, normalizeChassis } from './order-engine.mj
 import { capacityKind, dailyCapacity, loadWorkCalendar } from './build-plan.mjs';
 import { forecastAuFinish, motorhomeFinishDay, sortLineRows } from './production-line.mjs';
 import { confirmedMotorhomeDispatch, FINISHED } from './live-production-status.mjs';
+import { planTowableSlots } from './towable-plan.mjs';
 
 const calendar = loadWorkCalendar();
 const dispatchMonth = '2026-12';
@@ -105,7 +106,7 @@ function indexVehicles(line,state,sources) {
 // The Portal books motorhome starts by chassis. Their existing +25 day finish
 // is fixed. Fit the remaining factory completions to VIC working days, leaving
 // all other months and the cached Portal maps untouched.
-function applyTargets(line,sources,index,targets) {
+function applyTargets(line,sources,index,targets,planning) {
   const reserved = new Map();
   function reserve(day) {
     const month = monthOf(day);
@@ -124,7 +125,17 @@ function applyTargets(line,sources,index,targets) {
   }
   for (const [date,c] of daily) capacity.set(date,{...c,...capacity.get(date),towable:c.towable});
   const eligible = [...index.queue.values()];
-  const forecast = forecastAuFinish(eligible,capacity,line.today);
+  const orderTypes = new Map();
+  for (const row of sources.board?.rows || []) {
+    if (String(row.customer || '').trim()) orderTypes.set(key(row),row.customer);
+  }
+  for (const r of eligible) if (!String(r.customer || '').trim() && orderTypes.has(key(r))) {
+    r.customer = orderTypes.get(key(r));
+  }
+  const months = new Map([...quantities].filter(([month]) => month >= monthOf(line.today)
+    && month !== dispatchMonth && planning.keys.has(month)).map(([month,q]) => [month,q.towable]));
+  const assign = months.size ? (rows,slots) => planTowableSlots(rows,slots,{...planning,months,today:line.today}) : null;
+  const forecast = forecastAuFinish(eligible,capacity,line.today,null,[],null,assign);
   for (const row of line.rows) {
     if (!groups.has(row.group) || index.queue.get(key(row)) === row || isNano(row)) continue;
     row.auEnd = '';
@@ -140,11 +151,24 @@ function applyTargets(line,sources,index,targets) {
   }) };
 }
 
-export function monthlyProduction({ line:original, sources, state, targets, version, savedAt, dispatch=[] }) {
+export function scheduleMonths(today,dispatch) {
+  const now = monthOf(today);
+  const next = new Date(now+'-01T00:00:00Z');
+  next.setUTCMonth(next.getUTCMonth()+1);
+  const keys = new Set([now,monthOf(next.toISOString())]);
+  if (dispatch.length) { keys.add(dispatchMonth); keys.add('2027-01'); }
+  return [...keys].sort();
+}
+
+export function monthlyProduction({ line:original, sources, state, targets, version, savedAt, dispatch=[], towable={version:0,plans:{}} }) {
   const line = { ...original, rows:original.rows.map(row => ({...row})) };
   const index = indexVehicles(line,state,sources);
   const { lookup,orders,queue,produced } = index;
-  if (targets?.length) applyTargets(line,sources,index,targets);
+  const monthsShown = scheduleMonths(line.today,dispatch);
+  const reports = new Map();
+  if (targets?.length) applyTargets(line,sources,index,targets,{
+    keys:new Set([...monthsShown,...Object.keys(towable.plans)]), productionVersion:version, saved:towable,reports,
+  });
   const roster = new Set(dispatch);
   const vehicle = (id,month) => {
     const r = lookup.get(id), o = orders.get(id), p = sources.prod?.get(id);
@@ -153,7 +177,8 @@ export function monthlyProduction({ line:original, sources, state, targets, vers
     const finished = isFinished(status);
     return {
       chassis:o?.chassis || r?.chassis || displayChassis(id),
-      model:o?.model || r?.model || '', dealer:o?.dealer || r?.dealer || '',
+      model:o?.model || r?.model || '', dealer:r?.towablePick ? r.dealer : o?.dealer || r?.dealer || '',
+      ...(reports.has(month) && r?.towablePick ? { pick:r.towablePick } : {}),
       kind:kind(id,r || o), finished, status, location:p?.location || r?.live?.location || '',
       dispatchDate, actualDate:transportDate(p,line.today), finishDate:finished ? '' : queue.get(id)?.auEnd || '',
       matched:!!(o || r || p), carryover:month > dispatchMonth && roster.has(id),
@@ -164,12 +189,7 @@ export function monthlyProduction({ line:original, sources, state, targets, vers
   for (const [id,r] of queue) if (r.auEnd) selected.set(id,monthOf(r.auEnd));
   const scheduled = month => [...selected].filter(([,m]) => m === month).map(([id]) => vehicle(id,month))
     .sort((a,b) => (a.finishDate || '9999').localeCompare(b.finishDate || '9999') || a.chassis.localeCompare(b.chassis));
-  const now = monthOf(line.today);
-  const next = new Date(now+'-01T00:00:00Z');
-  next.setUTCMonth(next.getUTCMonth()+1);
-  const keys = new Set([now,monthOf(next.toISOString())]);
-  if (dispatch.length) { keys.add(dispatchMonth); keys.add('2027-01'); }
-  const months = [...keys].sort().map(month => {
+  const months = monthsShown.map(month => {
     if (month === dispatchMonth && dispatch.length) {
       const vehicles = dispatch.map(id => vehicle(id,month));
       return { month,source:'dispatch',target:vehicles.length,cn:null,lines:totals(vehicles),vehicles };
@@ -179,11 +199,12 @@ export function monthlyProduction({ line:original, sources, state, targets, vers
     const base = line.buildPlan?.months.find(m => m.month === month);
     return {
       month, source:t ? (version ? 'saved' : 'suggestion') : 'line',
+      towable:reports.get(month),
       target:t?.au ?? base?.total ?? vehicles.length, cn:t?.cn ?? null,
       lines:t ? { Towable:t.Towable, SRM:t.SRM, SRV:t.SRV } : totals(vehicles), vehicles,
     };
   });
-  if (version) line.sharedPlan = { version, savedAt, targets:targets.map(t => {
+  if (targets && (version || towable.version)) line.sharedPlan = { version, savedAt, towableVersion:towable.version, targets:targets.map(t => {
     const assigned = totals([...selected].filter(([,m])=>m===t.month)
       .map(([id])=>({kind:kind(id,lookup.get(id)||orders.get(id))})));
     return { ...t, assigned, count:assigned.Towable+assigned.SRM+assigned.SRV };

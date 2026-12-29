@@ -53,7 +53,7 @@ type DealerSummary = { slug: string; name: string; target: number; yard: { stock
 type Dealership = { deliveredBy: string; lockedLast: string; size: number; picked: number; customers: number; offsetDays: number; months: number; targetSource: string; dealers: DealerSummary[] };
 type AdjustmentApplication = { enabled: boolean; requested: boolean; status: string; id: string | null; inputToken: string; planId: string | null; canApply: boolean; summary: { cancellations: number; delays: number; reallocations: number } | null; basis: { cancelled: number; shifted: number; reallocated: number; rollingBoundary: string } | null };
 type LineTarget = { month:string; au:number; count:number; Towable:number; SRM:number; SRV:number };
-type Payload = { sharedPlan?: {version:number; savedAt:string; targets:LineTarget[]}; stockAdjustments?: AdjustmentApplication; balanced?: BalancedRolling; stockRolling?: { status: string; admitted: string[]; requested: string[] }; dealership?: Dealership | null; crmDone?: string[]; auForecast?: AuForecastSummary | null; campervanWeeksError?: string; cnForecast?: { field: string; count: number }; plan?: { name: string; source?: string; fallback?: boolean; files: string[]; activeUntil: string; count: number } | null; today: string; counts: Record<string, number>; completed: number; averages: Record<string, { days: number | null; count: number }>; rows: Row[]; groups: Group[]; stages: { id: string; zh: string; en: string; group: string }[]; refreshing?: boolean; sources: Record<string, { at: string; error: string; count: number; configured: boolean }> };
+type Payload = { sharedPlan?: {version:number; towableVersion?:number; savedAt:string|null; targets:LineTarget[]}; stockAdjustments?: AdjustmentApplication; balanced?: BalancedRolling; stockRolling?: { status: string; admitted: string[]; requested: string[] }; dealership?: Dealership | null; crmDone?: string[]; auForecast?: AuForecastSummary | null; campervanWeeksError?: string; cnForecast?: { field: string; count: number }; plan?: { name: string; source?: string; fallback?: boolean; files: string[]; activeUntil: string; count: number } | null; today: string; counts: Record<string, number>; completed: number; averages: Record<string, { days: number | null; count: number }>; rows: Row[]; groups: Group[]; stages: { id: string; zh: string; en: string; group: string }[]; refreshing?: boolean; sources: Record<string, { at: string; error: string; count: number; configured: boolean }> };
 
 const EXEC = ['transport', 'au', 'sea', 'cn'];
 const STAGE_TONE: Record<string, string> = { cn: '#b35c00', sea: '#1971c2', au: '#2b8a3e', done: '#5c677d' };
@@ -222,7 +222,11 @@ export default function ProductionLineView({ zh, onOpenOrder, exportSlot }: { zh
       if (!data || busy || applying) return;
       try {
         const r = await fetch('/api/production-planning/shared',{cache:'no-store'});
-        if (r.ok && (await r.json()).version !== (data.sharedPlan?.version ?? 0)) void load();
+        if (r.ok) {
+          const plan = await r.json();
+          if (plan.version !== (data.sharedPlan?.version ?? 0) ||
+              (plan.towableVersion ?? 0) !== (data.sharedPlan?.towableVersion ?? 0)) void load();
+        }
       } catch { /* Keep the last loaded line on a transient network failure. */ }
     };
     window.addEventListener('focus',checkPlan);

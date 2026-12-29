@@ -17,7 +17,8 @@ import { loadCnCalendar } from '../lib/cn-calendar.mjs';
 import { productionPlanning } from '../lib/production-planning.mjs';
 import { readProductionScenario } from './production-scenario.mjs';
 import { createSharedProduction, suggestedTargets } from './shared-production.mjs';
-import { monthlyProduction, readDispatch } from '../lib/monthly-schedule.mjs';
+import { monthlyProduction, readDispatch, scheduleMonths } from '../lib/monthly-schedule.mjs';
+import { createTowablePlans, cleanTowableRules } from './towable-plans.mjs';
 import { planOrderlistSync, applyOrderlistSync, revertOrderlistSync, orderlistSyncWorkbook } from '../lib/orderlist-sync.mjs';
 import { dealerCustomerView, editDealerCustomer, pendingPortalCustomerEdits, applyPortalCustomerEdits, DEALER_PORTAL_BY } from '../lib/dealer-customers.mjs';
 import { buildScheduleChangeLog } from '../lib/schedule-change-log.mjs';
@@ -225,8 +226,14 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     }
   });
   const sharedProduction = createSharedProduction({ firebase,store,env });
+  const towablePlans = createTowablePlans({firebase,store});
+  const planningTargets = shared => shared.targets || (env.ORDERDESK_PRODUCTION_SCENARIO
+    ? suggestedTargets(readProductionScenario(env.ORDERDESK_PRODUCTION_SCENARIO)) : null);
   app.get('/api/production-planning/shared', async () => {
-    try { return json(await sharedProduction.read()); }
+    try {
+      const [shared,towable] = await Promise.all([sharedProduction.read(),towablePlans.read()]);
+      return json({...shared,towableVersion:towable.version});
+    }
     catch { return json({ error:'共享计划暂时无法读取 / Shared plan unavailable' },503); }
   });
   app.post('/api/production-planning/shared', async c => {
@@ -243,15 +250,50 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   });
   // Apply the shared plan to the Orderdesk forecast only. Viewing or saving a
   // plan never writes the Dealer Portal, SAP, stock simulations or order status.
+  async function monthlyContext(refresh) {
+    const [ctx,shared,towable] = await Promise.all([currentLine(refresh),sharedProduction.read(),towablePlans.read()]);
+    return { ...ctx,...shared,towable,targets:planningTargets(shared),line:productionLineDisplay(ctx.line),
+      dispatch:readDispatch(env.ORDERDESK_DECEMBER_CHASSIS) };
+  }
   app.get('/api/monthly-schedule', async c => {
+    try { return json(monthlyProduction(await monthlyContext(c.req.query('refresh') === '1')).schedule); }
+    catch { return json({ error:'月度排程读取失败，请重试。 / Monthly schedule unavailable.' },503); }
+  });
+  app.post('/api/monthly-schedule/towable', async c => {
+    if (!originOk(c)) return json({ error:'请求来源无效 / Invalid origin' },403);
+    if (!/^application\/json\b/i.test(c.req.header('content-type') || '')) return json({error:'Expected JSON'},415);
+    let body;
+    try { body = await planningBody(c); }
+    catch { return json({error:'请求无效 / Invalid request'},400); }
     try {
-      const [ctx, shared] = await Promise.all([currentLine(c.req.query('refresh') === '1'),sharedProduction.read()]);
-      const targets = shared.targets || (env.ORDERDESK_PRODUCTION_SCENARIO
-        ? suggestedTargets(readProductionScenario(env.ORDERDESK_PRODUCTION_SCENARIO)) : null);
-      const dispatch = readDispatch(env.ORDERDESK_DECEMBER_CHASSIS);
-      const { schedule } = monthlyProduction({ ...ctx, ...shared, line:productionLineDisplay(ctx.line), targets, dispatch });
+      const {action,month,version,productionVersion} = body || {};
+      const rules = cleanTowableRules(body?.rules,month);
+      if (!['preview','save'].includes(action) || ![version,productionVersion].every(v => Number.isSafeInteger(v) && v >= 0))
+        return json({error:'计划参数无效 / Invalid plan'},400);
+      const ctx = await monthlyContext(false);
+      if (!ctx.targets?.some(t => t.month === month) || month < ctx.line.today.slice(0,7)
+        || !scheduleMonths(ctx.line.today,ctx.dispatch).includes(month))
+        return json({error:'该月份不可编辑 / Month unavailable'},400);
+      if (ctx.version !== productionVersion || ctx.towable.version !== version)
+        return json({error:'计划已更新，请刷新 / Plan updated, please refresh'},409);
+      const prior = ctx.towable.plans[month];
+      ctx.towable.plans[month] = { rules,preview:true,savedAt:prior?.savedAt || null };
+      const {schedule} = monthlyProduction(ctx);
+      if (action === 'save') {
+        if ((await sharedProduction.read()).version !== productionVersion)
+          return json({error:'生产计划已更新，请刷新 / Production plan updated, please refresh'},409);
+        const saved = await towablePlans.save({month,version,rules});
+        for (const m of schedule.months) if (m.towable) {
+          m.towable.version = saved.version;
+          m.towable.preview = false;
+          m.towable.savedAt = saved.plans[m.month]?.savedAt || null;
+        }
+      }
       return json(schedule);
-    } catch { return json({ error:'月度排程读取失败，请重试。 / Monthly schedule unavailable.' },503); }
+    } catch (e) {
+      if ([409,400].includes(e?.status)) return json({error:e.message},e.status);
+      return json({error:'Towable 排程暂时不可用 / Towable schedule unavailable'},503);
+    }
   });
   app.get('/api/production-planning', async c => {
     try {
@@ -271,9 +313,10 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   });
   app.get('/api/production-line', async c => {
     try {
-      const [ctx, shared] = await Promise.all([currentLine(c.req.query('refresh') === '1'),sharedProduction.read()]);
+      const [ctx,shared,towable] = await Promise.all([currentLine(c.req.query('refresh') === '1'),sharedProduction.read(),towablePlans.read()]);
       const { sources, rolling, balanced, stockAdjustments } = ctx;
-      const line = shared.targets ? monthlyProduction({ ...ctx, ...shared }).line : ctx.line;
+      const line = shared.targets || towable.version
+        ? monthlyProduction({ ...ctx,...shared,towable,targets:planningTargets(shared) }).line : ctx.line;
       // Display-only additions (after every plan fingerprint is taken): SAP Plan / Production order and the Melbourne-port reading.
       const display = productionLineDisplay(line), orders = await sapOrders.current(), today = dayInSydney(new Date());
       display.rows = display.rows.map(r => r.empty || !r.chassis ? r : { ...r, sapOrder: sapOrderView(orders.rows.get(normalizeChassis(r.chassis))), port: r.group === 'sea' ? portStatus(r.live?.ship, today) : undefined });

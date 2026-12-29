@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, RefreshCw, Search, X } from 'lucide-react';
 import { readApiResponse } from '../../lib/api-response.mjs';
+import TowablePlanner, {type TowablePlan} from './towable-planner';
 import './monthly-schedule.css';
 
 type Vehicle = {
   chassis: string; model: string; dealer: string; kind: string; status: string;
   location: string; finishDate: string; actualDate: string; dispatchDate: string;
   finished: boolean; matched: boolean; carryover: boolean;
+  pick?: {reason:'customer'|'stock'|'dealer'|'fill'; orderType:'customer'|'stock'; modelGroup:string; eta:string; arrived:boolean};
 };
 type Month = {
   month: string; source: 'dispatch' | 'saved' | 'suggestion' | 'line';
   target: number; cn: number | null; lines: Record<string, number>; vehicles: Vehicle[];
+  towable?: TowablePlan;
 };
 type Schedule = { today: string; version: number; savedAt: string | null; months: Month[] };
-type Filter = 'all' | 'remaining' | 'finished' | 'carry' | 'unmatched';
+type Filter = 'all' | 'remaining' | 'finished' | 'carry' | 'unmatched' | 'customer' | 'stock' | 'fill';
 
 const number = (n: number) => n.toLocaleString('en-AU');
 const day = (s: string) => /^\d{4}-\d\d-\d\d/.test(s) ? s.slice(0,10).split('-').reverse().join('/') : '—';
@@ -24,7 +27,9 @@ function monthName(ym: string, zh: boolean) {
 const norm = (s: string) => s.toLowerCase().replace(/[\s-]/g, '');
 const finished = (vehicles: Vehicle[]) => vehicles.filter(v => v.finished).length;
 
-function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null; zh: boolean }) {
+function MonthView({plan,savedAt,zh,onSchedule,onDirty}: {
+  plan:Month; savedAt:string|null; zh:boolean; onSchedule:(data:Schedule)=>void; onDirty:(dirty:boolean)=>void;
+}) {
   const [query, search] = useState('');
   const [filter, select] = useState<Filter>('all');
   const [line, setLine] = useState('');
@@ -32,7 +37,7 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
   const description = {
     dispatch: zh ? '下线计划清单' : 'Dispatch roster',
     saved: zh ? '已保存的生产计划' : 'Saved production plan',
-    suggestion: zh ? '建议排程 · 未保存' : 'Suggested schedule · not saved',
+    suggestion: zh ? '全厂产量采用建议值' : 'Suggested plant target',
     line: zh ? '产线排程' : 'Production line',
   }[source];
   const done = finished(vehicles);
@@ -54,15 +59,23 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
   const counts = new Map(kinds.map(k => [k, vehicles.filter(v => v.kind === k).length]));
   const mixChanged = kinds.some(k => counts.get(k) !== lines[k]);
   const key = norm(query);
+  const reasons = {customer:'Customer',stock:zh?'Stock · 车系':'Stock · Range',
+    dealer:zh?'Stock · 门店':'Stock · Dealer',fill:zh?'Stock · 顺延补位':'Stock · Auto-fill'};
+  const columns = zh ? ['底盘号','进度','车型','经销商','生产状态','当前位置','预计下线','实际下线','澳洲发运'] :
+    ['Chassis','Progress','Model','Dealer','Production status','Location','Forecast finish','Actual finish','AU dispatch'];
+  if (plan.towable) columns.splice(4,0,zh?'排入原因':'Selection', 'ETA');
   const pool = vehicles.filter(v => (!line || v.kind === line) && (!key ||
     [v.chassis, v.dealer, v.model, v.location, v.status, v.dispatchDate,
+      v.pick?.modelGroup, v.pick?.eta, v.pick && reasons[v.pick.reason],
       v.dispatchDate && day(v.dispatchDate), v.dispatchDate && 'Dispatched 已发运'].some(s => norm(s || '').includes(key))));
   const filters: [Filter, string, (v: Vehicle) => boolean][] = [
     ['all', zh ? '全部' : 'All', () => true],
     ['remaining', zh ? '剩余' : 'Remaining', v => !v.finished],
     ['finished', 'Finished', v => v.finished],
   ];
-  if (carry) filters.push(['carry', zh ? '12 月顺延' : 'From December', v => v.carryover]);
+  if (plan.towable) filters.push(['customer','Customer',v => v.pick?.orderType === 'customer'],
+    ['stock','Stock',v => v.pick?.orderType === 'stock'],['fill',zh?'顺延补位':'Auto-fill',v => v.pick?.reason === 'fill']);
+  if (carry) filters.push(['carry', zh ? '12 月清单' : 'December list', v => v.carryover]);
   if (unmatched) filters.push(['unmatched', zh ? '待核对' : 'Unmatched', v => !v.matched]);
   const current = filters.find(([id]) => id === filter) ?? filters[0];
   const visible = pool.filter(current[2]);
@@ -93,11 +106,12 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
         '进度按 Orderdesk 的 Finished 统计。SRM、SRV 以 Dealer Portal 的有效 PGI 确认发运，Towable 以 SAP PGI 确认。已发运（Dispatched）的车辆标记为 Finished。' :
         'Progress counts orders marked Finished. A valid Dealer Portal PGI for SRM and SRV or SAP PGI for Towables confirms AU dispatch (Dispatched) and sets Finished.'}</p>
       {(carry > 0 || unmatched > 0 || unassigned !== 0) && <div className="ms-notes">
-        {carry > 0 && <span>{zh ? '12 月顺延 '+number(carry)+' 台，已计入本月清单。' : number(carry)+' vehicles from December are included in this roster.'}</span>}
+        {carry > 0 && <span>{zh ? '本月已排车辆中有 '+number(carry)+' 台也在 12 月清单内。' : number(carry)+' assigned vehicles also appear on the December roster.'}</span>}
         {unmatched > 0 && <span>{zh ? number(unmatched)+' 台未匹配到系统记录，需核对完成状态。' : 'Verify the status of '+number(unmatched)+' unmatched vehicles.'}</span>}
         {unassigned !== 0 && <span>{zh ? '剩余清单只列已排车辆。' : 'Remaining only lists assigned vehicles.'}</span>}
       </div>}
     </section>
+    {plan.towable && <TowablePlanner month={plan.month} plan={plan.towable} zh={zh} onSchedule={onSchedule} onDirty={onDirty}/>}
     <section className="ms-roster">
       <div className="ms-tools">
         <div className="ms-toggle" role="group" aria-label={zh ? '筛选车辆' : 'Filter vehicles'}>
@@ -116,15 +130,14 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
       </div>
       <div className="ms-scroll" tabIndex={0} role="region" aria-label={zh ? '车辆清单' : 'Vehicle roster'}>
         <table>
-          <thead><tr>{(zh ? ['底盘号','进度','车型','经销商','生产状态','当前位置','预计下线','实际下线','澳洲发运'] :
-            ['Chassis','Progress','Model','Dealer','Production status','Location','Forecast finish','Actual finish','AU dispatch'])
+          <thead><tr>{columns
             .map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
           {kinds.map(k => {
             const subset = visible.filter(v => v.kind === k);
             if (!subset.length) return null;
             const group = vehicles.filter(v => v.kind === k);
             return <tbody key={k}>
-              <tr className="ms-group"><th scope="rowgroup" colSpan={9}><div>
+              <tr className="ms-group"><th scope="rowgroup" colSpan={columns.length}><div>
                 <strong>{k}</strong>
                 <span>{zh ? '显示 ' : 'Showing '}{number(subset.length)} / {number(group.length)}</span>
                 <span>{zh ? '已完成 ' : 'Finished '}{number(finished(group))}</span>
@@ -136,9 +149,13 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
                   <span className={'ms-status '+(v.finished ? 'ms-finished' : !v.matched ? 'ms-unknown' : '')}>
                     {v.finished ? 'Finished' : !v.matched ? (zh ? '待核对' : 'Unmatched') : (zh ? '未完成' : 'Remaining')}
                   </span>
-                  {v.carryover && <span className="ms-carry">{zh ? '12 月顺延' : 'From December'}</span>}
+                  {v.carryover && <span className="ms-carry">{zh ? '12 月清单' : 'December list'}</span>}
                 </td>
-                <td>{v.model || '—'}</td><td>{v.dealer || '—'}</td>
+                <td>{v.model || '—'}{v.pick && <small className="ms-model-year">{v.pick.modelGroup}</small>}</td><td>{v.dealer || '—'}</td>
+                {plan.towable && <>
+                  <td>{v.pick ? reasons[v.pick.reason] : '—'}</td>
+                  <td>{v.pick?.arrived ? (zh ? '已到澳' : 'Arrived') : day(v.pick?.eta || '')}</td>
+                </>}
                 <td>{v.status || '—'}</td><td>{v.location || '—'}</td>
                 <td>{day(v.finishDate)}</td><td>{day(v.actualDate)}</td>
                 <td>{v.dispatchDate ? <>
@@ -162,7 +179,15 @@ function MonthView({ plan, savedAt, zh }: { plan: Month; savedAt: string | null;
 }
 
 export default function MonthlyScheduleView({zh, revision}: {zh:boolean; revision?:number}) {
-  const [data, setData] = useState<Schedule | null>(null);
+  const [shared, setData] = useState<Schedule | null>(null);
+  const [preview, setPreview] = useState<Schedule | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const data = preview ?? shared;
+  function onSchedule(result:Schedule) {
+    if (result.months.some(m => m.towable?.preview)) return setPreview(result);
+    setData(result);
+    setPreview(null);
+  }
   const [month, select] = useState('');
   const [attempt, reload] = useState(0);
   // Shared production targets may change independently of the order revision.
@@ -176,6 +201,7 @@ export default function MonthlyScheduleView({zh, revision}: {zh:boolean; revisio
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
   useEffect(() => {
+    if (dirty) { setBusy(false); return; }
     const controller = new AbortController();
     const signal = controller.signal;
     const force = lastAttempt.current !== attempt;
@@ -192,27 +218,34 @@ export default function MonthlyScheduleView({zh, revision}: {zh:boolean; revisio
       finally { if (!signal.aborted) setBusy(false); }
     })();
     return () => controller.abort();
-  }, [attempt, revision, visit]);
+  }, [attempt, revision, visit, dirty]);
   const active = data?.months.find(m => m.month === month)
     ?? data?.months.find(m => m.month === data.today.slice(0,7))
     ?? data?.months.find(m => m.month === '2026-12') ?? data?.months[0];
+  function switchMonth(next:string) {
+    if (next === active?.month) return;
+    if (dirty && !window.confirm(zh ? '切换月份会放弃未保存的 Towable 调整。继续切换？' : 'Discard unsaved Towable changes and switch months?')) return;
+    setPreview(null);
+    setDirty(false);
+    select(next);
+  }
   return <div className="ms-view" aria-busy={busy}>
     <div className="ms-toolbar">
       {data?.months.length ? <div className="ms-toggle" role="group" aria-label={zh ? '排程月份' : 'Schedule month'}>
-        {data.months.map(m => <button key={m.month} onClick={() => select(m.month)}
+        {data.months.map(m => <button key={m.month} onClick={() => switchMonth(m.month)}
           aria-pressed={m.month === active?.month}>{monthName(m.month,zh)}</button>)}
       </div> : null}
       <a href="#production-planning">{zh ? '生产计划' : 'Production Planning'} <ArrowUpRight size={15}/></a>
       <a style={{marginLeft:0}} href="#production-line">{zh ? '产线' : 'Production line'} <ArrowUpRight size={15}/></a>
       {data?.today && <span>{zh ? '截至 ' : 'As of '}{day(data.today)}</span>}
-      <button className="ms-reload" disabled={busy} onClick={() => reload(n => n+1)}>
+      <button className="ms-reload" disabled={busy || dirty} onClick={() => reload(n => n+1)}>
         <RefreshCw size={15}/>{busy ? (zh ? '读取中…' : 'Loading…') : (zh ? '刷新' : 'Refresh')}
       </button>
     </div>
     {error && <p className="ms-notes" role="alert">{data
       ? (zh ? '更新失败，当前显示上次读取的排程。' : 'Refresh failed. Showing the last available schedule.')
       : (zh ? '排程暂时无法读取，请刷新重试。' : 'Schedule unavailable. Please refresh to retry.')}</p>}
-    {active ? <MonthView key={active.month} plan={active} savedAt={data?.savedAt ?? null} zh={zh}/>
+    {active ? <MonthView key={active.month} plan={active} savedAt={data?.savedAt ?? null} zh={zh} onSchedule={onSchedule} onDirty={setDirty}/>
       : !error && <p role="status" className="ms-empty">{busy ? (zh ? '正在读取车辆清单…' : 'Loading roster…') :
         (zh ? '暂时没有可用排程。' : 'No schedule available.')}</p>}
   </div>;

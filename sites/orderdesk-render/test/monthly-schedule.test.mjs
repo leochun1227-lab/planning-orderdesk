@@ -103,6 +103,8 @@ test('same-origin public save is shared after reopening and updates line, annual
   const firebase=createMemoryFirebase(), store=createStore(firebase);
   await store.writeState({orders:{},events:{},imports:{},meta:{},refs:{}},'0');
   const ctx = setup();
+  // An AU label alone on the input board does not confirm arrival.
+  for (const r of ctx.line.rows) ctx.sources.portal.set(r.chassis,{grAt:'2026-12-20'});
   const sources = { ...ctx.sources,buildPlan:ctx.line.buildPlan,board:{rows:ctx.line.rows,completed:0,averages:{}},
     settings:{cnDays:20,seaDays:50,auDays:40},longtree:new Map(),status:{} };
   const open = () => createApp({store,firebase,auth:createAuth(env),env,productionSource:{current:async()=>sources}});
