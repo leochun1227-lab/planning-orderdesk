@@ -115,3 +115,11 @@
   .v9-kpis>div {padding-inline:10px}
   .v9-pair {height:46px}
 }
+.v9-level {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:0 16px 10px}
+.v9-level .v9-options button[aria-pressed=true] {color:#006958}
+.v9 table .v9-rate>:is(th,td) {color:#006958;background:#f5fbf9;font-weight:650}
+.v9 .v9-shift {color:#285376;background:#f3f8fc}
+@media(max-width:650px) {
+  .v9-level {padding-inline:12px}
+  .v9-level .v9-options button {padding-inline:7px}
+}

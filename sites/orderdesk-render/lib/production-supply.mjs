@@ -4,10 +4,12 @@
 /** @typedef {Record<Line, number>} Counts */
 /** @typedef {{cn:number[], au:Matrix, arrivals:Matrix, demand:Matrix, signed:Matrix}} Schedule */
 /** @typedef {{shipments:Matrix, first:Matrix}} Batches */
+/** @typedef {{movable:number[],earlyMay:number,spare:number}} LevelingLimits */
 /** @typedef {{
  *   months:string[], days:number[], opening:Counts, target:Counts, januaryFloor:Counts,
  *   december:number, decemberPlan:number, plan:{cn:number[],au:Matrix},
  *   expected:Schedule, upper:Schedule,
+ *   leveling?: {expected:LevelingLimits, upper:LevelingLimits},
  *   transport:{version:number,fixed:Matrix, advanceMay:number,upperChassis:number,expected:Batches,upper:Batches}
  * }} PlanningSnapshot */
 

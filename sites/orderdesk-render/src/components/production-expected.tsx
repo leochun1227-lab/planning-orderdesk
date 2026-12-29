@@ -6,7 +6,10 @@ import './production-expected.css';
 
 type Series = number[];
 type Snapshot = import('../../lib/production-supply.mjs').PlanningSnapshot;
-type Plan = ReturnType<ReturnType<typeof createProjection>['project']>;
+type Projection = ReturnType<typeof createProjection>;
+type Base = ReturnType<Projection['project']>;
+type Plan = ReturnType<Projection['schedule']>;
+type Mode = Parameters<Projection['schedule']>[1];
 type Line = typeof lines[number];
 type Props = { zh: boolean; daily: boolean; setDaily: (daily: boolean) => void };
 // A separate request keeps the existing annual view usable even when either
@@ -43,7 +46,7 @@ export function ProductionScenario(props:Props) {
 }
 
 function createView(snapshot:Snapshot) {
-  const { source, totals, project } = createProjection(snapshot);
+  const { source, totals, project, schedule } = createProjection(snapshot);
   const {months,days,expected,upper,plan} = source;
   const pending = snapshot.transport.upperChassis;
   const incoming = Object.values(snapshot.transport.fixed).flat().reduce((a,b)=>a+b,0);
@@ -97,12 +100,28 @@ function createView(snapshot:Snapshot) {
     </tr>;
   }
 
-  function Output({zh,data,daily,setDaily}:Props & {data:Plan}) {
+  function Output({zh,data,raw,mode,setMode,daily,setDaily}:Props & {
+    data:Plan; raw:Base; mode:Mode; setMode:(m:Mode)=>void;
+  }) {
     const [line,setLine] = useState<Line | 'all'>('all');
     const all = line==='all';
     const base = all ? data.baseline : plan.au[line];
     const actual = all ? data.output : data.au[line];
-    const defaultOutput = all ? totals(expected.au) : expected.au[line];
+    const before = all ? raw.output : raw.au[line];
+    const match = schedule(project(),mode);
+    const defaultOutput = all ? match.output : match.au[line];
+    const adjusted = !!data.shift;
+    const modes = [
+      ['original',zh?'调平前':'Before'],
+      ['balanced',zh?'均衡试算':'Balanced'],
+      ['target',zh?'提前供货目标':'Earlier supply'],
+    ] as const;
+    const shift = data.shift;
+    const moved = shift?.mayMoved ?? 0;
+    const extra = shift?.earlyNeeded ?? 0;
+    const standard = data.preset!=='custom';
+    const protectedStock = !!data.atRisk.Towable;
+    const showControls = !!source.leveling && !protectedStock;
     const delta = actual.map((n:number,i:number)=>n-base[i]);
     const name = data.preset==='expected' ? 'Expected' : data.preset==='upper' ? 'Upper' : (zh?'自定义试算':'Custom');
     const metric = { ...data, baseline:base, output:actual, difference:delta };
@@ -117,10 +136,23 @@ function createView(snapshot:Snapshot) {
             {d?(zh?'日均产量':'Daily average'):(zh?'月产量':'Monthly units')}</button>)}
         </div>
       </div>
+      {showControls&&<div className="v9-level">
+        <div className="v9-options" role="group" aria-label={zh?'澳洲排产方式':'AU scheduling'}>
+          {modes.map(([m,label])=><button type="button" key={m} onClick={()=>setMode(m)} aria-pressed={m===mode}>{label}</button>)}
+        </div>
+        <small>{zh?'只调整普通库存拖挂，保持各产线总量不变。':'Only ordinary stock Towables move. Line totals stay fixed.'}</small>
+      </div>}
+      {protectedStock&&<p className="v9-alert">{zh?'供货不足以保留已锁定名额，暂不调平。':'Protected slots are at risk. Levelling is paused.'}</p>}
+      {shift&&mode==='target'&&<p role="status" className="v9-alert">{zh?
+        '条件目标，尚未确认供货。'+(extra>0?'按 4 月 26 日库存检查，需比调平前多备 '+num(extra)+' 台常规拖挂，才能保留原有余量。':'请核对可用底盘及到厂日。')+'下方库存仍按现有到厂量计算。':
+        'Conditional target. '+(extra>0?'The 26 April check requires '+num(extra)+' additional ordinary Towables to keep the previous margin. ':'Confirm chassis and receipt dates. ')+'Stock below still uses unchanged receipts.'}</p>}
       <Matrix zh={zh} daily={daily} title={zh?'澳洲下线量':'AU completions'}>
         <Bars zh={zh} daily={daily} data={metric}/>
         <Row name={zh?'原计划':'Original plan'} values={base} daily={daily}/>
-        <Row name={name} values={actual} daily={daily} kind="v9-main"/>
+        {adjusted&&<Row name={zh?'调平前':'Before'} values={before} daily={daily} kind="v9-muted"/>}
+        <Row name={adjusted?(mode==='target'?(zh?'提前供货目标':'Target'):(zh?'均衡试算':'Balanced')):name} values={actual} daily={daily} kind="v9-main"/>
+        {!daily&&<Row name={zh?'日均下线':'Units / workday'} values={actual} daily kind="v9-rate"/>}
+        {adjusted&&<Row name={zh?'较调平前':'vs before'} values={actual.map((n:number,i:number)=>n-before[i])} signed daily={daily} kind="v9-delta"/>}
         <Row name={zh?'较原计划':'Change'} values={delta} daily={daily} signed/>
         {data.preset!=='expected'&&<Row name={zh?'较 Expected':'vs Expected'}
           values={actual.map((n:number,i:number)=>n-defaultOutput[i])} signed daily={daily} kind="v9-delta"/>}
@@ -128,6 +160,13 @@ function createView(snapshot:Snapshot) {
           {delta.map((x:number,i:number)=><td key={i}>{pct(x,base[i])}</td>)}<td>{pct(sum(delta),sum(base))}</td></tr>
         <Row name={zh?'生产工作日':'Workdays'} values={days} kind="v9-muted" summary={num(sum(days))}/>
       </Matrix>
+      {shift&&<p className="v9-note v9-shift">{zh?
+        (moved?'需从 5 月上半月前移 '+num(moved)+' 台可调整的普通库存拖挂。':'')+
+        (mode==='balanced'&&standard?'4 月 26 日检查至 5 月 14 日，预计保留 '+num(shift.spare-extra)+' 台常规拖挂余量。':'')+
+        '实际可调车辆、到厂时间和生产周期仍需逐车核实。':
+        (moved?'Requires '+num(moved)+' eligible stock Towables from the first half of May. ':'')+
+        (mode==='balanced'&&standard?'The 26 April check through 14 May retains an estimated '+num(shift.spare-extra)+' ordinary Towables. ':'')+
+        'Confirm vehicle eligibility, receipt dates and lead times before scheduling.'}</p>}
       <p className="v9-note">{zh?'¹ 按单台工时不变估算。全期日均按 '+sum(days)+' 个生产工作日计算，三条产线共用工作日。':
         '¹ Assumes constant hours per vehicle. The average uses '+sum(days)+' workdays shared across all three lines.'}</p>
     </section>;
@@ -150,12 +189,12 @@ function createView(snapshot:Snapshot) {
         <Row name={zh?'到厂量':'Receipts'} values={data.inbound}/>
         <Row name={zh?'下线量':'Completions'} values={data.output}/>
         <Row name={zh?'月末厂存':'Closing stock'} values={data.stockTotal} end kind="v9-main"/>
-        {!custom && <Row name={zh?'随后 28 天余缺':'28-day surplus / gap'} values={totals(data.gap)} signed end/>}
+        {!custom && <Row name={data.shift?(zh?'28 天余缺估算':'Est. 28-day gap'):(zh?'随后 28 天余缺':'28-day surplus / gap')} values={totals(data.gap)} signed end/>}
       </Matrix>
       <div className="v9-warning"><TriangleAlert size={16}/><div>
         {zh?'8 月前 28 天全厂需 '+need+' 台，按 7 月底库存计算，'+cover(shortage)+'。其中 Towable 需 '+towNeed+' 台，'+cover(tow)+'。各产线不能互相抵补。':
           'The first 28 days of August require '+need+' units overall ('+sub(shortage)+'), including '+towNeed+' Towables ('+sub(tow)+'). Lines are not interchangeable.'}
-        {data.isUpper&&data.gap.Towable[4]<0&&(zh?' 5 月底拖挂也缺 '+(-data.gap.Towable[4])+' 台。':' Towables are also short in May by '+(-data.gap.Towable[4])+'.')}
+        {!custom&&data.gap.Towable.slice(0,6).map((n:number,i:number)=>n<0&&<span key={i}>{zh?' '+month(i,zh)+'底拖挂预计缺 '+num(-n)+' 台。':' '+month(i,zh)+' Towable shortfall: '+num(-n)+'.'}</span>)}
       </div></div>
       {beyond.length>0&&<p className="v9-alert">{zh?'受产能或可用库存限制，7 月末厂存偏离目标':'July closing stock differs from target due to capacity or supply'}　{beyond.map(k=>k+' '+sub(data.residual[k])).join(' / ')}</p>}
       {atRisk.length>0&&<p className="v9-alert">{zh?'供货不足以同时满足留厂目标和已锁定排期，以下名额需复核':'Supply cannot cover the reserve and all protected slots. Review'}　{atRisk.map(k=>k+' '+num(data.atRisk[k])).join(' / ')}</p>}
@@ -168,7 +207,7 @@ function createView(snapshot:Snapshot) {
             <Row name={zh?'原计划下线':'Original completions'} values={source.plan.au[k]}/>
             <Row name={zh?'当前下线':'Current completions'} values={data.au[k]} kind="v9-main"/>
             <Row name={zh?'月末厂存':'Closing stock'} values={data.stock[k]} end/>
-            {!custom && <Row name={zh?'随后 28 天余缺':'28-day surplus / gap'} values={data.gap[k]} signed end/>}
+            {!custom && <Row name={data.shift?(zh?'28 天余缺估算':'Est. 28-day gap'):(zh?'随后 28 天余缺':'28-day surplus / gap')} values={data.gap[k]} signed end/>}
           </Matrix>
         </div>)}
       </details>
@@ -188,13 +227,15 @@ function createView(snapshot:Snapshot) {
 
   function Scenario({zh,daily,setDaily}:Props) {
     const [draft,setDraft] = useState(loadDraft);
+    const [mode,setMode] = useState<Mode>('balanced');
     const [preview,setPreview] = useState<Record<string,string> | null>(null);
     const [inputStatus,setInputStatus] = useState<'idle'|'reading'|'error'>('idle');
     const input = useRef<HTMLInputElement>(null);
     const {fields, ready} = draft;
     const current = fields.map((s:string,i:number)=> s==='' ? expected.cn[i] : quantity(s));
     const valid = !current.includes(null);
-    const data = valid ? project(current as number[],ready) : null;
+    const raw = valid ? project(current as number[],ready) : null;
+    const data = raw ? schedule(raw,mode) : null;
     const scenario = !data ? (zh?'待修正':'Check input') : data.preset==='expected' ? 'Expected' :
       data.preset==='upper' ? 'Upper' : (zh?'自定义试算':'Custom estimate');
     const change = data ? sum(data.difference) : 0;
@@ -275,11 +316,11 @@ function createView(snapshot:Snapshot) {
           {zh?'Upper 的 '+pending+' 台待核拖挂底盘能在 6 月 10 日前发运并于 7 月到厂':pending+' pending Towables ship by 10 June and arrive in July'}
           {data.missingChassis&&(zh?'　未到厂时，全期最多下线 '+num(sum(data.output))+' 台。':'　Without these arrivals, at most '+num(sum(data.output))+' units can finish.')}</label>}
       </section>
-      {data&&<>
+      {data&&raw&&<>
         {data.preset==='custom'&&<div className="v9-estimate" role="status">{zh?
           '自定义试算采用第 9 版的车型和到厂比例，按工作日调平受影响月份。7 月发运在本期后到厂。逐车排期仍需核对底盘、到厂日期和工序。':
           'Estimate using v9 line and receipt shares, balanced over affected workdays. July dispatches arrive after July. Confirm chassis, arrival dates and production slots before scheduling.'}</div>}
-        <Output zh={zh} daily={daily} setDaily={setDaily} data={data}/>
+        <Output zh={zh} daily={daily} setDaily={setDaily} data={data} raw={raw} mode={mode} setMode={setMode}/>
         <div className="v9-equation">
           <span>{zh?'期初厂存':'Opening'} <b>{sum(Object.values(source.opening))}</b></span>+
           <span>{zh?'到厂':'Receipts'} <b>{num(sum(data.inbound))}</b></span>−
@@ -292,14 +333,16 @@ function createView(snapshot:Snapshot) {
         <div className="v9-method">{zh?<>
           <p>国内生产按发运台数计，同一台车只计一次。澳洲按完工下线计，不含 NANO。期初已完工、已送店或在店的车辆不再占产能。</p>
           <p>Expected 和 Upper 采用第 9 版已选定的逐月排期。期初在途 {incoming} 台单独计入到厂，5 月发运中的 {snapshot.transport.advanceMay} 台拖挂已从 7 月到厂提前到 6 月。新增发运按约 50 天运输估算。</p>
-          <p>两套预设先按工作日调平 1–4 月的下线量，5 月起随到厂量恢复。全期下线差额同时受到厂量和 7 月底留厂目标影响。</p>
+          <p>“调平前”保留原排期。“均衡试算”把普通库存拖挂移到日均较低的月份，优先减轻年初降幅，保留客户车、在制车、受限库存及 SRM、SRV 的排期。按现有到厂量估算，不增加四周库存缺口。5 月减少的量按上半月前移估算。</p>
+          <p>“提前供货目标”允许 4 月起的四周库存出现缺口。4 月 26 日按随后 18 天排期核对常规拖挂。提前备料数和月末短缺可能涉及同一批车，不应相加。调平后按下月 28 日之后的拖挂排期不变估算四周余缺。</p>
           <p>试算按基准批次比例分配产线和到厂月份。1–2 月变化参照两套原排期调平，后续月份按到厂时间调整。优先保留 1 月在制和已签客户名额，按各线原计划上限和 7 月底留厂目标分配整车。自定义试算不校验逐车交期、车型或每日工位，因此不显示逐月的 28 天余缺。</p>
           <p>逐车复核时，请确认运输、生产周期、门户排期及各车型的月度上限。待核车架的开关仅在 1–6 月发运量与 Upper 完全相同时适用。</p>
           <p>余缺为月末厂存减去随后 28 个自然日的下线需求，最后一列显示 7 月末余缺。原年度数据与本次试算独立。</p>
         </>:<>
           <p>Count each CN dispatch once. Australian figures count factory completions, excluding NANO and vehicles already finished or at a dealer.</p>
           <p>Expected and Upper use the two saved v9 schedules. Receipts include {incoming} in transit and move {snapshot.transport.advanceMay} May Towable dispatches from July to June receipts. New shipments assume roughly 50 days in transit.</p>
-          <p>Both schedules balance Jan–Apr across workdays and increase output from May as supply recovers. Receipts and the July reserve together determine completions.</p>
+          <p>Before shows the source schedule. Balanced reduces the initial drop and smooths daily rates by moving ordinary stock Towables. It protects customer, WIP, restricted and motorised slots and avoids increasing four-week deficits. May reductions come from the first half of the month.</p>
+          <p>Earlier supply allows shortfalls from April. The 26 April stock check covers the next 18 days. Early supply requirements and month-end deficits can overlap. Four-week estimates hold the Towable slots after the 28th of the next month fixed.</p>
           <p>Edits use reference batch shares by line and arrival month. Jan–Feb changes use both reference schedules. Later changes follow the receipt pattern. The estimate prioritises January work in progress and signed slots, with line capacity limits and July stock targets. Individual delivery dates, models and daily slots require review, so monthly 28-day gaps are hidden for estimates.</p>
           <p>Confirm lead times, portal dates and model-level limits before scheduling. The pending chassis option applies only when Jan–Jun dispatches match Upper exactly.</p>
           <p>Stock surplus equals closing stock less the next 28 calendar days of demand. The last column shows the July balance. Annual records remain separate.</p>

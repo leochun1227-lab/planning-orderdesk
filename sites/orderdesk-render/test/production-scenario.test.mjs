@@ -13,12 +13,17 @@ test('scenario endpoint shares Orderdesk session policy and only returns aggrega
   const fake = fixture();
   fake.months = fake.months.map((_,i)=>'2027-0'+(i+1));
   fake.transport.version = 9;
+  const limits = { movable:[0,1,1,1,2,2,3], earlyMay:2, spare:1 };
+  fake.leveling = { expected:limits, upper:limits };
   const raw = JSON.stringify({...fake, notes:'ignore', plan:{...fake.plan, notes:'ignore'}});
   assert.equal((await call(raw,false)).status,401);
   const r = await call(raw);
   assert.equal(r.status,200);
   assert.match(r.headers.get('cache-control'),/no-store/);
   assert.deepEqual(await r.json(),{available:true,snapshot:fake});
+  const bad = structuredClone(fake);
+  bad.leveling.upper.movable[1]=bad.upper.au.Towable[1];
+  assert.equal((await call(JSON.stringify(bad))).status,503);
   fake.upper.arrivals.Towable[0]++;
   assert.equal((await call(JSON.stringify(fake))).status,503);
 });

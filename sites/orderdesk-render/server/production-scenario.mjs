@@ -25,6 +25,16 @@ export function readProductionScenario(value) {
       upperChassis:number(t.upperChassis), expected:batches(t.expected), upper:batches(t.upper),
     },
   };
+  if (data.leveling) {
+    const limits = key => {
+      const {movable,earlyMay,spare} = data.leveling[key];
+      const s = snapshot[key];
+      if (row(movable).some((n,i)=>n>s.au.Towable[i]-s.signed.Towable[i]) ||
+          number(earlyMay)>s.au.Towable[4]) fail();
+      return { movable:row(movable), earlyMay, spare:number(spare) };
+    };
+    snapshot.leveling = { expected:limits('expected'), upper:limits('upper') };
+  }
   if (snapshot.days.includes(0) || [0,1].some(i=>snapshot.upper.cn[i]<=snapshot.expected.cn[i])) fail();
   const { project } = createProjection(snapshot);
   for (const preset of ['expected','upper']) {

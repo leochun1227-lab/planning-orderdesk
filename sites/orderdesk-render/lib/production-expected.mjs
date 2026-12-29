@@ -1,4 +1,5 @@
 import { createSupply } from './production-supply.mjs';
+import { levelTowables } from './production-leveling.mjs';
 
 export const lines = /** @type {const} */ (['Towable', 'SRM', 'SRV']);
 export const sum = values => values.reduce((a,b) => a + b, 0);
@@ -111,5 +112,17 @@ export function createProjection(snapshot) {
       atRisk, gap, output, baseline, difference, inbound: totals(arrivals),
       dispatchGap: source.decemberPlan + plan.cn[0] + plan.cn[1] - source.december - cn[0] - cn[1]};
   }
-  return { project, source, quantity, lines, totals };
+  /** @param {ReturnType<typeof project>} base
+   *  @param {'original'|'balanced'|'target'} mode */
+  function schedule(base, mode) {
+    const shift = mode==='original' ? null : levelTowables(snapshot,base,mode);
+    if (!shift) return {...base, shift:null};
+    const au = {...base.au,Towable:shift.row};
+    const output = totals(au);
+    const stock = {...base.stock,Towable:shift.stock};
+    const gap = {...base.gap,Towable:shift.gap};
+    return { ...base, shift, au, output, stock, stockTotal:totals(stock), gap,
+      difference:output.map((n,i)=>n-base.baseline[i]) };
+  }
+  return { project, schedule, source, quantity, lines, totals };
 }
