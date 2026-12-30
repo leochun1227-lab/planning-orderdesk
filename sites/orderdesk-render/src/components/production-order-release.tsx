@@ -10,7 +10,7 @@ import './production-order-release.css';
 type Planned = {
   chassis: string; group: 'au' | 'sea'; salesOrder: string; container: string; voyage: string; eta: string;
 };
-type Motorhome = { chassis: string; week: string; scheduleStatus: 'scheduled' | 'pool' | 'missing' | 'unavailable' };
+type Motorhome = { chassis: string; salesOrder: string; week: string; scheduleStatus: 'scheduled' | 'pool' | 'missing' | 'unavailable' };
 type Release = {
   today: string; planned: Planned[]; motorhomes: Motorhome[];
   sapAt: string; scheduleAt: string; weeksAvailable: boolean; warnings: string[];
@@ -90,6 +90,7 @@ export default function ProductionOrderRelease({ zh, exportSlot }: { zh: boolean
   const q = searchKey(query);
   const matches = (row: string[]) => !q || row.some(value => searchKey(value).includes(q));
   const chassis = L('车架号', 'Chassis'), au = L('澳洲生产', 'AU production'), sea = L('海运', 'Shipping');
+  const salesOrder = L('销售订单号', 'Sales order');
   const pool = L('订单池', 'Order pool'), missing = L('未录入主排产', 'Missing from master');
   function scheduleLabel(row: Motorhome) {
     if (!data?.weeksAvailable) return '—';
@@ -100,18 +101,19 @@ export default function ProductionOrderRelease({ zh, exportSlot }: { zh: boolean
   }
   const planned: Sheet = {
     name: 'Planned Orders',
-    header: [chassis, L('销售订单号', 'Sales order'), L('阶段', 'Stage'), L('集装箱', 'Container'), L('船名 / 航次', 'Vessel / voyage'), 'ETA'],
+    header: [chassis, salesOrder, L('阶段', 'Stage'), L('集装箱', 'Container'), L('船名 / 航次', 'Vessel / voyage'), 'ETA'],
     widths: [17, 18, 18, 19, 32, 16],
     rows: (data?.planned || []).map(r => [r.chassis, r.salesOrder, r.group === 'au' ? au : sea, r.container, r.voyage, r.eta]).filter(matches),
   };
   const motorhomes: Sheet = {
     name: 'SRV & SRM',
-    header: [chassis, L('澳洲生产周', 'AU production week')],
-    widths: [18, 28],
-    rows: (data?.motorhomes || []).map(r => [r.chassis, scheduleLabel(r)]).filter(matches),
+    header: [chassis, salesOrder, L('澳洲生产周', 'AU production week')],
+    widths: [18, 18, 28],
+    rows: (data?.motorhomes || []).map(r => [r.chassis, r.salesOrder || '', scheduleLabel(r)]).filter(matches),
   };
-  const inPool = motorhomes.rows.filter(row => row[1] === pool).length;
-  const notEntered = motorhomes.rows.filter(row => row[1] === missing).length;
+  const weekColumn = motorhomes.header.length - 1;
+  const inPool = motorhomes.rows.filter(row => row[weekColumn] === pool).length;
+  const notEntered = motorhomes.rows.filter(row => row[weekColumn] === missing).length;
   const sourceNames: Record<string, string> = {
     sapOrders: L('SAP 订单', 'SAP orders'), portal: 'Dealer Portal', sap: 'SAP GR / GI', prod: au,
     tms: L('船运', 'Shipping'), longtree: 'Longtree', plan: L('Portal 排程', 'Portal schedule'),
@@ -159,7 +161,7 @@ export default function ProductionOrderRelease({ zh, exportSlot }: { zh: boolean
         <table aria-label={title}>
           <thead><tr>{sheet.header.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>{sheet.rows.map(row => <tr key={row[0]}>
-            {row.map((value, i) => <td key={i} className={sheet === motorhomes && i === 1
+            {row.map((value, i) => <td key={i} className={sheet === motorhomes && i === weekColumn
               ? value === pool ? 'release-pool' : value === missing ? 'release-pending' : undefined : undefined}>
               {i === 0 ? <strong>{value}</strong> : sheet === planned && i === 2
                 ? <span className={value === au ? 'release-au' : 'release-sea'}>{value}</span> : value || '—'}

@@ -18,6 +18,7 @@ test('only SAP plans in AU or shipping qualify, including motorhomes and missing
   const result = buildProductionOrderRelease({ line: { today, rows }, sources: { campervanWeeks: weeks(['SRV1']) }, sapOrders });
   assert.deepEqual(result.planned.map(r => [r.id, r.salesOrder, r.eta]), [['SRC2', '000020', ''], ['SRV1', '000020', 'TBC']]);
   assert.deepEqual(result.motorhomes.map(r => r.id), ['SRV1']);
+  assert.equal(result.motorhomes[0].salesOrder, '000020');
 });
 
 test('motorhomes use Portal weeks across all groups, including past weeks, unscheduled orders and Portal-only chassis', () => {
@@ -65,7 +66,22 @@ test('a fresh Portal read updates missing, pooled and scheduled labels without c
     [weeks(['SRV21']), 'scheduled', '2027-01-04'], [null, 'unavailable', ''],
   ]) {
     const result = buildProductionOrderRelease({ state, line: { today, rows: [] }, sources: { campervanWeeks: copy }, sapOrders: new Map() });
-    assert.deepEqual(result.motorhomes, [{ id: 'SRV21', chassis: 'SRV-21', scheduleStatus: status, week }]);
+    assert.deepEqual(result.motorhomes, [{ id: 'SRV21', chassis: 'SRV-21', salesOrder: '', scheduleStatus: status, week }]);
   }
   assert.deepEqual(state, original);
+});
+
+test('motorhomes show SAP sales orders for both types and never substitute a plan or production number', () => {
+  const sapOrders = new Map([
+    ['SRM1', { type: 'production', number: '901', salesOrder: '0010003' }],
+    ['SRV2', { type: 'plan', number: '902', salesOrder: '0010004' }],
+    ['SRM3', { type: 'production', number: '903' }],
+  ]);
+  const view = buildProductionOrderRelease({
+    line: { rows: [row('srm 3', 'cn')], today }, sapOrders,
+    sources: { campervanWeeks: weeks(['SRM1'], ['SRV2']) },
+  });
+  assert.deepEqual(view.motorhomes.map(r => [r.id, r.salesOrder, r.scheduleStatus]), [
+    ['SRM1', '0010003', 'scheduled'], ['SRM3', '', 'missing'], ['SRV2', '0010004', 'pool'],
+  ]);
 });

@@ -77,7 +77,8 @@ test('release joins SAP planned orders to shipments and reports the original Por
   await createSapOrdersSource(firebase).save({
     planned: [['src000001', '501', '', '', '', '', '10001'], ['SRC000002', '502', '', '', '', '', '10002'],
       ['SRC000003', '503'], ['SRC000008', '508', '', '', '', '', '10008']],
-    production: [['SRC000003', '603', '', '20501231', '20501231']],
+    production: [['SRC000003', '603', '', '20501231', '20501231'],
+      ['SRV000005', '605', '', '', '', '', '10005'], ['SRM000006', '606', '', '', '', '', '10006']],
   });
   const sources = {
     board: { rows }, settings: {}, status: {}, portal: new Map(),
@@ -98,5 +99,7 @@ test('release joins SAP planned orders to shipments and reports the original Por
   ]);
   const sea = planned.find(x => x.group === 'sea');
   assert.deepEqual([sea.container, sea.voyage, sea.eta], ['TCKU1234567', 'ANL 123S', '2027-02-06']);
-  assert.deepEqual(motorhomes.map(x => [x.id, x.week]).sort(), [['SRM000006', ''], ['SRV000005', '2027-03-08']]);
+  assert.deepEqual(motorhomes.map(x => [x.id, x.salesOrder, x.week]).sort(), [
+    ['SRM000006', '10006', ''], ['SRV000005', '10005', '2027-03-08'],
+  ]);
 });

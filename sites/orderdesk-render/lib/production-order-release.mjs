@@ -51,7 +51,8 @@ export function buildProductionOrderRelease({ line, state, sources, sapOrders })
     // A failed read is never evidence that an order is missing.
     const scheduleStatus = week ? 'scheduled' : !weeks?.byChassis || !weeks.waiting ? 'unavailable'
       : weeks.waiting.has(id) ? 'pool' : 'missing';
-    motorhomes.push({ id, chassis: order?.chassis || displayChassis(id), week, scheduleStatus });
+    const salesOrder = sapOrders.get(id)?.salesOrder || '';
+    motorhomes.push({ id, chassis: order?.chassis || displayChassis(id), salesOrder, week, scheduleStatus });
   }
   planned.sort((a, b) => a.group.localeCompare(b.group) || (a.eta || '9999').localeCompare(b.eta || '9999') || a.id.localeCompare(b.id));
   motorhomes.sort((a, b) => (a.week || '9999').localeCompare(b.week || '9999') || a.id.localeCompare(b.id));
