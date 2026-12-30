@@ -46,7 +46,12 @@ export function buildProductionOrderRelease({ line, state, sources, sapOrders })
     if (!CAMPERVAN.test(id) || id.length <= 3 || excluded.has(id) || (order && order.status !== 'active')
         || started(order?.productionStatus) || isAuLineLocation(sources.prod?.get(id)?.location)
         || confirmedMotorhomeDispatch(id, order, sources.motorhomeDispatch, today)) continue;
-    motorhomes.push({ id, chassis: order?.chassis || displayChassis(id), week: weeks?.byChassis?.get(id)?.date || '' });
+    const week = weeks?.byChassis?.get(id)?.date || '';
+    // Waiting is built from the Portal's order list, not from Orderdesk candidates.
+    // A failed read is never evidence that an order is missing.
+    const scheduleStatus = week ? 'scheduled' : !weeks?.byChassis || !weeks.waiting ? 'unavailable'
+      : weeks.waiting.has(id) ? 'pool' : 'missing';
+    motorhomes.push({ id, chassis: order?.chassis || displayChassis(id), week, scheduleStatus });
   }
   planned.sort((a, b) => a.group.localeCompare(b.group) || (a.eta || '9999').localeCompare(b.eta || '9999') || a.id.localeCompare(b.id));
   motorhomes.sort((a, b) => (a.week || '9999').localeCompare(b.week || '9999') || a.id.localeCompare(b.id));

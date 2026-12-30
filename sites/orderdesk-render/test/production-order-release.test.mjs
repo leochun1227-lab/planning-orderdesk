@@ -41,6 +41,9 @@ test('motorhomes use Portal weeks across all groups, including past weeks, unsch
   };
   const view = buildProductionOrderRelease({ line: { rows, today }, state: { orders }, sources, sapOrders: new Map() });
   assert.equal(view.weeksAvailable, true);
+  assert.deepEqual(view.motorhomes.map(r => [r.id, r.scheduleStatus]), [
+    ['SRV1', 'scheduled'], ['SRV3', 'scheduled'], ['SRV7', 'scheduled'], ['SRM2', 'missing'], ['SRM4', 'missing'], ['SRM5', 'pool'],
+  ]);
   assert.deepEqual(view.motorhomes.map(r => [r.id, r.week]), [
     ['SRV1', '2027-01-04'], ['SRV3', '2027-01-04'], ['SRV7', '2027-01-04'], ['SRM2', ''], ['SRM4', ''], ['SRM5', ''],
   ]);
@@ -51,4 +54,18 @@ test('a missing Portal schedule is distinct from an unallocated week and never b
   const view = buildProductionOrderRelease({ line: { rows, today }, sources: {}, sapOrders: new Map() });
   assert.equal(view.weeksAvailable, false);
   assert.equal(view.motorhomes[0].week, '');
+  assert.equal(view.motorhomes[0].scheduleStatus, 'unavailable');
+});
+
+test('a fresh Portal read updates missing, pooled and scheduled labels without changing Orderdesk orders', () => {
+  const state = { orders: { SRV21: order('SRV-21', { forecastDate: '2027-09-27' }) } };
+  const original = structuredClone(state);
+  for (const [copy, status, week] of [
+    [weeks([]), 'missing', ''], [weeks([], ['SRV21']), 'pool', ''],
+    [weeks(['SRV21']), 'scheduled', '2027-01-04'], [null, 'unavailable', ''],
+  ]) {
+    const result = buildProductionOrderRelease({ state, line: { today, rows: [] }, sources: { campervanWeeks: copy }, sapOrders: new Map() });
+    assert.deepEqual(result.motorhomes, [{ id: 'SRV21', chassis: 'SRV-21', scheduleStatus: status, week }]);
+  }
+  assert.deepEqual(state, original);
 });

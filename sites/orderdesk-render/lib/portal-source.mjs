@@ -52,11 +52,12 @@ export function createPortalSource({ url = PORTAL_DATABASE_URL, ttlMs = PORTAL_T
     return plan;
   }
   return {
-    async current({ force = false, refreshPgi = false } = {}) {
+    async current({ force = false, refreshPgi = false, planRefresh = 'background' } = {}) {
       const stale = !copy || Date.now() - Date.parse(copy.at) > ttlMs;
       if (force || stale) inflight ??= load().finally(() => { inflight = null; });
       const planStale = !plan || Date.now() - Date.parse(plan.at) > planTtlMs;
-      if (force || planStale) planInflight ??= loadPlan().finally(() => { planInflight = null; });
+      // A release-page refresh only needs the small plan, not a full board reload.
+      if (force || planRefresh === 'force' || planStale) planInflight ??= loadPlan().finally(() => { planInflight = null; });
       // Either read can finish (and clear its shared slot) while the other is
       // pending. Capture both and handle rejections immediately, including
       // background refreshes, before waiting for the larger board response.
@@ -74,7 +75,7 @@ export function createPortalSource({ url = PORTAL_DATABASE_URL, ttlMs = PORTAL_T
           if (error) throw new Error(error);
         }
       }
-      if (force || !plan) await planRead?.catch(() => {});
+      if (force || !plan || planRefresh !== 'background') await planRead?.catch(() => {});
       return { ...copy, plan, planError, error, refreshing: Boolean(inflight) };
     },
   };

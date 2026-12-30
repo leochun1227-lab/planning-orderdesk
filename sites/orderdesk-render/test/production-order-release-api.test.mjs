@@ -4,12 +4,66 @@ import { createApp } from '../server/app.mjs';
 import { createMemoryFirebase } from '../server/firebase.mjs';
 import { createStore } from '../server/store.mjs';
 import { createSapOrdersSource } from '../lib/sap-orders.mjs';
+import { createPortalSource, PORTAL_PLAN_SOURCES, PORTAL_PLAN_TTL_MS } from '../lib/portal-source.mjs';
+import { createProductionLineSource } from '../lib/production-line.mjs';
 
 const path = '/api/production-order-release';
 
 test('production order release requires a planning session', async () => {
   const app = createApp({ store: {}, auth: { user: () => null }, env: {} });
   assert.equal((await app.request(path)).status, 401);
+});
+
+test('release waits for changed weeks, refreshes only the plan on demand and retains the last good week on failure', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-15T00:00:00Z') });
+  const firebase = createMemoryFirebase(), store = createStore(firebase);
+  const order = { id: 'SRM000006', chassis: 'SRM-000006', status: 'active' };
+  await store.writeState({ orders: { [order.id]: order } }, '0');
+  const calls = [], planPaths = PORTAL_PLAN_SOURCES.map(([, path]) => `/${path}.json`);
+  let day = 1, fail = false;
+  const portal = createPortalSource({ url: 'https://example.invalid', fetcher: async url => {
+    const name = new URL(url).pathname;
+    calls.push(name);
+    if (name === '/motorhomeSchedule.json') {
+      if (fail) throw new Error('schedule unavailable');
+      return { ok: true, json: async () => ({ plans: { day }, orders: [order] }) };
+    }
+    return { ok: true, json: async () => ({}) };
+  } });
+  const motorhomeCode = {
+    YEARS: [2027], readMotorhomeState: raw => raw,
+    buildSchedule: (year, plans) => [{ year, monthIndex: 2, date: new Date(year, 2, plans.day), model: 'SRM', order }],
+  };
+  const productionSource = createProductionLineSource({}, { portal, motorhomeCode });
+  const app = createApp({ store, firebase, auth: { user: () => ({ name: 'Planner' }) }, env: {}, productionSource });
+  async function read(query, week, warning = false) {
+    calls.length = 0;
+    const response = await app.request(path + query);
+    assert.equal(response.status, 200, await response.clone().text());
+    const body = await response.json();
+    assert.equal(body.motorhomes.find(r => r.id === order.id)?.week, week);
+    assert.equal(body.warnings.includes('plan'), warning);
+    return body.scheduleAt;
+  }
+  await read('', '2027-03-01');
+  day = 8;
+  t.mock.timers.tick(1000);
+  await read('', '2027-03-01');
+  assert.deepEqual(calls, []);
+  await read('?refresh=plan', '2027-03-08');
+  assert.deepEqual(calls, planPaths);
+  day = 15;
+  t.mock.timers.tick(PORTAL_PLAN_TTL_MS + 1);
+  const lastGood = await read('', '2027-03-15');
+  assert.deepEqual(calls, planPaths);
+  fail = true;
+  t.mock.timers.tick(1000);
+  assert.equal(await read('?refresh=plan', '2027-03-15', true), lastGood);
+  assert.deepEqual(calls, planPaths);
+  fail = false;
+  day = 22;
+  await read('?refresh=1', '2027-03-22');
+  assert.ok(calls.includes('/schedule.json'));
 });
 
 test('release joins SAP planned orders to shipments and reports the original Portal week before AU production', async t => {

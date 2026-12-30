@@ -43,6 +43,31 @@ for (const failPlan of [false, true]) {
 }
 
 const minute = 60000;
+test('release readers share an in-flight plan refresh while ordinary board readers keep the cached plan', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+  const calls = [];
+  let gate, release;
+  const source = createPortalSource({ url: 'https://example.invalid', fetcher: async url => {
+    const name = new URL(url).pathname;
+    calls.push(name);
+    if (name === '/motorhomeSchedule.json' && gate) await gate;
+    return { ok: true, json: async () => ({ revision: gate ? 2 : 1 }) };
+  } });
+  const first = await source.current();
+  calls.length = 0;
+  t.mock.timers.tick(6 * minute);
+  gate = new Promise(resolve => { release = resolve; });
+  assert.equal((await source.current()).plan, first.plan);
+  const waiting = source.current({ planRefresh: 'wait' });
+  const forced = source.current({ planRefresh: 'force' });
+  release();
+  const [a, b] = await Promise.all([waiting, forced]);
+  assert.equal(a.plan.raw.motorhome.revision, 2);
+  assert.equal(a.plan, b.plan);
+  assert.equal(a.raw, first.raw);
+  assert.deepEqual(calls, PORTAL_PLAN_SOURCES.map(([, path]) => `/${path}.json`));
+});
+
 const check = { refreshPgi: true };
 function portal(t) {
   t.mock.timers.enable({ apis: ['Date'], now: 0 });

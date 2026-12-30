@@ -855,11 +855,11 @@ export function createProductionLineSource(env = {}, { fetcher = fetch, ttlMs = 
   }
   return {
     // First load waits; later a stale copy is returned at once and refreshed in the background.
-    async current({ force = false, today, refreshPgi = false } = {}) {
+    async current({ force = false, today, refreshPgi = false, planRefresh } = {}) {
       const stale = staleSources(false).length > 0;
       if (force || stale) inflight ??= refresh(force).finally(() => { inflight = null; });
       const first = Object.values(loaded).length < Object.keys(sources).length;
-      const [copy] = await Promise.all([portal.current({ force, refreshPgi }), force || first || refreshPgi ? inflight : null]);
+      const [copy] = await Promise.all([portal.current({ force, refreshPgi, planRefresh }), force || first || refreshPgi ? inflight : null]);
       const pb = { ...(await portalBoard(copy, today)), ...(await portalPlan(copy.plan)) };
       const sapCopy = sap ? await sap.current() : { rows: new Map(), at: '', count: 0, error: 'not configured' };
       return { refreshing: Boolean(inflight) || copy.refreshing, longtree: state.longtree.data, prod: state.prod.data, portal: sapCopy.rows, board: pb.board, settings: pb.settings, tms: pb.tms, buildPlan: pb.buildPlan, auCapacity: pb.auCapacity, campervanWeeks: pb.campervanWeeks, campervanWeeksError: pb.campervanWeeksError, dealers: pb.dealers, forecastDealers: pb.forecastDealers,

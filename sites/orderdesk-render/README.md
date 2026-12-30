@@ -123,7 +123,9 @@ Dealer Portal（dealerportal.onrender.com）的 Firebase `scheduling-dd672` 里�
 页面通过 `GET /api/production-order-release` 读取两张清单。每张表可单独下载 Excel，右上角可合并下载到同一文件的两张工作表。搜索后仅导出筛选结果，清除搜索即可下载全部车辆。页面只读，实际生产订单仍在 SAP 中处理。
 
 - **Planned Orders** 按产线的「澳洲生产」和「海运」分组，仅列出 SAP 仍为计划订单的车，显示车架号、销售订单号、阶段、集装箱、船名航次和墨尔本 ETA。销售订单号取 SAP 的 `salesOrder`。船运信息来自 Portal 的 `tmssystem`，没有船运记录时保留该车。
-- **SRV / SRM · 澳洲未上线** 按车架号合并在排订单、产线和 Portal 房车排程，包含已收货但未上线的车辆。排除取消、完工、已发运、已有实际上线日期或已进入预装及后续工序的车。澳洲生产周直接取 `motorhomeSchedule` 对应 SRV / SRM 页的 **Month / week commencing**，不加完工所用的 25 天。没有排产周的车显示「待排期」。
+- **SRV / SRM · 澳洲未上线** 按车架号合并在排订单、产线和 Portal 房车排程，包含已收货但未上线的车辆。排除取消、完工、已发运、已有实际上线日期或已进入预装及后续工序的车。澳洲生产周直接取 `motorhomeSchedule` 对应 SRV / SRM 页的 **Month / week commencing**。主排产已有记录但未分配生产周的车辆显示「订单池」，查不到记录的车辆显示「未录入主排产」。排程不可用时显示「—」并提示，避免误报。
+
+「自动同步」默认开启，浏览器记住开关。页面可见时每 5 分钟读取 Portal 排程，切回页面时补做已到期的同步。「立即同步」通过 `GET /api/production-order-release?refresh=plan` 重新读取排程，等待读取完成后再显示。右上角「刷新全部」保留原有的全量刷新。同步仅读取数据，不导入订单或分配生产周。
 
 ### 维护 → SAP 名称维护（`/#sap-names`）
 

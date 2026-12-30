@@ -176,9 +176,9 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
     // interval has passed (Portal 2 h, plan 5 min, Longtree 30 min, production 15 min).
     setInterval(() => { productionLine.current({ today: dayInSydney(new Date()) }).catch(() => {}); }, 10 * 60 * 1000).unref?.();
   }
-  async function currentLine(force = false, refreshPgi = false) {
+  async function currentLine(force = false, refreshPgi = false, planRefresh) {
     const today = dayInSydney(new Date());
-    const [rawSources, { state, etag }] = await Promise.all([productionLine.current({ force, today, refreshPgi }), store.readState()]);
+    const [rawSources, { state, etag }] = await Promise.all([productionLine.current({ force, today, refreshPgi, planRefresh }), store.readState()]);
     const sources = { ...rawSources, dealers: configureDealers(rawSources.dealers, state?.stockDealerSettings, today), forecastDealers: configureDealers(rawSources.forecastDealers, state?.stockDealerSettings, today) };
     const args = { orders: state?.orders || {}, ...sources, today, plan: planFor(sources.longtree, today), legacyPlan };
     args.displayModels = state?.stockDisplayModels ?? DISPLAY_MODELS;
@@ -627,7 +627,10 @@ export function createApp({ store, auth, env = process.env, firebase = null, pro
   };
   app.get('/api/production-order-release', async c => {
     try {
-      const [{ line, sources, state }, sap] = await Promise.all([currentLine(c.req.query('refresh') === '1'), sapOrders.current()]);
+      const refresh = c.req.query('refresh');
+      const [{ line, sources, state }, sap] = await Promise.all([
+        currentLine(refresh === '1', false, refresh === 'plan' ? 'force' : 'wait'), sapOrders.current(),
+      ]);
       const view = buildProductionOrderRelease({ line: productionLineDisplay(line), state, sources, sapOrders: sap.rows });
       const warnings = ['portal', 'sap', 'prod', 'longtree', 'tms'].filter(key => sources.status?.[key]?.error);
       if (!view.weeksAvailable || sources.status?.plan?.error) warnings.push('plan');
